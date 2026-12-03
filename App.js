@@ -457,26 +457,98 @@ function App() {
     </ScrollView>
   );
 
-  const BuyDataScreen = () => (
-    <ScrollView>
-      <Text style={styles.pageTitle}>Buy Data</Text>
-      <Text style={styles.pageSubtitle}>Explore mobile data services.</Text>
-      <View style={styles.buyDataLarge}>
-        <Text style={styles.buyDataIcon}>◈</Text>
-        <Text style={styles.cardTitle}>Stay connected with WorldLink</Text>
-        <Text style={styles.mutedText}>
-          Data bundles and payments will become available after a verified mobile-network and payment provider is connected.
-        </Text>
-      </View>
-      <View style={styles.noticeCard}>
-        <Text style={styles.noticeTitle}>Service information</Text>
-        <Text style={styles.mutedText}>
-          This is currently a preview screen. No payment or data purchase is processed in this demo.
-        </Text>
-      </View>
-      <Button title="Back to Home" onPress={() => goTab('Home')} />
-    </ScrollView>
+  
+function BuyDataScreen({ onBack }) {
+  const [phone, setPhone] = useState('');
+  const [amount, setAmount] = useState('10');
+  const [loading, setLoading] = useState(false);
+
+  const requestPayment = async () => {
+    if (!phone.trim() || !amount.trim()) {
+      Alert.alert('Missing details', 'Enter your phone number and amount.');
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        'https://worldlink-2.onrender.com/api/mpesa/stkpush',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            phone: phone.trim(),
+            amount: Number(amount)
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || 'Payment request failed');
+      }
+
+      Alert.alert(
+        'Request submitted',
+        'The STK Push request was submitted. This does not mean payment is complete.'
+      );
+
+    } catch (error) {
+      Alert.alert('Error', error.message || 'Could not connect to the backend.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.buyDataContainer}>
+      <Text style={styles.buyDataTitle}>WorldLink Buy Data</Text>
+
+      <Text style={styles.buyDataLabel}>M-Pesa phone number</Text>
+      <TextInput
+        style={styles.buyDataInput}
+        placeholder="07XXXXXXXX"
+        keyboardType="phone-pad"
+        value={phone}
+        onChangeText={setPhone}
+      />
+
+      <Text style={styles.buyDataLabel}>Test amount (KES)</Text>
+      <TextInput
+        style={styles.buyDataInput}
+        placeholder="10"
+        keyboardType="numeric"
+        value={amount}
+        onChangeText={setAmount}
+      />
+
+      <TouchableOpacity
+        style={styles.buyDataButton}
+        onPress={requestPayment}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <Text style={styles.buyDataButtonText}>TEST M-PESA STK PUSH</Text>
+        )}
+      </TouchableOpacity>
+
+      <Text style={styles.buyDataNotice}>
+        Sandbox testing only. A submitted request is not proof of successful payment.
+      </Text>
+
+      <TouchableOpacity onPress={onBack}>
+        <Text style={styles.buyDataBack}>Go Back</Text>
+      </TouchableOpacity>
+    </View>
   );
+}
+
 
   const renderScreen = () => {
     if (tab === 'Home') return <HomeScreen />;
@@ -1058,3 +1130,51 @@ const styles = StyleSheet.create({
 });
 
 export default App;
+
+buyDataContainer: {
+  flex: 1,
+  padding: 24,
+  justifyContent: 'center',
+  backgroundColor: '#FFFFFF'
+},
+buyDataTitle: {
+  fontSize: 25,
+  fontWeight: 'bold',
+  marginBottom: 25,
+  color: '#111827'
+},
+buyDataLabel: {
+  fontSize: 15,
+  fontWeight: '600',
+  marginBottom: 8,
+  color: '#374151'
+},
+buyDataInput: {
+  borderWidth: 1,
+  borderColor: '#D1D5DB',
+  borderRadius: 10,
+  padding: 14,
+  marginBottom: 18,
+  fontSize: 16,
+  color: '#111827'
+},
+buyDataButton: {
+  backgroundColor: '#087A45',
+  padding: 16,
+  borderRadius: 10,
+  alignItems: 'center'
+},
+buyDataButtonText: {
+  color: '#FFFFFF',
+  fontWeight: 'bold'
+},
+buyDataNotice: {
+  marginTop: 16,
+  color: '#6B7280',
+  fontSize: 12
+},
+buyDataBack: {
+  marginTop: 22,
+  color: '#087A45',
+  fontWeight: 'bold'
+}
