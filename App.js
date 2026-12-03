@@ -200,6 +200,7 @@ function BuyDataScreen({ onBack }) {
       >
         {loading ? (
           <ActivityIndicator color={C.white} />
+            Image,
         ) : (
           <Text style={styles.buyDataButtonText}>
             TEST M-PESA STK PUSH
