@@ -12,6 +12,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 
 const C = {
@@ -57,7 +58,11 @@ function Avatar({ name = 'WorldLink', size = 46 }) {
     .join('');
 
   return (
-    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}>
+    <View style={[styles.avatar, {
+      width: size,
+      height: size,
+      borderRadius: size / 2
+    }]}>
       <Text style={[styles.avatarText, { fontSize: size * 0.34 }]}>
         {initials || 'W'}
       </Text>
@@ -86,6 +91,133 @@ function SectionTitle({ title, action, onPress }) {
   );
 }
 
+// BUY DATA AND M-PESA SCREEN
+function BuyDataScreen({ onBack }) {
+  const [phone, setPhone] = useState('');
+  const [amount, setAmount] = useState('10');
+  const [loading, setLoading] = useState(false);
+
+  const requestPayment = async () => {
+    if (!phone.trim() || !amount.trim()) {
+      Alert.alert(
+        'Missing details',
+        'Enter your phone number and amount.'
+      );
+      return;
+    }
+
+    const numericAmount = Number(amount);
+
+    if (!Number.isSafeInteger(numericAmount) || numericAmount < 1) {
+      Alert.alert(
+        'Invalid amount',
+        'Enter a whole-number amount greater than zero.'
+      );
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch(
+        'https://worldlink-2.onrender.com/api/mpesa/stkpush',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            phone: phone.trim(),
+            amount: numericAmount,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || 'Payment request failed.'
+        );
+      }
+
+      Alert.alert(
+        'Request submitted',
+        'The M-Pesa STK Push request was submitted. Follow the phone prompt if one arrives. This does not confirm payment.'
+      );
+
+    } catch (error) {
+      Alert.alert(
+        'Connection error',
+        error.message || 'Could not connect to WorldLink backend.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      style={styles.buyDataContainer}
+      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <Text style={styles.buyDataTitle}>WorldLink Buy Data</Text>
+
+      <Text style={styles.buyDataDescription}>
+        Enter your M-Pesa number and a test amount.
+      </Text>
+
+      <Text style={styles.buyDataLabel}>M-Pesa phone number</Text>
+
+      <TextInput
+        style={styles.buyDataInput}
+        placeholder="07XXXXXXXX"
+        placeholderTextColor={C.muted}
+        keyboardType="phone-pad"
+        value={phone}
+        onChangeText={setPhone}
+      />
+
+      <Text style={styles.buyDataLabel}>Test amount (KES)</Text>
+
+      <TextInput
+        style={styles.buyDataInput}
+        placeholder="10"
+        placeholderTextColor={C.muted}
+        keyboardType="numeric"
+        value={amount}
+        onChangeText={setAmount}
+      />
+
+      <TouchableOpacity
+        style={[
+          styles.buyDataButton,
+          loading && { opacity: 0.6 }
+        ]}
+        onPress={requestPayment}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color={C.white} />
+        ) : (
+          <Text style={styles.buyDataButtonText}>
+            TEST M-PESA STK PUSH
+          </Text>
+        )}
+      </TouchableOpacity>
+
+      <Text style={styles.buyDataNotice}>
+        Sandbox testing only. A submitted request is not proof of successful payment. No data bundle is delivered by this test.
+      </Text>
+
+      <TouchableOpacity onPress={onBack}>
+        <Text style={styles.buyDataBack}>← Go Back</Text>
+      </TouchableOpacity>
+    </ScrollView>
+  );
+}
+
 function App() {
   const [screen, setScreen] = useState('Login');
   const [tab, setTab] = useState('Home');
@@ -95,6 +227,7 @@ function App() {
   const [caption, setCaption] = useState('');
   const [search, setSearch] = useState('');
   const [privateAccount, setPrivateAccount] = useState(false);
+
   const [posts, setPosts] = useState([
     {
       id: '1',
@@ -113,6 +246,7 @@ function App() {
       time: '4 hours ago',
     },
   ]);
+
   const [following, setFollowing] = useState([]);
   const [blocked, setBlocked] = useState([]);
 
@@ -126,10 +260,15 @@ function App() {
       Alert.alert('Missing details', 'Please complete all fields.');
       return;
     }
+
     if (!email.includes('@') || password.length < 6) {
-      Alert.alert('Check your details', 'Enter a valid email and a password with at least 6 characters.');
+      Alert.alert(
+        'Check your details',
+        'Enter a valid email and a password with at least 6 characters.'
+      );
       return;
     }
+
     Alert.alert('Demo account', 'Your local demo profile is ready.');
     setScreen('App');
     setTab('Home');
@@ -140,6 +279,7 @@ function App() {
       Alert.alert('Missing details', 'Enter your email and password.');
       return;
     }
+
     setName(email.split('@')[0] || 'WorldLink Member');
     setScreen('App');
     setTab('Home');
@@ -205,6 +345,7 @@ function App() {
           <Text style={styles.tagline}>Connect beyond borders</Text>
         </View>
       </View>
+
       <TouchableOpacity
         style={styles.notificationButton}
         onPress={() => goTab('Notifications')}
@@ -219,6 +360,7 @@ function App() {
     <View style={styles.bottomNav}>
       {NAV_ITEMS.map(item => {
         const active = tab === item.name;
+
         return (
           <TouchableOpacity
             key={item.name}
@@ -241,21 +383,26 @@ function App() {
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
         <Avatar name={post.name} />
+
         <View style={styles.postIdentity}>
           <Text style={styles.personName}>{post.name}</Text>
           <Text style={styles.mutedText}>{post.time}</Text>
         </View>
+
         <Text style={styles.moreIcon}>•••</Text>
       </View>
+
       <Text style={styles.postText}>{post.text}</Text>
+
       <View style={styles.postActions}>
         <TouchableOpacity onPress={() => toggleLike(post.id)}>
           <Text style={[styles.actionText, post.liked && { color: C.red }]}>
-            {post.liked ? '♥' : '♡'}  {post.likes} Likes
+            {post.liked ? '♥' : '♡'} {post.likes} Likes
           </Text>
         </TouchableOpacity>
-        <Text style={styles.actionText}>◯  Comment</Text>
-        <Text style={styles.actionText}>↗  Share</Text>
+
+        <Text style={styles.actionText}>◯ Comment</Text>
+        <Text style={styles.actionText}>↗ Share</Text>
       </View>
     </View>
   );
@@ -265,15 +412,21 @@ function App() {
       <View style={styles.welcomeCard}>
         <Text style={styles.welcomeSmall}>YOUR COMMUNITY</Text>
         <Text style={styles.welcomeTitle}>Welcome to WorldLink</Text>
+
         <Text style={styles.welcomeDescription}>
           Discover people, share your moments and build meaningful connections.
         </Text>
-        <Button title="Explore community" onPress={() => goTab('Discover')} />
+
+        <Button
+          title="Explore community"
+          onPress={() => goTab('Discover')}
+        />
       </View>
 
       <View style={styles.buyDataCard}>
         <View style={styles.buyDataInfo}>
           <Text style={styles.buyDataIcon}>◈</Text>
+
           <View style={{ flex: 1 }}>
             <Text style={styles.buyDataTitle}>Buy Data</Text>
             <Text style={styles.buyDataDescription}>
@@ -281,16 +434,26 @@ function App() {
             </Text>
           </View>
         </View>
-        <Button title="Explore data bundles →" onPress={() => goTab('Buy Data')} />
+
+        <Button
+          title="Explore data bundles →"
+          onPress={() => goTab('Buy Data')}
+        />
       </View>
 
       <SectionTitle title="Community stories" />
+
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        {['Your Story', 'Amina', 'David', 'Grace', 'Brian'].map((person, index) => (
+        {['Your Story', 'Amina', 'David', 'Grace', 'Brian'].map(person => (
           <TouchableOpacity
             key={person}
             style={styles.storyItem}
-            onPress={() => Alert.alert(person, 'Stories will be available in a future update.')}
+            onPress={() =>
+              Alert.alert(
+                person,
+                'Stories will be available in a future update.'
+              )
+            }
           >
             <View style={styles.storyRing}>
               <Avatar name={person} size={54} />
@@ -305,12 +468,21 @@ function App() {
         action="Create post"
         onPress={() => goTab('Create')}
       />
-      {posts.map(post => <PostCard key={post.id} post={post} />)}
+
+      {posts.map(post => (
+        <PostCard key={post.id} post={post} />
+      ))}
     </ScrollView>
   );
 
   const DiscoverScreen = () => {
-    const people = ['Amina Kenya', 'David Ochieng', 'Grace Wanjiku', 'Brian Otieno'];
+    const people = [
+      'Amina Kenya',
+      'David Ochieng',
+      'Grace Wanjiku',
+      'Brian Otieno',
+    ];
+
     const filtered = people.filter(person =>
       person.toLowerCase().includes(search.toLowerCase())
     );
@@ -318,7 +490,10 @@ function App() {
     return (
       <ScrollView>
         <Text style={styles.pageTitle}>Discover</Text>
-        <Text style={styles.pageSubtitle}>Find people and communities.</Text>
+        <Text style={styles.pageSubtitle}>
+          Find people and communities.
+        </Text>
+
         <TextInput
           style={styles.input}
           placeholder="Search people..."
@@ -326,13 +501,18 @@ function App() {
           value={search}
           onChangeText={setSearch}
         />
+
         {filtered.map(person => (
           <View style={styles.personCard} key={person}>
             <Avatar name={person} />
+
             <View style={styles.personIdentity}>
               <Text style={styles.personName}>{person}</Text>
-              <Text style={styles.mutedText}>WorldLink community member</Text>
+              <Text style={styles.mutedText}>
+                WorldLink community member
+              </Text>
             </View>
+
             <TouchableOpacity
               style={[
                 styles.followButton,
@@ -346,6 +526,7 @@ function App() {
             </TouchableOpacity>
           </View>
         ))}
+
         {filtered.length === 0 && (
           <Text style={styles.emptyText}>No matching people found.</Text>
         )}
@@ -356,12 +537,16 @@ function App() {
   const CreateScreen = () => (
     <ScrollView>
       <Text style={styles.pageTitle}>Create a post</Text>
-      <Text style={styles.pageSubtitle}>Share something with your community.</Text>
+      <Text style={styles.pageSubtitle}>
+        Share something with your community.
+      </Text>
+
       <View style={styles.createCard}>
         <View style={styles.postHeader}>
           <Avatar name={name} />
           <Text style={styles.personName}>{name}</Text>
         </View>
+
         <TextInput
           style={styles.captionInput}
           placeholder="What would you like to share?"
@@ -370,6 +555,7 @@ function App() {
           value={caption}
           onChangeText={setCaption}
         />
+
         <Button title="Publish post" onPress={addPost} />
       </View>
     </ScrollView>
@@ -379,6 +565,7 @@ function App() {
     <View>
       <Text style={styles.pageTitle}>Messages</Text>
       <Text style={styles.pageSubtitle}>Your conversations.</Text>
+
       <View style={styles.emptyCard}>
         <Text style={styles.emptyIcon}>✉</Text>
         <Text style={styles.cardTitle}>Messages coming soon</Text>
@@ -392,7 +579,10 @@ function App() {
   const NotificationsScreen = () => (
     <View>
       <Text style={styles.pageTitle}>Notifications</Text>
-      <Text style={styles.pageSubtitle}>Stay updated with your community.</Text>
+      <Text style={styles.pageSubtitle}>
+        Stay updated with your community.
+      </Text>
+
       <View style={styles.emptyCard}>
         <Text style={styles.emptyIcon}>♢</Text>
         <Text style={styles.cardTitle}>You're all caught up</Text>
@@ -406,24 +596,33 @@ function App() {
   const ProfileScreen = () => (
     <ScrollView>
       <Text style={styles.pageTitle}>My Profile</Text>
+
       <View style={styles.profileCard}>
         <Avatar name={name} size={82} />
         <Text style={styles.profileName}>{name}</Text>
-        <Text style={styles.mutedText}>{email || 'WorldLink member'}</Text>
+        <Text style={styles.mutedText}>
+          {email || 'WorldLink member'}
+        </Text>
+
         <View style={styles.badgeRow}>
           <Badge label="MEMBER" color={C.blue} />
           <Badge label="CREATOR" color={C.purple} />
           <Badge label="COMMUNITY" color={C.green} />
         </View>
+
         <View style={styles.statsRow}>
           <View style={styles.stat}>
-            <Text style={styles.statNumber}>{posts.filter(p => p.name === name).length}</Text>
+            <Text style={styles.statNumber}>
+              {posts.filter(p => p.name === name).length}
+            </Text>
             <Text style={styles.mutedText}>Posts</Text>
           </View>
+
           <View style={styles.stat}>
             <Text style={styles.statNumber}>{following.length}</Text>
             <Text style={styles.mutedText}>Following</Text>
           </View>
+
           <View style={styles.stat}>
             <Text style={styles.statNumber}>0</Text>
             <Text style={styles.mutedText}>Followers</Text>
@@ -432,123 +631,46 @@ function App() {
       </View>
 
       <SectionTitle title="Account settings" />
+
       <TouchableOpacity
         style={styles.settingRow}
         onPress={() => setPrivateAccount(!privateAccount)}
       >
         <Text style={styles.settingText}>Private account</Text>
-        <Text style={styles.settingValue}>{privateAccount ? 'ON' : 'OFF'}</Text>
+        <Text style={styles.settingValue}>
+          {privateAccount ? 'ON' : 'OFF'}
+        </Text>
       </TouchableOpacity>
+
       <TouchableOpacity
         style={styles.settingRow}
-        onPress={() => Alert.alert('Blocked accounts', blocked.length ? blocked.join(', ') : 'No blocked accounts.')}
+        onPress={() =>
+          Alert.alert(
+            'Blocked accounts',
+            blocked.length ? blocked.join(', ') : 'No blocked accounts.'
+          )
+        }
       >
         <Text style={styles.settingText}>Blocked accounts</Text>
         <Text style={styles.settingValue}>{blocked.length} ›</Text>
       </TouchableOpacity>
+
       <TouchableOpacity
         style={styles.settingRow}
-        onPress={() => Alert.alert('About WorldLink', 'WorldLink — Connect beyond borders.')}
+        onPress={() =>
+          Alert.alert(
+            'About WorldLink',
+            'WorldLink — Connect beyond borders.'
+          )
+        }
       >
         <Text style={styles.settingText}>About WorldLink</Text>
         <Text style={styles.settingValue}>›</Text>
       </TouchableOpacity>
+
       <Button title="Log out" secondary onPress={logout} />
     </ScrollView>
   );
-
-  
-function BuyDataScreen({ onBack }) {
-  const [phone, setPhone] = useState('');
-  const [amount, setAmount] = useState('10');
-  const [loading, setLoading] = useState(false);
-
-  const requestPayment = async () => {
-    if (!phone.trim() || !amount.trim()) {
-      Alert.alert('Missing details', 'Enter your phone number and amount.');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await fetch(
-        'https://worldlink-2.onrender.com/api/mpesa/stkpush',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            phone: phone.trim(),
-            amount: Number(amount)
-          })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || 'Payment request failed');
-      }
-
-      Alert.alert(
-        'Request submitted',
-        'The STK Push request was submitted. This does not mean payment is complete.'
-      );
-
-    } catch (error) {
-      Alert.alert('Error', error.message || 'Could not connect to the backend.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <View style={styles.buyDataContainer}>
-      <Text style={styles.buyDataTitle}>WorldLink Buy Data</Text>
-
-      <Text style={styles.buyDataLabel}>M-Pesa phone number</Text>
-      <TextInput
-        style={styles.buyDataInput}
-        placeholder="07XXXXXXXX"
-        keyboardType="phone-pad"
-        value={phone}
-        onChangeText={setPhone}
-      />
-
-      <Text style={styles.buyDataLabel}>Test amount (KES)</Text>
-      <TextInput
-        style={styles.buyDataInput}
-        placeholder="10"
-        keyboardType="numeric"
-        value={amount}
-        onChangeText={setAmount}
-      />
-
-      <TouchableOpacity
-        style={styles.buyDataButton}
-        onPress={requestPayment}
-        disabled={loading}
-      >
-        {loading ? (
-          <ActivityIndicator color="#FFFFFF" />
-        ) : (
-          <Text style={styles.buyDataButtonText}>TEST M-PESA STK PUSH</Text>
-        )}
-      </TouchableOpacity>
-
-      <Text style={styles.buyDataNotice}>
-        Sandbox testing only. A submitted request is not proof of successful payment.
-      </Text>
-
-      <TouchableOpacity onPress={onBack}>
-        <Text style={styles.buyDataBack}>Go Back</Text>
-      </TouchableOpacity>
-    </View>
-  );
-}
-
 
   const renderScreen = () => {
     if (tab === 'Home') return <HomeScreen />;
@@ -557,7 +679,11 @@ function BuyDataScreen({ onBack }) {
     if (tab === 'Messages') return <MessagesScreen />;
     if (tab === 'Profile') return <ProfileScreen />;
     if (tab === 'Notifications') return <NotificationsScreen />;
-    if (tab === 'Buy Data') return <BuyDataScreen />;
+
+    if (tab === 'Buy Data') {
+      return <BuyDataScreen onBack={() => goTab('Home')} />;
+    }
+
     return <HomeScreen />;
   };
 
@@ -565,6 +691,7 @@ function BuyDataScreen({ onBack }) {
     return (
       <SafeAreaView style={styles.safe}>
         <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+
         <KeyboardAvoidingView
           style={styles.loginContainer}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -572,12 +699,18 @@ function BuyDataScreen({ onBack }) {
           <View style={styles.loginLogo}>
             <Text style={styles.loginLogoText}>W</Text>
           </View>
+
           <Text style={styles.loginBrand}>WorldLink</Text>
-          <Text style={styles.loginTagline}>Connect beyond borders</Text>
+          <Text style={styles.loginTagline}>
+            Connect beyond borders
+          </Text>
 
           <View style={styles.loginCard}>
             <Text style={styles.loginTitle}>Welcome back</Text>
-            <Text style={styles.pageSubtitle}>Sign in to your community</Text>
+            <Text style={styles.pageSubtitle}>
+              Sign in to your community
+            </Text>
+
             <TextInput
               style={styles.input}
               placeholder="Email address"
@@ -587,6 +720,7 @@ function BuyDataScreen({ onBack }) {
               value={email}
               onChangeText={setEmail}
             />
+
             <TextInput
               style={styles.input}
               placeholder="Password"
@@ -595,10 +729,16 @@ function BuyDataScreen({ onBack }) {
               value={password}
               onChangeText={setPassword}
             />
+
             <Button title="Log in" onPress={login} />
-            <TouchableOpacity onPress={register} style={styles.registerLink}>
+
+            <TouchableOpacity
+              onPress={register}
+              style={styles.registerLink}
+            >
               <Text style={styles.linkText}>Create demo account</Text>
             </TouchableOpacity>
+
             <Text style={styles.demoNote}>
               Demo interface only. Real account authentication requires a secure backend.
             </Text>
@@ -611,11 +751,16 @@ function BuyDataScreen({ onBack }) {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+
       <Header />
+
       <View style={styles.content}>
         {renderScreen()}
       </View>
-      {tab !== 'Buy Data' && tab !== 'Notifications' && <BottomNav />}
+
+      {tab !== 'Buy Data' && tab !== 'Notifications' && (
+        <BottomNav />
+      )}
     </SafeAreaView>
   );
 }
@@ -743,6 +888,48 @@ const styles = StyleSheet.create({
     color: C.muted,
     fontSize: 12,
     marginTop: 4,
+  },
+  buyDataContainer: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+  buyDataLabel: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  buyDataInput: {
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 18,
+    fontSize: 16,
+    color: C.white,
+    backgroundColor: C.surface,
+  },
+  buyDataButton: {
+    backgroundColor: C.green,
+    padding: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  buyDataButtonText: {
+    color: C.white,
+    fontWeight: 'bold',
+  },
+  buyDataNotice: {
+    marginTop: 16,
+    color: C.muted,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  buyDataBack: {
+    marginTop: 22,
+    color: C.blue,
+    fontWeight: 'bold',
+    fontSize: 15,
   },
   sectionHeading: {
     flexDirection: 'row',
@@ -998,28 +1185,6 @@ const styles = StyleSheet.create({
     color: C.blue,
     fontWeight: '800',
   },
-  buyDataLarge: {
-    backgroundColor: C.card,
-    borderRadius: 18,
-    padding: 25,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: C.border,
-    marginBottom: 15,
-  },
-  noticeCard: {
-    backgroundColor: C.surface,
-    borderRadius: 15,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: C.border,
-  },
-  noticeTitle: {
-    color: C.white,
-    fontWeight: '900',
-    marginBottom: 8,
-  },
   button: {
     backgroundColor: C.blue,
     borderRadius: 12,
@@ -1130,51 +1295,3 @@ const styles = StyleSheet.create({
 });
 
 export default App;
-
-buyDataContainer: {
-  flex: 1,
-  padding: 24,
-  justifyContent: 'center',
-  backgroundColor: '#FFFFFF'
-},
-buyDataTitle: {
-  fontSize: 25,
-  fontWeight: 'bold',
-  marginBottom: 25,
-  color: '#111827'
-},
-buyDataLabel: {
-  fontSize: 15,
-  fontWeight: '600',
-  marginBottom: 8,
-  color: '#374151'
-},
-buyDataInput: {
-  borderWidth: 1,
-  borderColor: '#D1D5DB',
-  borderRadius: 10,
-  padding: 14,
-  marginBottom: 18,
-  fontSize: 16,
-  color: '#111827'
-},
-buyDataButton: {
-  backgroundColor: '#087A45',
-  padding: 16,
-  borderRadius: 10,
-  alignItems: 'center'
-},
-buyDataButtonText: {
-  color: '#FFFFFF',
-  fontWeight: 'bold'
-},
-buyDataNotice: {
-  marginTop: 16,
-  color: '#6B7280',
-  fontSize: 12
-},
-buyDataBack: {
-  marginTop: 22,
-  color: '#087A45',
-  fontWeight: 'bold'
-}
