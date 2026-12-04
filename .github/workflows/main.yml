@@ -1,63 +1,66 @@
 name: Build WorldLink Android APK
 
 on:
-workflow_dispatch:
-push:
-branches:
-- main
+  workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
-contents: read
+  contents: read
 
 jobs:
-build:
-name: Build WorldLink Android APK
-runs-on: ubuntu-latest
+  build:
+    name: Build WorldLink Android APK
+    runs-on: ubuntu-latest
 
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-  - name: Set up Node.js
-    uses: actions/setup-node@v5
-    with:
-      node-version: 22
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
 
-  - name: Set up Java
-    uses: actions/setup-java@v5
-    with:
-      distribution: temurin
-      java-version: 17
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
 
-  - name: Set up Android SDK
-    uses: android-actions/setup-android@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
-  - name: Accept Android licenses
-    run: yes | sdkmanager --licenses
+      - name: Install Android SDK 36
+        run: |
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-36"
+          sdkmanager "build-tools;36.0.0"
+          yes | sdkmanager --licenses
 
-  - name: Install Android SDK packages
-    run: |
-      sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
-  - name: Install project dependencies
-    run: npm install
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --clean
 
-  - name: Check Expo dependencies
-    run: npx expo install --check
+      - name: Build WorldLink APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
 
-  - name: Generate Android project
-    run: npx expo prebuild --clean --platform android --non-interactive
-
-  - name: Build WorldLink APK
-    working-directory: android
-    run: |
-      chmod +x gradlew
-      ./gradlew --no-daemon clean assembleDebug
-
-  - name: Upload WorldLink APK
-    uses: actions/upload-artifact@v6
-    with:
-      name: WorldLink-APK
-      path: android/app/build/outputs/apk/debug/app-debug.apk
-      if-no-files-found: error
-      retention-days: 14
+      - name: Upload WorldLink APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldLink-Android-APK
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
