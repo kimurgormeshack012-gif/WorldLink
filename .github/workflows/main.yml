@@ -17,10 +17,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 20
 
@@ -50,7 +50,7 @@ jobs:
         run: ./gradlew --no-daemon assembleDebug
 
       - name: Upload WorldLink APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: WorldLink-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
