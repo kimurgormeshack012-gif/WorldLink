@@ -1,3 +1,4 @@
+
 name: Build WorldLink Android APK
 
 on:
@@ -22,7 +23,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -35,32 +35,26 @@ jobs:
 
       - name: Install Android SDK 36
         run: |
-          sdkmanager "platform-tools"
-          sdkmanager "platforms;android-36"
-          sdkmanager "build-tools;36.0.0"
-          yes | sdkmanager --licenses
+          sdkmanager --install "platform-tools"
+          sdkmanager --install "platforms;android-36"
+          sdkmanager --install "build-tools;36.0.0"
 
       - name: Install dependencies
-        run: |
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
+        run: npm install
 
       - name: Generate Android project
-        run: npx expo prebuild --platform android --clean
+        run: npx expo prebuild --platform android --non-interactive
 
       - name: Build WorldLink APK
-        working-directory: android
         run: |
+          cd android
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleDebug
 
       - name: Upload WorldLink APK
         uses: actions/upload-artifact@v4
         with:
           name: WorldLink-Android-APK
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
