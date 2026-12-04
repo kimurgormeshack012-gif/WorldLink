@@ -22,14 +22,16 @@ jobs:
           node-version: 20
 
       - name: Build Android APK with EAS
-        run: npx eas-cli@latest build --platform android --profile preview --non-interactive
+        run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-                - name: Download APK
+
+      - name: Download APK
         run: |
-          eas build:download --platform android --non-interactive
           mkdir -p artifacts
-          find . -name "*.apk" -not -path "./node_modules/*" -exec cp {} artifacts/WorldLink.apk \;
+          npx eas-cli@latest build:download --latest --platform android --path artifacts/WorldLink.apk
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -37,3 +39,4 @@ jobs:
           name: WorldLink-APK
           path: artifacts/WorldLink.apk
           if-no-files-found: error
+          retention-days: 14
