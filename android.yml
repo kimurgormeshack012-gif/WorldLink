@@ -1,5 +1,5 @@
 
-name: Build Android APK
+name: Build WorldLink Android APK
 
 on:
   workflow_dispatch:
@@ -7,9 +7,12 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build APK
+    name: Build WorldLink Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -20,23 +23,43 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
 
-      - name: Build Android APK with EAS
-        run: npx eas-cli@latest build --platform android --profile preview --non-interactive --wait
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
 
-      - name: Download APK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
         run: |
-          mkdir -p artifacts
-          npx eas-cli@latest build:download --latest --platform android --path artifacts/WorldLink.apk
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
-      - name: Upload APK
+      - name: Install project dependencies
+        run: npm install
+
+      - name: Check Expo dependencies
+        run: npx expo-doctor
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --clean
+
+      - name: Build WorldLink APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload WorldLink APK
         uses: actions/upload-artifact@v4
         with:
-          name: WorldLink-APK
-          path: artifacts/WorldLink.apk
+          name: WorldLink-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
