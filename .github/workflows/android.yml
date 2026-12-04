@@ -1,3 +1,4 @@
+
 name: Build WorldLink Android APK
 
 on:
@@ -16,7 +17,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -41,21 +42,27 @@ jobs:
           sdkmanager "platforms;android-36"
           sdkmanager "build-tools;36.0.0"
 
-      - name: Install dependencies
+      - name: Install Node dependencies
         run: npm install --no-audit --no-fund
 
       - name: Generate Android project
         run: npx expo prebuild --platform android --clean --non-interactive
 
-      - name: Build WorldLink APK
-        working-directory: android
+      - name: Configure Android SDK 36
         run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          echo "android.compileSdkVersion=36" >> android/gradle.properties
+          echo "android.targetSdkVersion=36" >> android/gradle.properties
+          echo "android.buildToolsVersion=36.0.0" >> android/gradle.properties
 
-      - name: Upload APK
+      - name: Build WorldLink APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Upload WorldLink APK
         uses: actions/upload-artifact@v4
         with:
           name: WorldLink-Android-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
