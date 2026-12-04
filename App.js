@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import {
   SafeAreaView,
@@ -13,7 +12,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Image,
 } from 'react-native';
+
+const WORLDLINK_LOGO_URL =
+  'https://raw.githubusercontent.com/kimurgormeshack012-gif/WorldLink/6d49b8bcfcaa61f9d17e03f3d6f0b98e5a83177e/file_00000000f6b48211ae12ede1277c4251.png';
 
 const C = {
   bg: '#080D20',
@@ -58,11 +61,16 @@ function Avatar({ name = 'WorldLink', size = 46 }) {
     .join('');
 
   return (
-    <View style={[styles.avatar, {
-      width: size,
-      height: size,
-      borderRadius: size / 2
-    }]}>
+    <View
+      style={[
+        styles.avatar,
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+        },
+      ]}
+    >
       <Text style={[styles.avatarText, { fontSize: size * 0.34 }]}>
         {initials || 'W'}
       </Text>
@@ -99,10 +107,7 @@ function BuyDataScreen({ onBack }) {
 
   const requestPayment = async () => {
     if (!phone.trim() || !amount.trim()) {
-      Alert.alert(
-        'Missing details',
-        'Enter your phone number and amount.'
-      );
+      Alert.alert('Missing details', 'Enter your phone number and amount.');
       return;
     }
 
@@ -136,16 +141,13 @@ function BuyDataScreen({ onBack }) {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || 'Payment request failed.'
-        );
+        throw new Error(result.message || 'Payment request failed.');
       }
 
       Alert.alert(
         'Request submitted',
         'The M-Pesa STK Push request was submitted. Follow the phone prompt if one arrives. This does not confirm payment.'
       );
-
     } catch (error) {
       Alert.alert(
         'Connection error',
@@ -191,16 +193,12 @@ function BuyDataScreen({ onBack }) {
       />
 
       <TouchableOpacity
-        style={[
-          styles.buyDataButton,
-          loading && { opacity: 0.6 }
-        ]}
+        style={[styles.buyDataButton, loading && { opacity: 0.6 }]}
         onPress={requestPayment}
         disabled={loading}
       >
         {loading ? (
           <ActivityIndicator color={C.white} />
-            Image,
         ) : (
           <Text style={styles.buyDataButtonText}>
             TEST M-PESA STK PUSH
@@ -209,7 +207,8 @@ function BuyDataScreen({ onBack }) {
       </TouchableOpacity>
 
       <Text style={styles.buyDataNotice}>
-        Sandbox testing only. A submitted request is not proof of successful payment. No data bundle is delivered by this test.
+        Sandbox testing only. A submitted request is not proof of successful
+        payment. No data bundle is delivered by this test.
       </Text>
 
       <TouchableOpacity onPress={onBack}>
@@ -338,9 +337,12 @@ function App() {
   const Header = () => (
     <View style={styles.header}>
       <View style={styles.brandRow}>
-        <View style={styles.logo}>
-          <Text style={styles.logoText}>W</Text>
-        </View>
+        <Image
+          source={{ uri: WORLDLINK_LOGO_URL }}
+          style={styles.headerLogo}
+          resizeMode="contain"
+        />
+
         <View>
           <Text style={styles.brand}>WorldLink</Text>
           <Text style={styles.tagline}>Connect beyond borders</Text>
@@ -696,4 +698,588 @@ function App() {
         <KeyboardAvoidingView
           style={styles.loginContainer}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        
+        >
+          <Image
+            source={{ uri: WORLDLINK_LOGO_URL }}
+            style={styles.loginLogo}
+            resizeMode="contain"
+          />
+
+          <Text style={styles.loginBrand}>WorldLink</Text>
+          <Text style={styles.loginTagline}>
+            Connect beyond borders
+          </Text>
+
+          <View style={styles.loginCard}>
+            <Text style={styles.loginTitle}>Welcome back</Text>
+            <Text style={styles.pageSubtitle}>
+              Sign in to your community
+            </Text>
+
+            <TextInput
+              style={styles.input}
+              placeholder="Email address"
+              placeholderTextColor={C.muted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              value={email}
+              onChangeText={setEmail}
+            />
+
+            <TextInput
+              style={styles.input}
+              placeholder="Password"
+              placeholderTextColor={C.muted}
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+
+            <Button title="Log in" onPress={login} />
+
+            <TouchableOpacity
+              onPress={register}
+              style={styles.registerLink}
+            >
+              <Text style={styles.linkText}>Create demo account</Text>
+            </TouchableOpacity>
+
+            <Text style={styles.demoNote}>
+              Demo interface only. Real account authentication requires a secure backend.
+            </Text>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+
+      <Header />
+
+      <View style={styles.content}>
+        {renderScreen()}
+      </View>
+
+      {tab !== 'Buy Data' && tab !== 'Notifications' && (
+        <BottomNav />
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+  header: {
+    height: 72,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  headerLogo: {
+    width: 46,
+    height: 46,
+    marginRight: 10,
+  },
+  brand: {
+    color: C.white,
+    fontSize: 19,
+    fontWeight: '900',
+  },
+  tagline: {
+    color: C.muted,
+    fontSize: 10,
+  },
+  notificationButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  notificationIcon: {
+    color: C.white,
+    fontSize: 25,
+  },
+  notificationDot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: C.red,
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+  },
+  welcomeCard: {
+    backgroundColor: C.card,
+    borderRadius: 20,
+    padding: 20,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  welcomeSmall: {
+    color: C.green,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+  },
+  welcomeTitle: {
+    color: C.white,
+    fontSize: 23,
+    fontWeight: '900',
+    marginTop: 8,
+  },
+  welcomeDescription: {
+    color: C.muted,
+    fontSize: 13,
+    lineHeight: 20,
+    marginVertical: 12,
+  },
+  buyDataCard: {
+    backgroundColor: '#172A50',
+    borderColor: C.blue,
+    borderWidth: 1,
+    borderRadius: 18,
+    padding: 16,
+    marginBottom: 20,
+  },
+  buyDataInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+    gap: 12,
+  },
+  buyDataIcon: {
+    color: C.green,
+    fontSize: 38,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  buyDataTitle: {
+    color: C.white,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  buyDataDescription: {
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  buyDataContainer: {
+    flex: 1,
+    backgroundColor: C.bg,
+  },
+  buyDataLabel: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  buyDataInput: {
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 10,
+    padding: 14,
+    marginBottom: 18,
+    fontSize: 16,
+    color: C.white,
+    backgroundColor: C.surface,
+  },
+  buyDataButton: {
+    backgroundColor: C.green,
+    padding: 16,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  buyDataButtonText: {
+    color: C.white,
+    fontWeight: 'bold',
+  },
+  buyDataNotice: {
+    marginTop: 16,
+    color: C.muted,
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  buyDataBack: {
+    marginTop: 22,
+    color: C.blue,
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+  sectionHeading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+    marginBottom: 12,
+  },
+  sectionTitle: {
+    color: C.white,
+    fontSize: 17,
+    fontWeight: '800',
+  },
+  linkText: {
+    color: '#65A5FF',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  storyItem: {
+    alignItems: 'center',
+    marginRight: 16,
+    marginBottom: 16,
+  },
+  storyRing: {
+    padding: 3,
+    borderWidth: 2,
+    borderColor: C.purple,
+    borderRadius: 40,
+  },
+  storyName: {
+    color: C.muted,
+    fontSize: 11,
+    marginTop: 6,
+  },
+  postCard: {
+    backgroundColor: C.surface,
+    borderRadius: 17,
+    padding: 15,
+    marginBottom: 13,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  postHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  postIdentity: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  personName: {
+    color: C.white,
+    fontWeight: '800',
+    fontSize: 13,
+  },
+  mutedText: {
+    color: C.muted,
+    fontSize: 11,
+    marginTop: 4,
+    lineHeight: 17,
+  },
+  moreIcon: {
+    color: C.muted,
+    fontSize: 18,
+  },
+  postText: {
+    color: '#E2E9FA',
+    fontSize: 14,
+    lineHeight: 21,
+    marginVertical: 16,
+  },
+  postActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    paddingTop: 12,
+  },
+  actionText: {
+    color: C.muted,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  avatar: {
+    backgroundColor: '#283F75',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#5C83D7',
+  },
+  avatarText: {
+    color: C.white,
+    fontWeight: '900',
+  },
+  badge: {
+    borderWidth: 1,
+    borderRadius: 20,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    marginHorizontal: 3,
+    marginVertical: 4,
+    backgroundColor: C.surface,
+  },
+  badgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.5,
+  },
+  pageTitle: {
+    color: C.white,
+    fontSize: 24,
+    fontWeight: '900',
+    marginBottom: 5,
+  },
+  pageSubtitle: {
+    color: C.muted,
+    fontSize: 12,
+    marginBottom: 17,
+  },
+  input: {
+    backgroundColor: C.surface,
+    borderColor: C.border,
+    borderWidth: 1,
+    borderRadius: 13,
+    padding: 14,
+    color: C.white,
+    marginBottom: 13,
+    fontSize: 14,
+  },
+  personCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.surface,
+    borderRadius: 15,
+    padding: 12,
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  personIdentity: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  followButton: {
+    backgroundColor: C.blue,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 10,
+  },
+  followingButton: {
+    backgroundColor: '#253654',
+  },
+  followButtonText: {
+    color: C.white,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  emptyText: {
+    color: C.muted,
+    textAlign: 'center',
+    marginTop: 25,
+  },
+  createCard: {
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  captionInput: {
+    minHeight: 150,
+    textAlignVertical: 'top',
+    color: C.white,
+    fontSize: 15,
+    marginVertical: 15,
+  },
+  emptyCard: {
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    padding: 25,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: C.border,
+    marginTop: 15,
+  },
+  emptyIcon: {
+    color: C.blue,
+    fontSize: 38,
+    marginBottom: 12,
+  },
+  cardTitle: {
+    color: C.white,
+    fontSize: 17,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginBottom: 8,
+  },
+  profileCard: {
+    backgroundColor: C.surface,
+    borderRadius: 20,
+    alignItems: 'center',
+    padding: 20,
+    marginBottom: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  profileName: {
+    color: C.white,
+    fontSize: 20,
+    fontWeight: '900',
+    marginTop: 10,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    marginTop: 18,
+    paddingTop: 16,
+  },
+  stat: {
+    alignItems: 'center',
+  },
+  statNumber: {
+    color: C.white,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+  settingRow: {
+    backgroundColor: C.surface,
+    borderRadius: 13,
+    padding: 16,
+    marginBottom: 9,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  settingText: {
+    color: C.white,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  settingValue: {
+    color: C.blue,
+    fontWeight: '800',
+  },
+  button: {
+    backgroundColor: C.blue,
+    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 8,
+  },
+  buttonText: {
+    color: C.white,
+    fontWeight: '900',
+    fontSize: 13,
+  },
+  secondaryButton: {
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.red,
+    marginTop: 16,
+  },
+  secondaryButtonText: {
+    color: C.red,
+  },
+  bottomNav: {
+    height: 68,
+    backgroundColor: C.surface,
+    borderTopWidth: 1,
+    borderTopColor: C.border,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  navItem: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    flex: 1,
+  },
+  navIcon: {
+    color: C.muted,
+    fontSize: 21,
+    fontWeight: '800',
+  },
+  navLabel: {
+    color: C.muted,
+    fontSize: 9,
+    marginTop: 3,
+  },
+  activeNavText: {
+    color: '#65A5FF',
+    fontWeight: '900',
+  },
+  loginContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 22,
+  },
+  loginLogo: {
+    width: 88,
+    height: 88,
+    alignSelf: 'center',
+    marginBottom: 4,
+  },
+  loginBrand: {
+    color: C.white,
+    fontSize: 30,
+    fontWeight: '900',
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  loginTagline: {
+    color: C.muted,
+    fontSize: 12,
+    textAlign: 'center',
+    marginBottom: 25,
+  },
+  loginCard: {
+    backgroundColor: C.card,
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  loginTitle: {
+    color: C.white,
+    fontSize: 23,
+    fontWeight: '900',
+    marginBottom: 5,
+  },
+  registerLink: {
+    alignItems: 'center',
+    padding: 15,
+  },
+  demoNote: {
+    color: C.muted,
+    fontSize: 10,
+    textAlign: 'center',
+    lineHeight: 15,
+  },
+});
+
+export default App;
