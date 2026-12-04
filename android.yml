@@ -17,7 +17,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -29,9 +29,6 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Install dependencies
-        run: npm install --no-audit --no-fund --no-package-lock
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -45,12 +42,21 @@ jobs:
           sdkmanager "platforms;android-36"
           sdkmanager "build-tools;36.0.0"
 
+      - name: Install dependencies
+        run: npm install
+
       - name: Generate Android project
-        run: npx expo prebuild --platform android
+        run: npx expo prebuild --platform android --non-interactive
+
+      - name: Configure Android SDK 36
+        run: |
+          printf '\nandroid.compileSdkVersion=36\n' >> android/gradle.properties
+          printf 'android.targetSdkVersion=36\n' >> android/gradle.properties
+          printf 'android.buildToolsVersion=36.0.0\n' >> android/gradle.properties
 
       - name: Build WorldLink APK
+        working-directory: android
         run: |
-          cd android
           chmod +x gradlew
           ./gradlew assembleRelease
 
@@ -58,5 +64,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: WorldLink-Android-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
