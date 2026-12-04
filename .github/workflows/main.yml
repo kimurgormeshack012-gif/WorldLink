@@ -22,7 +22,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -30,15 +30,19 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+          yes | sdkmanager --licenses
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install project dependencies
+        run: npm install
+
+      - name: Check Expo dependencies
+        run: npx expo install --check
 
       - name: Generate Android project
         run: npx expo prebuild --clean --platform android --non-interactive
@@ -49,7 +53,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon clean assembleDebug
 
-      - name: Upload APK
+      - name: Upload WorldLink APK
         uses: actions/upload-artifact@v6
         with:
           name: WorldLink-APK
