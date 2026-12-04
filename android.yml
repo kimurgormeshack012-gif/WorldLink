@@ -25,3 +25,15 @@ jobs:
         run: npx eas-cli@latest build --platform android --profile preview --non-interactive
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+                - name: Download APK
+        run: |
+          eas build:download --platform android --non-interactive
+          mkdir -p artifacts
+          find . -name "*.apk" -not -path "./node_modules/*" -exec cp {} artifacts/WorldLink.apk \;
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldLink-APK
+          path: artifacts/WorldLink.apk
+          if-no-files-found: error
