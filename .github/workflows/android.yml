@@ -21,41 +21,47 @@ jobs:
         with:
           node-version: 20
 
-      - name: Set up Java
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 17
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install Node dependencies
+        run: npm install --no-audit --no-fund --no-package-lock
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses || true
-
-      - name: Install Android 36 SDK
+      - name: Set up Android SDK 36
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          sdkmanager --install "platform-tools"
-          sdkmanager --install "platforms;android-36"
-          sdkmanager --install "build-tools;36.0.0"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
+
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+
+          if [ ! -x "$SDKMANAGER" ]; then
+            echo "Android SDK manager not found"
+            exit 1
+          fi
+
+          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
+
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
 
       - name: Generate Android project
         run: npx expo prebuild --platform android
 
-      - name: Configure Android SDK 36
-        run: |
-          echo "android.compileSdkVersion=36" >> android/gradle.properties
-          echo "android.targetSdkVersion=36" >> android/gradle.properties
-          echo "android.buildToolsVersion=36.0.0" >> android/gradle.properties
+      - name: Make Gradle executable
+        run: chmod +x android/gradlew
 
-      - name: Build WorldLink APK
+      - name: Build release APK
         run: |
           cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease --no-daemon
 
       - name: Upload WorldLink APK
         uses: actions/upload-artifact@v4
