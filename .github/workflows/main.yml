@@ -1,5 +1,5 @@
 
-name: Build WorldLink Android APK
+name: Build and upload APK
 
 on:
   workflow_dispatch:
@@ -7,9 +7,12 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    name: Build and upload APK
+    name: Build WorldLink Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -28,24 +31,25 @@ jobs:
           java-version: 17
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
+          packages: ''
 
-      - name: Install dependencies
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Install project dependencies
         run: npm install
 
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive
 
-      - name: Build APK
+      - name: Build WorldLink APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew --no-daemon assembleDebug
 
-      - name: Upload APK artifact
+      - name: Upload WorldLink APK
         uses: actions/upload-artifact@v4
         with:
           name: WorldLink-APK
