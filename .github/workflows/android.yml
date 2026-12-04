@@ -1,18 +1,15 @@
 
-name: Build WorldLink Android APK
+name: WorldLink Android Build
 
 on:
-  workflow_dispatch:
-  push:
-    branches:
-      - main
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build WorldLink Android APK
+    name: Build WorldLink APK
     runs-on: ubuntu-latest
 
     steps:
@@ -28,7 +25,10 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm install
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -36,17 +36,14 @@ jobs:
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses || true
 
-      - name: Install Android SDK 36
+      - name: Install Android 36 SDK
         run: |
-          sdkmanager "platform-tools"
-          sdkmanager "platforms;android-36"
-          sdkmanager "build-tools;36.0.0"
-
-      - name: Install Node dependencies
-        run: npm install --no-audit --no-fund
+          sdkmanager --install "platform-tools"
+          sdkmanager --install "platforms;android-36"
+          sdkmanager --install "build-tools;36.0.0"
 
       - name: Generate Android project
-        run: npx expo prebuild --platform android --clean --non-interactive
+        run: npx expo prebuild --platform android
 
       - name: Configure Android SDK 36
         run: |
