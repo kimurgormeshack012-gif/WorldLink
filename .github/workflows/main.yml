@@ -1,4 +1,5 @@
-name: Build Android APK
+
+name: Build WorldLink Android APK
 
 on:
   workflow_dispatch:
@@ -8,14 +9,13 @@ on:
 
 jobs:
   build:
-    name: Build APK
+    name: Build and upload APK
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -24,7 +24,7 @@ jobs:
         run: npm install
 
       - name: Install EAS CLI
-        run: npm install -g eas-cli
+        run: npm install --global eas-cli
 
       - name: Verify Expo login
         run: eas whoami
@@ -32,6 +32,22 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
       - name: Build Android APK
-        run: eas build --platform android --profile preview --non-interactive
+        run: eas build --platform android --profile preview --non-interactive --wait
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Download APK
+        run: |
+          mkdir -p artifacts
+          eas build:download --latest --platform android --path artifacts/WorldLink.apk
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldLink-APK
+          path: artifacts/WorldLink.apk
+          if-no-files-found: error
+          retention-days: 14
+
