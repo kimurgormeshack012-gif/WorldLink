@@ -1,3 +1,4 @@
+
 import React, { useState } from 'react';
 import {
   SafeAreaView,
@@ -36,7 +37,10 @@ const NAV_ITEMS = [
   { name: 'Discover', icon: '◎' },
   { name: 'Create', icon: '+' },
   { name: 'Messages', icon: '✉' },
+  { name: 'Notes', icon: '▤' },
   { name: 'Profile', icon: '◉' },
+  { name: 'Notifications', icon: '♢' },
+  { name: 'Buy Data', icon: '◈' },
 ];
 
 function Button({ title, onPress, secondary = false }) {
@@ -221,12 +225,21 @@ function BuyDataScreen({ onBack }) {
 function App() {
   const [screen, setScreen] = useState('Login');
   const [tab, setTab] = useState('Home');
+
   const [name, setName] = useState('WorldLink Member');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
   const [caption, setCaption] = useState('');
   const [search, setSearch] = useState('');
+  const [noteText, setNoteText] = useState('');
   const [privateAccount, setPrivateAccount] = useState(false);
+
+  const [notes, setNotes] = useState([]);
 
   const [posts, setPosts] = useState([
     {
@@ -253,11 +266,20 @@ function App() {
   const goTab = value => {
     setTab(value);
     setScreen('App');
+    setMenuOpen(false);
   };
 
   const register = () => {
-    if (!name.trim() || !email.trim() || !password.trim()) {
-      Alert.alert('Missing details', 'Please complete all fields.');
+    if (
+      !name.trim() ||
+      !phone.trim() ||
+      !email.trim() ||
+      !password.trim()
+    ) {
+      Alert.alert(
+        'Missing details',
+        'Please enter your username, phone number, email and password.'
+      );
       return;
     }
 
@@ -269,9 +291,14 @@ function App() {
       return;
     }
 
-    Alert.alert('Demo account', 'Your local demo profile is ready.');
+    Alert.alert(
+      'Demo account',
+      'Your WorldLink demo profile is ready.'
+    );
+
     setScreen('App');
     setTab('Home');
+    setIsRegistering(false);
   };
 
   const login = () => {
@@ -288,6 +315,7 @@ function App() {
   const logout = () => {
     setScreen('Login');
     setPassword('');
+    setMenuOpen(false);
   };
 
   const toggleLike = id => {
@@ -334,8 +362,50 @@ function App() {
     );
   };
 
+  const addNote = () => {
+    if (!noteText.trim()) {
+      Alert.alert('Empty note', 'Write something before saving your note.');
+      return;
+    }
+
+    setNotes(current => [
+      {
+        id: String(Date.now()),
+        text: noteText.trim(),
+        time: new Date().toLocaleString(),
+      },
+      ...current,
+    ]);
+
+    setNoteText('');
+    Alert.alert('Saved', 'Your note has been added.');
+  };
+
+  const deleteNote = id => {
+    Alert.alert(
+      'Delete note',
+      'Are you sure you want to delete this note?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () =>
+            setNotes(current => current.filter(note => note.id !== id)),
+        },
+      ]
+    );
+  };
+
   const Header = () => (
     <View style={styles.header}>
+      <TouchableOpacity
+        style={styles.menuButton}
+        onPress={() => setMenuOpen(!menuOpen)}
+      >
+        <Text style={styles.menuIcon}>☰</Text>
+      </TouchableOpacity>
+
       <View style={styles.brandRow}>
         <Image
           source={{ uri: WORLDLINK_LOGO_URL }}
@@ -359,9 +429,63 @@ function App() {
     </View>
   );
 
+  const Menu = () => (
+    <View style={styles.menuPanel}>
+      <View style={styles.menuTop}>
+        <View style={styles.brandRow}>
+          <Avatar name={name} size={42} />
+          <View style={{ marginLeft: 10 }}>
+            <Text style={styles.menuUser}>{name}</Text>
+            <Text style={styles.mutedText}>WorldLink member</Text>
+          </View>
+        </View>
+
+        <TouchableOpacity onPress={() => setMenuOpen(false)}>
+          <Text style={styles.closeMenu}>✕</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Text style={styles.menuHeading}>MAIN MENU</Text>
+
+      {NAV_ITEMS.map(item => (
+        <TouchableOpacity
+          key={item.name}
+          style={[
+            styles.menuItem,
+            tab === item.name && styles.menuItemActive,
+          ]}
+          onPress={() => goTab(item.name)}
+        >
+          <Text style={styles.menuItemIcon}>{item.icon}</Text>
+          <Text
+            style={[
+              styles.menuItemText,
+              tab === item.name && styles.menuItemTextActive,
+            ]}
+          >
+            {item.name}
+          </Text>
+        </TouchableOpacity>
+      ))}
+
+      <View style={styles.menuDivider} />
+
+      <TouchableOpacity style={styles.menuItem} onPress={logout}>
+        <Text style={styles.menuItemIcon}>⇥</Text>
+        <Text style={[styles.menuItemText, { color: C.red }]}>
+          Log out
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+
   const BottomNav = () => (
     <View style={styles.bottomNav}>
-      {NAV_ITEMS.map(item => {
+      {NAV_ITEMS.filter(item =>
+        ['Home', 'Discover', 'Create', 'Messages', 'Profile'].includes(
+          item.name
+        )
+      ).map(item => {
         const active = tab === item.name;
 
         return (
@@ -564,6 +688,53 @@ function App() {
     </ScrollView>
   );
 
+  const NotesScreen = () => (
+    <ScrollView keyboardShouldPersistTaps="handled">
+      <Text style={styles.pageTitle}>My Notes</Text>
+      <Text style={styles.pageSubtitle}>
+        Write down and keep your important ideas.
+      </Text>
+
+      <View style={styles.createCard}>
+        <Text style={styles.personName}>Create a new note</Text>
+
+        <TextInput
+          style={styles.noteInput}
+          placeholder="Write your note here..."
+          placeholderTextColor={C.muted}
+          multiline
+          value={noteText}
+          onChangeText={setNoteText}
+        />
+
+        <Button title="Save note" onPress={addNote} />
+      </View>
+
+      <SectionTitle title={`Saved notes (${notes.length})`} />
+
+      {notes.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyIcon}>▤</Text>
+          <Text style={styles.cardTitle}>No notes yet</Text>
+          <Text style={styles.mutedText}>
+            Your saved notes will appear here.
+          </Text>
+        </View>
+      ) : (
+        notes.map(note => (
+          <View style={styles.noteCard} key={note.id}>
+            <Text style={styles.noteText}>{note.text}</Text>
+            <Text style={styles.noteTime}>{note.time}</Text>
+
+            <TouchableOpacity onPress={() => deleteNote(note.id)}>
+              <Text style={styles.deleteNote}>Delete note</Text>
+            </TouchableOpacity>
+          </View>
+        ))
+      )}
+    </ScrollView>
+  );
+
   const MessagesScreen = () => (
     <View>
       <Text style={styles.pageTitle}>Messages</Text>
@@ -603,8 +774,10 @@ function App() {
       <View style={styles.profileCard}>
         <Avatar name={name} size={82} />
         <Text style={styles.profileName}>{name}</Text>
+        <Text style={styles.mutedText}>@{name.replace(/\s+/g, '')}</Text>
+        <Text style={styles.mutedText}>{email || 'WorldLink member'}</Text>
         <Text style={styles.mutedText}>
-          {email || 'WorldLink member'}
+          Phone: {phone || 'Not provided'}
         </Text>
 
         <View style={styles.badgeRow}>
@@ -627,8 +800,8 @@ function App() {
           </View>
 
           <View style={styles.stat}>
-            <Text style={styles.statNumber}>0</Text>
-            <Text style={styles.mutedText}>Followers</Text>
+            <Text style={styles.statNumber}>{notes.length}</Text>
+            <Text style={styles.mutedText}>Notes</Text>
           </View>
         </View>
       </View>
@@ -660,6 +833,14 @@ function App() {
 
       <TouchableOpacity
         style={styles.settingRow}
+        onPress={() => goTab('Notes')}
+      >
+        <Text style={styles.settingText}>My Notes</Text>
+        <Text style={styles.settingValue}>{notes.length} ›</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.settingRow}
         onPress={() =>
           Alert.alert(
             'About WorldLink',
@@ -680,6 +861,7 @@ function App() {
     if (tab === 'Discover') return <DiscoverScreen />;
     if (tab === 'Create') return <CreateScreen />;
     if (tab === 'Messages') return <MessagesScreen />;
+    if (tab === 'Notes') return <NotesScreen />;
     if (tab === 'Profile') return <ProfileScreen />;
     if (tab === 'Notifications') return <NotificationsScreen />;
 
@@ -699,55 +881,98 @@ function App() {
           style={styles.loginContainer}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
-          <Image
-            source={{ uri: WORLDLINK_LOGO_URL }}
-            style={styles.loginLogo}
-            resizeMode="contain"
-          />
-
-          <Text style={styles.loginBrand}>WorldLink</Text>
-          <Text style={styles.loginTagline}>
-            Connect beyond borders
-          </Text>
-
-          <View style={styles.loginCard}>
-            <Text style={styles.loginTitle}>Welcome back</Text>
-            <Text style={styles.pageSubtitle}>
-              Sign in to your community
-            </Text>
-
-            <TextInput
-              style={styles.input}
-              placeholder="Email address"
-              placeholderTextColor={C.muted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              value={email}
-              onChangeText={setEmail}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+          >
+            <Image
+              source={{ uri: WORLDLINK_LOGO_URL }}
+              style={styles.loginLogo}
+              resizeMode="contain"
             />
 
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              placeholderTextColor={C.muted}
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-            />
-
-            <Button title="Log in" onPress={login} />
-
-            <TouchableOpacity
-              onPress={register}
-              style={styles.registerLink}
-            >
-              <Text style={styles.linkText}>Create demo account</Text>
-            </TouchableOpacity>
-
-            <Text style={styles.demoNote}>
-              Demo interface only. Real account authentication requires a secure backend.
+            <Text style={styles.loginBrand}>WorldLink</Text>
+            <Text style={styles.loginTagline}>
+              Connect beyond borders
             </Text>
-          </View>
+
+            <View style={styles.loginCard}>
+              <Text style={styles.loginTitle}>
+                {isRegistering ? 'Create your account' : 'Welcome back'}
+              </Text>
+
+              <Text style={styles.pageSubtitle}>
+                {isRegistering
+                  ? 'Join the WorldLink community'
+                  : 'Sign in to your community'}
+              </Text>
+
+              {isRegistering && (
+                <>
+                  <Text style={styles.fieldLabel}>Choose a username</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Your username"
+                    placeholderTextColor={C.muted}
+                    autoCapitalize="none"
+                    value={name}
+                    onChangeText={setName}
+                  />
+
+                  <Text style={styles.fieldLabel}>Phone number</Text>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="07XXXXXXXX"
+                    placeholderTextColor={C.muted}
+                    keyboardType="phone-pad"
+                    value={phone}
+                    onChangeText={setPhone}
+                  />
+                </>
+              )}
+
+              <Text style={styles.fieldLabel}>Email address</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Email address"
+                placeholderTextColor={C.muted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                value={email}
+                onChangeText={setEmail}
+              />
+
+              <Text style={styles.fieldLabel}>Password</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Password"
+                placeholderTextColor={C.muted}
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+              />
+
+              <Button
+                title={isRegistering ? 'Create account' : 'Log in'}
+                onPress={isRegistering ? register : login}
+              />
+
+              <TouchableOpacity
+                onPress={() => setIsRegistering(!isRegistering)}
+                style={styles.registerLink}
+              >
+                <Text style={styles.linkText}>
+                  {isRegistering
+                    ? 'Already have an account? Log in'
+                    : 'New to WorldLink? Create an account'}
+                </Text>
+              </TouchableOpacity>
+
+              <Text style={styles.demoNote}>
+                Demo interface only. Real account authentication requires a secure backend.
+              </Text>
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
     );
@@ -763,8 +988,19 @@ function App() {
         {renderScreen()}
       </View>
 
-      {tab !== 'Buy Data' && tab !== 'Notifications' && (
-        <BottomNav />
+      {tab !== 'Buy Data' &&
+        tab !== 'Notifications' &&
+        tab !== 'Notes' && <BottomNav />}
+
+      {menuOpen && (
+        <View style={styles.menuOverlay}>
+          <TouchableOpacity
+            style={styles.menuBackdrop}
+            activeOpacity={1}
+            onPress={() => setMenuOpen(false)}
+          />
+          <Menu />
+        </View>
       )}
     </SafeAreaView>
   );
@@ -777,33 +1013,46 @@ const styles = StyleSheet.create({
   },
   header: {
     height: 72,
-    paddingHorizontal: 18,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: C.border,
   },
+  menuButton: {
+    width: 40,
+    height: 42,
+    borderRadius: 12,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuIcon: {
+    color: C.white,
+    fontSize: 24,
+    fontWeight: '900',
+  },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   headerLogo: {
-    width: 46,
-    height: 46,
-    marginRight: 10,
+    width: 40,
+    height: 40,
+    marginRight: 7,
   },
   brand: {
     color: C.white,
-    fontSize: 19,
+    fontSize: 18,
     fontWeight: '900',
   },
   tagline: {
     color: C.muted,
-    fontSize: 10,
+    fontSize: 9,
   },
   notificationButton: {
-    width: 42,
+    width: 40,
     height: 42,
     borderRadius: 14,
     backgroundColor: C.surface,
@@ -827,6 +1076,79 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 16,
     paddingTop: 16,
+  },
+  menuOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 10,
+    flexDirection: 'row',
+  },
+  menuBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+  },
+  menuPanel: {
+    width: '82%',
+    maxWidth: 330,
+    height: '100%',
+    backgroundColor: C.surface,
+    padding: 18,
+    borderRightWidth: 1,
+    borderRightColor: C.border,
+  },
+  menuTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+  menuUser: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+  closeMenu: {
+    color: C.white,
+    fontSize: 23,
+    padding: 5,
+  },
+  menuHeading: {
+    color: C.muted,
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.5,
+    marginTop: 22,
+    marginBottom: 10,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 12,
+    borderRadius: 11,
+    marginBottom: 4,
+  },
+  menuItemActive: {
+    backgroundColor: '#20365D',
+  },
+  menuItemIcon: {
+    color: C.blue,
+    fontSize: 19,
+    width: 35,
+  },
+  menuItemText: {
+    color: C.white,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  menuItemTextActive: {
+    color: '#65A5FF',
+  },
+  menuDivider: {
+    height: 1,
+    backgroundColor: C.border,
+    marginVertical: 12,
   },
   welcomeCard: {
     backgroundColor: C.card,
@@ -1055,6 +1377,12 @@ const styles = StyleSheet.create({
     marginBottom: 13,
     fontSize: 14,
   },
+  fieldLabel: {
+    color: C.white,
+    fontSize: 12,
+    fontWeight: '700',
+    marginBottom: 7,
+  },
   personCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1094,6 +1422,7 @@ const styles = StyleSheet.create({
     padding: 15,
     borderWidth: 1,
     borderColor: C.border,
+    marginBottom: 15,
   },
   captionInput: {
     minHeight: 150,
@@ -1101,6 +1430,43 @@ const styles = StyleSheet.create({
     color: C.white,
     fontSize: 15,
     marginVertical: 15,
+  },
+  noteInput: {
+    minHeight: 120,
+    textAlignVertical: 'top',
+    color: C.white,
+    fontSize: 15,
+    marginTop: 12,
+    marginBottom: 10,
+    padding: 12,
+    backgroundColor: C.bg,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  noteCard: {
+    backgroundColor: C.surface,
+    borderRadius: 15,
+    padding: 15,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+  noteText: {
+    color: C.white,
+    fontSize: 14,
+    lineHeight: 21,
+  },
+  noteTime: {
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 10,
+  },
+  deleteNote: {
+    color: C.red,
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 12,
   },
   emptyCard: {
     backgroundColor: C.surface,
