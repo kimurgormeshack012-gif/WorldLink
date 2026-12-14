@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   SafeAreaView,
   View,
@@ -15,6 +15,8 @@ import {
   ActivityIndicator,
   Image,
 } from 'react-native';
+
+import { supabase } from './supabase';
 
 const WORLDLINK_LOGO_URL =
   'https://raw.githubusercontent.com/kimurgormeshack012-gif/WorldLink/6d49b8bcfcaa61f9d17e03f3d6f0b98e5a83177e/file_00000000f6b48211ae12ede1277c4251.png';
@@ -43,13 +45,21 @@ const NAV_ITEMS = [
   { name: 'Buy Data', icon: '◈' },
 ];
 
-function Button({ title, onPress, secondary = false }) {
+function Button({ title, onPress, secondary = false, disabled = false }) {
   return (
     <TouchableOpacity
       onPress={onPress}
-      style={[styles.button, secondary && styles.secondaryButton]}
+      disabled={disabled}
+      style={[
+        styles.button,
+        secondary && styles.secondaryButton,
+        disabled && { opacity: 0.5 },
+      ]}
     >
-      <Text style={[styles.buttonText, secondary && styles.secondaryButtonText]}>
+      <Text style={[
+        styles.buttonText,
+        secondary && styles.secondaryButtonText,
+      ]}>
         {title}
       </Text>
     </TouchableOpacity>
@@ -65,17 +75,18 @@ function Avatar({ name = 'WorldLink', size = 46 }) {
     .join('');
 
   return (
-    <View
-      style={[
-        styles.avatar,
-        {
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-        },
-      ]}
-    >
-      <Text style={[styles.avatarText, { fontSize: size * 0.34 }]}>
+    <View style={[
+      styles.avatar,
+      {
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+      },
+    ]}>
+      <Text style={[
+        styles.avatarText,
+        { fontSize: size * 0.34 },
+      ]}>
         {initials || 'W'}
       </Text>
     </View>
@@ -103,7 +114,7 @@ function SectionTitle({ title, action, onPress }) {
   );
 }
 
-// BUY DATA AND M-PESA SCREEN
+// BUY DATA SCREEN
 function BuyDataScreen({ onBack }) {
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('10');
@@ -118,10 +129,7 @@ function BuyDataScreen({ onBack }) {
     const numericAmount = Number(amount);
 
     if (!Number.isSafeInteger(numericAmount) || numericAmount < 1) {
-      Alert.alert(
-        'Invalid amount',
-        'Enter a whole-number amount greater than zero.'
-      );
+      Alert.alert('Invalid amount', 'Enter a valid whole-number amount.');
       return;
     }
 
@@ -132,9 +140,7 @@ function BuyDataScreen({ onBack }) {
         'https://worldlink-2.onrender.com/api/mpesa/stkpush',
         {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             phone: phone.trim(),
             amount: numericAmount,
@@ -150,13 +156,10 @@ function BuyDataScreen({ onBack }) {
 
       Alert.alert(
         'Request submitted',
-        'The M-Pesa STK Push request was submitted. Follow the phone prompt if one arrives. This does not confirm payment.'
+        'Follow the M-Pesa phone prompt if one arrives. This does not confirm payment.'
       );
     } catch (error) {
-      Alert.alert(
-        'Connection error',
-        error.message || 'Could not connect to WorldLink backend.'
-      );
+      Alert.alert('Connection error', error.message);
     } finally {
       setLoading(false);
     }
@@ -171,7 +174,7 @@ function BuyDataScreen({ onBack }) {
       <Text style={styles.buyDataTitle}>WorldLink Buy Data</Text>
 
       <Text style={styles.buyDataDescription}>
-        Enter your M-Pesa number and a test amount.
+        Enter your M-Pesa number and amount.
       </Text>
 
       <Text style={styles.buyDataLabel}>M-Pesa phone number</Text>
@@ -185,7 +188,7 @@ function BuyDataScreen({ onBack }) {
         onChangeText={setPhone}
       />
 
-      <Text style={styles.buyDataLabel}>Test amount (KES)</Text>
+      <Text style={styles.buyDataLabel}>Amount (KES)</Text>
 
       <TextInput
         style={styles.buyDataInput}
@@ -197,7 +200,7 @@ function BuyDataScreen({ onBack }) {
       />
 
       <TouchableOpacity
-        style={[styles.buyDataButton, loading && { opacity: 0.6 }]}
+        style={styles.buyDataButton}
         onPress={requestPayment}
         disabled={loading}
       >
@@ -205,14 +208,14 @@ function BuyDataScreen({ onBack }) {
           <ActivityIndicator color={C.white} />
         ) : (
           <Text style={styles.buyDataButtonText}>
-            TEST M-PESA STK PUSH
+            REQUEST M-PESA PAYMENT
           </Text>
         )}
       </TouchableOpacity>
 
       <Text style={styles.buyDataNotice}>
-        Sandbox testing only. A submitted request is not proof of successful
-        payment. No data bundle is delivered by this test.
+        Payment requests require server-side verification.
+        No data bundle is delivered by this screen yet.
       </Text>
 
       <TouchableOpacity onPress={onBack}>
@@ -233,35 +236,81 @@ function App() {
 
   const [isRegistering, setIsRegistering] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authBusy, setAuthBusy] = useState(false);
 
   const [caption, setCaption] = useState('');
   const [search, setSearch] = useState('');
   const [noteText, setNoteText] = useState('');
   const [privateAccount, setPrivateAccount] = useState(false);
 
+  // These features are still local until database integration.
   const [notes, setNotes] = useState([]);
-
-  const [posts, setPosts] = useState([
-    {
-      id: '1',
-      name: 'Amina Kenya',
-      text: 'Welcome to WorldLink! Connecting people and communities.',
-      likes: 24,
-      liked: false,
-      time: '2 hours ago',
-    },
-    {
-      id: '2',
-      name: 'David Ochieng',
-      text: 'Sharing ideas, meeting new people and building connections.',
-      likes: 16,
-      liked: false,
-      time: '4 hours ago',
-    },
-  ]);
-
+  const [posts, setPosts] = useState([]);
   const [following, setFollowing] = useState([]);
-  const [blocked, setBlocked] = useState([]);
+  const [blocked] = useState([]);
+
+  // REAL SUPABASE SESSION
+  useEffect(() => {
+    let mounted = true;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!mounted) return;
+
+      if (session?.user) {
+        const user = session.user;
+        const metadata = user.user_metadata || {};
+
+        setName(
+          metadata.username ||
+          user.email?.split('@')[0] ||
+          'WorldLink Member'
+        );
+
+        setEmail(user.email || '');
+        setPhone(metadata.phone || '');
+        setScreen('App');
+        setTab('Home');
+      } else {
+        setScreen('Login');
+      }
+
+      setAuthLoading(false);
+    });
+
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (!mounted) return;
+
+        if (error) {
+          console.warn('Session check:', error.message);
+          setScreen('Login');
+        } else if (data.session?.user) {
+          const user = data.session.user;
+          const metadata = user.user_metadata || {};
+
+          setName(
+            metadata.username ||
+            user.email?.split('@')[0] ||
+            'WorldLink Member'
+          );
+          setEmail(user.email || '');
+          setPhone(metadata.phone || '');
+          setScreen('App');
+        } else {
+          setScreen('Login');
+        }
+
+        setAuthLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const goTab = value => {
     setTab(value);
@@ -269,55 +318,96 @@ function App() {
     setMenuOpen(false);
   };
 
-  const register = () => {
-    if (
-      !name.trim() ||
-      !phone.trim() ||
-      !email.trim() ||
-      !password.trim()
-    ) {
-      Alert.alert(
-        'Missing details',
-        'Please enter your username, phone number, email and password.'
-      );
+  // REAL ACCOUNT REGISTRATION
+  const register = async () => {
+    if (authBusy) return;
+
+    if (!name.trim() || !phone.trim() || !email.trim() || !password) {
+      Alert.alert('Missing details', 'Complete all registration fields.');
       return;
     }
 
     if (!email.includes('@') || password.length < 6) {
       Alert.alert(
-        'Check your details',
+        'Invalid details',
         'Enter a valid email and a password with at least 6 characters.'
       );
       return;
     }
 
-    Alert.alert(
-      'Demo account',
-      'Your WorldLink demo profile is ready.'
-    );
+    setAuthBusy(true);
 
-    setScreen('App');
-    setTab('Home');
-    setIsRegistering(false);
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim().toLowerCase(),
+        password,
+        options: {
+          data: {
+            username: name.trim(),
+            phone: phone.trim(),
+          },
+        },
+      });
+
+      if (error) throw error;
+
+      if (data.session) {
+        Alert.alert('Welcome!', 'Your WorldLink account is ready.');
+      } else {
+        Alert.alert(
+          'Confirm your email',
+          'Check your email for a confirmation link before logging in.'
+        );
+        setIsRegistering(false);
+      }
+    } catch (error) {
+      Alert.alert('Registration failed', error.message);
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
-  const login = () => {
-    if (!email.trim() || !password.trim()) {
+  // REAL ACCOUNT LOGIN
+  const login = async () => {
+    if (authBusy) return;
+
+    if (!email.trim() || !password) {
       Alert.alert('Missing details', 'Enter your email and password.');
       return;
     }
 
-    setName(email.split('@')[0] || 'WorldLink Member');
-    setScreen('App');
-    setTab('Home');
+    setAuthBusy(true);
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (error) throw error;
+    } catch (error) {
+      Alert.alert('Login failed', error.message);
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
-  const logout = () => {
-    setScreen('Login');
-    setPassword('');
-    setMenuOpen(false);
+  // REAL ACCOUNT LOGOUT
+  const logout = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) throw error;
+
+      setPassword('');
+      setMenuOpen(false);
+      setScreen('Login');
+    } catch (error) {
+      Alert.alert('Logout failed', error.message);
+    }
   };
 
+  // LOCAL POST FUNCTIONS - DATABASE INTEGRATION COMES NEXT
   const toggleLike = id => {
     setPosts(current =>
       current.map(post =>
@@ -364,7 +454,7 @@ function App() {
 
   const addNote = () => {
     if (!noteText.trim()) {
-      Alert.alert('Empty note', 'Write something before saving your note.');
+      Alert.alert('Empty note', 'Write something before saving.');
       return;
     }
 
@@ -378,23 +468,21 @@ function App() {
     ]);
 
     setNoteText('');
-    Alert.alert('Saved', 'Your note has been added.');
+    Alert.alert('Saved', 'Your note has been added on this device.');
   };
 
   const deleteNote = id => {
-    Alert.alert(
-      'Delete note',
-      'Are you sure you want to delete this note?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () =>
-            setNotes(current => current.filter(note => note.id !== id)),
-        },
-      ]
-    );
+    Alert.alert('Delete note', 'Are you sure?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () =>
+          setNotes(current =>
+            current.filter(note => note.id !== id)
+          ),
+      },
+    ]);
   };
 
   const Header = () => (
@@ -412,7 +500,6 @@ function App() {
           style={styles.headerLogo}
           resizeMode="contain"
         />
-
         <View>
           <Text style={styles.brand}>WorldLink</Text>
           <Text style={styles.tagline}>Connect beyond borders</Text>
@@ -457,12 +544,10 @@ function App() {
           onPress={() => goTab(item.name)}
         >
           <Text style={styles.menuItemIcon}>{item.icon}</Text>
-          <Text
-            style={[
-              styles.menuItemText,
-              tab === item.name && styles.menuItemTextActive,
-            ]}
-          >
+          <Text style={[
+            styles.menuItemText,
+            tab === item.name && styles.menuItemTextActive,
+          ]}>
             {item.name}
           </Text>
         </TouchableOpacity>
@@ -494,10 +579,16 @@ function App() {
             style={styles.navItem}
             onPress={() => goTab(item.name)}
           >
-            <Text style={[styles.navIcon, active && styles.activeNavText]}>
+            <Text style={[
+              styles.navIcon,
+              active && styles.activeNavText,
+            ]}>
               {item.icon}
             </Text>
-            <Text style={[styles.navLabel, active && styles.activeNavText]}>
+            <Text style={[
+              styles.navLabel,
+              active && styles.activeNavText,
+            ]}>
               {item.name}
             </Text>
           </TouchableOpacity>
@@ -510,12 +601,10 @@ function App() {
     <View style={styles.postCard}>
       <View style={styles.postHeader}>
         <Avatar name={post.name} />
-
         <View style={styles.postIdentity}>
           <Text style={styles.personName}>{post.name}</Text>
           <Text style={styles.mutedText}>{post.time}</Text>
         </View>
-
         <Text style={styles.moreIcon}>•••</Text>
       </View>
 
@@ -523,11 +612,13 @@ function App() {
 
       <View style={styles.postActions}>
         <TouchableOpacity onPress={() => toggleLike(post.id)}>
-          <Text style={[styles.actionText, post.liked && { color: C.red }]}>
+          <Text style={[
+            styles.actionText,
+            post.liked && { color: C.red },
+          ]}>
             {post.liked ? '♥' : '♡'} {post.likes} Likes
           </Text>
         </TouchableOpacity>
-
         <Text style={styles.actionText}>◯ Comment</Text>
         <Text style={styles.actionText}>↗ Share</Text>
       </View>
@@ -539,11 +630,9 @@ function App() {
       <View style={styles.welcomeCard}>
         <Text style={styles.welcomeSmall}>YOUR COMMUNITY</Text>
         <Text style={styles.welcomeTitle}>Welcome to WorldLink</Text>
-
         <Text style={styles.welcomeDescription}>
           Discover people, share your moments and build meaningful connections.
         </Text>
-
         <Button
           title="Explore community"
           onPress={() => goTab('Discover')}
@@ -553,7 +642,6 @@ function App() {
       <View style={styles.buyDataCard}>
         <View style={styles.buyDataInfo}>
           <Text style={styles.buyDataIcon}>◈</Text>
-
           <View style={{ flex: 1 }}>
             <Text style={styles.buyDataTitle}>Buy Data</Text>
             <Text style={styles.buyDataDescription}>
@@ -561,7 +649,6 @@ function App() {
             </Text>
           </View>
         </View>
-
         <Button
           title="Explore data bundles →"
           onPress={() => goTab('Buy Data')}
@@ -576,10 +663,7 @@ function App() {
             key={person}
             style={styles.storyItem}
             onPress={() =>
-              Alert.alert(
-                person,
-                'Stories will be available in a future update.'
-              )
+              Alert.alert('Stories', 'Stories are not connected yet.')
             }
           >
             <View style={styles.storyRing}>
@@ -596,9 +680,19 @@ function App() {
         onPress={() => goTab('Create')}
       />
 
-      {posts.map(post => (
-        <PostCard key={post.id} post={post} />
-      ))}
+      {posts.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyIcon}>▤</Text>
+          <Text style={styles.cardTitle}>No posts yet</Text>
+          <Text style={styles.mutedText}>
+            Community posts will appear here when connected to the database.
+          </Text>
+        </View>
+      ) : (
+        posts.map(post => (
+          <PostCard key={post.id} post={post} />
+        ))
+      )}
     </ScrollView>
   );
 
@@ -632,7 +726,6 @@ function App() {
         {filtered.map(person => (
           <View style={styles.personCard} key={person}>
             <Avatar name={person} />
-
             <View style={styles.personIdentity}>
               <Text style={styles.personName}>{person}</Text>
               <Text style={styles.mutedText}>
@@ -697,7 +790,6 @@ function App() {
 
       <View style={styles.createCard}>
         <Text style={styles.personName}>Create a new note</Text>
-
         <TextInput
           style={styles.noteInput}
           placeholder="Write your note here..."
@@ -706,7 +798,6 @@ function App() {
           value={noteText}
           onChangeText={setNoteText}
         />
-
         <Button title="Save note" onPress={addNote} />
       </View>
 
@@ -717,7 +808,7 @@ function App() {
           <Text style={styles.emptyIcon}>▤</Text>
           <Text style={styles.cardTitle}>No notes yet</Text>
           <Text style={styles.mutedText}>
-            Your saved notes will appear here.
+            Your notes will appear here.
           </Text>
         </View>
       ) : (
@@ -725,7 +816,6 @@ function App() {
           <View style={styles.noteCard} key={note.id}>
             <Text style={styles.noteText}>{note.text}</Text>
             <Text style={styles.noteTime}>{note.time}</Text>
-
             <TouchableOpacity onPress={() => deleteNote(note.id)}>
               <Text style={styles.deleteNote}>Delete note</Text>
             </TouchableOpacity>
@@ -739,12 +829,11 @@ function App() {
     <View>
       <Text style={styles.pageTitle}>Messages</Text>
       <Text style={styles.pageSubtitle}>Your conversations.</Text>
-
       <View style={styles.emptyCard}>
         <Text style={styles.emptyIcon}>✉</Text>
-        <Text style={styles.cardTitle}>Messages coming soon</Text>
+        <Text style={styles.cardTitle}>Messaging setup pending</Text>
         <Text style={styles.mutedText}>
-          Private messaging will be available when the messaging service is connected.
+          Private messaging will be connected to Supabase next.
         </Text>
       </View>
     </View>
@@ -756,12 +845,11 @@ function App() {
       <Text style={styles.pageSubtitle}>
         Stay updated with your community.
       </Text>
-
       <View style={styles.emptyCard}>
         <Text style={styles.emptyIcon}>♢</Text>
-        <Text style={styles.cardTitle}>You're all caught up</Text>
+        <Text style={styles.cardTitle}>No notifications yet</Text>
         <Text style={styles.mutedText}>
-          New activity notifications will appear here.
+          Notifications will appear here after backend integration.
         </Text>
       </View>
     </View>
@@ -774,15 +862,14 @@ function App() {
       <View style={styles.profileCard}>
         <Avatar name={name} size={82} />
         <Text style={styles.profileName}>{name}</Text>
-        <Text style={styles.mutedText}>@{name.replace(/\s+/g, '')}</Text>
-        <Text style={styles.mutedText}>{email || 'WorldLink member'}</Text>
         <Text style={styles.mutedText}>
-          Phone: {phone || 'Not provided'}
+          @{name.replace(/\s+/g, '')}
         </Text>
+        <Text style={styles.mutedText}>{email}</Text>
+        <Text style={styles.mutedText}>Phone: {phone || 'Not provided'}</Text>
 
         <View style={styles.badgeRow}>
           <Badge label="MEMBER" color={C.blue} />
-          <Badge label="CREATOR" color={C.purple} />
           <Badge label="COMMUNITY" color={C.green} />
         </View>
 
@@ -793,12 +880,10 @@ function App() {
             </Text>
             <Text style={styles.mutedText}>Posts</Text>
           </View>
-
           <View style={styles.stat}>
             <Text style={styles.statNumber}>{following.length}</Text>
             <Text style={styles.mutedText}>Following</Text>
           </View>
-
           <View style={styles.stat}>
             <Text style={styles.statNumber}>{notes.length}</Text>
             <Text style={styles.mutedText}>Notes</Text>
@@ -842,10 +927,7 @@ function App() {
       <TouchableOpacity
         style={styles.settingRow}
         onPress={() =>
-          Alert.alert(
-            'About WorldLink',
-            'WorldLink — Connect beyond borders.'
-          )
+          Alert.alert('About WorldLink', 'WorldLink — Connect beyond borders.')
         }
       >
         <Text style={styles.settingText}>About WorldLink</Text>
@@ -872,6 +954,21 @@ function App() {
     return <HomeScreen />;
   };
 
+  // WAIT FOR SUPABASE SESSION
+  if (authLoading) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="light-content" backgroundColor={C.bg} />
+        <ActivityIndicator
+          size="large"
+          color={C.blue}
+          style={{ flex: 1 }}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  // LOGIN AND REGISTRATION
   if (screen === 'Login') {
     return (
       <SafeAreaView style={styles.safe}>
@@ -883,7 +980,10 @@ function App() {
         >
           <ScrollView
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: 'center',
+            }}
           >
             <Image
               source={{ uri: WORLDLINK_LOGO_URL }}
@@ -938,6 +1038,7 @@ function App() {
                 placeholderTextColor={C.muted}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
                 value={email}
                 onChangeText={setEmail}
               />
@@ -952,14 +1053,27 @@ function App() {
                 onChangeText={setPassword}
               />
 
-              <Button
-                title={isRegistering ? 'Create account' : 'Log in'}
+              <TouchableOpacity
+                style={[
+                  styles.button,
+                  authBusy && { opacity: 0.6 },
+                ]}
                 onPress={isRegistering ? register : login}
-              />
+                disabled={authBusy}
+              >
+                {authBusy ? (
+                  <ActivityIndicator color={C.white} />
+                ) : (
+                  <Text style={styles.buttonText}>
+                    {isRegistering ? 'Create account' : 'Log in'}
+                  </Text>
+                )}
+              </TouchableOpacity>
 
               <TouchableOpacity
                 onPress={() => setIsRegistering(!isRegistering)}
                 style={styles.registerLink}
+                disabled={authBusy}
               >
                 <Text style={styles.linkText}>
                   {isRegistering
@@ -969,7 +1083,7 @@ function App() {
               </TouchableOpacity>
 
               <Text style={styles.demoNote}>
-                Demo interface only. Real account authentication requires a secure backend.
+                Secure account authentication powered by Supabase.
               </Text>
             </View>
           </ScrollView>
@@ -978,6 +1092,7 @@ function App() {
     );
   }
 
+  // MAIN APPLICATION
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.bg} />
@@ -1006,6 +1121,7 @@ function App() {
   );
 }
 
+// WORLDLINK DESIGN
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
