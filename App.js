@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 
 import { supabase } from './supabase';
+import MessagesScreen from './MessagesScreen';
 
 const WORLDLINK_LOGO_URL =
   'https://raw.githubusercontent.com/kimurgormeshack012-gif/WorldLink/6d49b8bcfcaa61f9d17e03f3d6f0b98e5a83177e/file_00000000f6b48211ae12ede1277c4251.png';
@@ -114,7 +115,6 @@ function SectionTitle({ title, action, onPress }) {
   );
 }
 
-// BUY DATA SCREEN
 function BuyDataScreen({ onBack }) {
   const [phone, setPhone] = useState('');
   const [amount, setAmount] = useState('10');
@@ -172,13 +172,11 @@ function BuyDataScreen({ onBack }) {
       keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.buyDataTitle}>WorldLink Buy Data</Text>
-
       <Text style={styles.buyDataDescription}>
         Enter your M-Pesa number and amount.
       </Text>
 
       <Text style={styles.buyDataLabel}>M-Pesa phone number</Text>
-
       <TextInput
         style={styles.buyDataInput}
         placeholder="07XXXXXXXX"
@@ -189,7 +187,6 @@ function BuyDataScreen({ onBack }) {
       />
 
       <Text style={styles.buyDataLabel}>Amount (KES)</Text>
-
       <TextInput
         style={styles.buyDataInput}
         placeholder="10"
@@ -228,6 +225,7 @@ function BuyDataScreen({ onBack }) {
 function App() {
   const [screen, setScreen] = useState('Login');
   const [tab, setTab] = useState('Home');
+  const [currentUserId, setCurrentUserId] = useState(null);
 
   const [name, setName] = useState('WorldLink Member');
   const [phone, setPhone] = useState('');
@@ -244,13 +242,11 @@ function App() {
   const [noteText, setNoteText] = useState('');
   const [privateAccount, setPrivateAccount] = useState(false);
 
-  // These features are still local until database integration.
   const [notes, setNotes] = useState([]);
   const [posts, setPosts] = useState([]);
   const [following, setFollowing] = useState([]);
   const [blocked] = useState([]);
 
-  // REAL SUPABASE SESSION
   useEffect(() => {
     let mounted = true;
 
@@ -263,17 +259,18 @@ function App() {
         const user = session.user;
         const metadata = user.user_metadata || {};
 
+        setCurrentUserId(user.id);
         setName(
           metadata.username ||
           user.email?.split('@')[0] ||
           'WorldLink Member'
         );
-
         setEmail(user.email || '');
         setPhone(metadata.phone || '');
         setScreen('App');
         setTab('Home');
       } else {
+        setCurrentUserId(null);
         setScreen('Login');
       }
 
@@ -286,11 +283,13 @@ function App() {
 
         if (error) {
           console.warn('Session check:', error.message);
+          setCurrentUserId(null);
           setScreen('Login');
         } else if (data.session?.user) {
           const user = data.session.user;
           const metadata = user.user_metadata || {};
 
+          setCurrentUserId(user.id);
           setName(
             metadata.username ||
             user.email?.split('@')[0] ||
@@ -300,6 +299,7 @@ function App() {
           setPhone(metadata.phone || '');
           setScreen('App');
         } else {
+          setCurrentUserId(null);
           setScreen('Login');
         }
 
@@ -318,7 +318,6 @@ function App() {
     setMenuOpen(false);
   };
 
-  // REAL ACCOUNT REGISTRATION
   const register = async () => {
     if (authBusy) return;
 
@@ -367,7 +366,6 @@ function App() {
     }
   };
 
-  // REAL ACCOUNT LOGIN
   const login = async () => {
     if (authBusy) return;
 
@@ -392,7 +390,6 @@ function App() {
     }
   };
 
-  // REAL ACCOUNT LOGOUT
   const logout = async () => {
     try {
       const { error } = await supabase.auth.signOut();
@@ -400,6 +397,7 @@ function App() {
       if (error) throw error;
 
       setPassword('');
+      setCurrentUserId(null);
       setMenuOpen(false);
       setScreen('Login');
     } catch (error) {
@@ -407,7 +405,6 @@ function App() {
     }
   };
 
-  // LOCAL POST FUNCTIONS - DATABASE INTEGRATION COMES NEXT
   const toggleLike = id => {
     setPosts(current =>
       current.map(post =>
@@ -825,20 +822,6 @@ function App() {
     </ScrollView>
   );
 
-  const MessagesScreen = () => (
-    <View>
-      <Text style={styles.pageTitle}>Messages</Text>
-      <Text style={styles.pageSubtitle}>Your conversations.</Text>
-      <View style={styles.emptyCard}>
-        <Text style={styles.emptyIcon}>✉</Text>
-        <Text style={styles.cardTitle}>Messaging setup pending</Text>
-        <Text style={styles.mutedText}>
-          Private messaging will be connected to Supabase next.
-        </Text>
-      </View>
-    </View>
-  );
-
   const NotificationsScreen = () => (
     <View>
       <Text style={styles.pageTitle}>Notifications</Text>
@@ -942,7 +925,11 @@ function App() {
     if (tab === 'Home') return <HomeScreen />;
     if (tab === 'Discover') return <DiscoverScreen />;
     if (tab === 'Create') return <CreateScreen />;
-    if (tab === 'Messages') return <MessagesScreen />;
+
+    if (tab === 'Messages') {
+      return <MessagesScreen currentUserId={currentUserId} />;
+    }
+
     if (tab === 'Notes') return <NotesScreen />;
     if (tab === 'Profile') return <ProfileScreen />;
     if (tab === 'Notifications') return <NotificationsScreen />;
@@ -954,7 +941,6 @@ function App() {
     return <HomeScreen />;
   };
 
-  // WAIT FOR SUPABASE SESSION
   if (authLoading) {
     return (
       <SafeAreaView style={styles.safe}>
@@ -968,7 +954,6 @@ function App() {
     );
   }
 
-  // LOGIN AND REGISTRATION
   if (screen === 'Login') {
     return (
       <SafeAreaView style={styles.safe}>
@@ -1092,7 +1077,6 @@ function App() {
     );
   }
 
-  // MAIN APPLICATION
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.bg} />
@@ -1121,7 +1105,6 @@ function App() {
   );
 }
 
-// WORLDLINK DESIGN
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
@@ -1508,10 +1491,6 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     borderWidth: 1,
     borderColor: C.border,
-  },
-  personIdentity: {
-    flex: 1,
-    marginLeft: 10,
   },
   followButton: {
     backgroundColor: C.blue,
