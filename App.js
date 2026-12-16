@@ -16,6 +16,7 @@ import {
   Image,
 } from 'react-native';
 
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 import MessagesScreen from './MessagesScreen';
 
@@ -36,14 +37,14 @@ const C = {
 };
 
 const NAV_ITEMS = [
-  { name: 'Home', icon: '⌂' },
-  { name: 'Discover', icon: '◎' },
-  { name: 'Create', icon: '+' },
-  { name: 'Messages', icon: '✉' },
-  { name: 'Notes', icon: '▤' },
-  { name: 'Profile', icon: '◉' },
-  { name: 'Notifications', icon: '♢' },
-  { name: 'Buy Data', icon: '◈' },
+  { name: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { name: 'Discover', icon: 'compass-outline', activeIcon: 'compass' },
+  { name: 'Create', icon: 'add-circle-outline', activeIcon: 'add-circle' },
+  { name: 'Messages', icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
+  { name: 'Notes', icon: 'document-text-outline', activeIcon: 'document-text' },
+  { name: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+  { name: 'Notifications', icon: 'notifications-outline', activeIcon: 'notifications' },
+  { name: 'Buy Data', icon: 'wifi-outline', activeIcon: 'wifi' },
 ];
 
 function Button({ title, onPress, secondary = false, disabled = false }) {
@@ -488,7 +489,7 @@ function App() {
         style={styles.menuButton}
         onPress={() => setMenuOpen(!menuOpen)}
       >
-        <Text style={styles.menuIcon}>☰</Text>
+        <Ionicons name="menu-outline" size={27} color={C.white} />
       </TouchableOpacity>
 
       <View style={styles.brandRow}>
@@ -507,7 +508,11 @@ function App() {
         style={styles.notificationButton}
         onPress={() => goTab('Notifications')}
       >
-        <Text style={styles.notificationIcon}>♢</Text>
+        <Ionicons
+          name="notifications-outline"
+          size={25}
+          color={C.white}
+        />
         <View style={styles.notificationDot} />
       </TouchableOpacity>
     </View>
@@ -525,35 +530,50 @@ function App() {
         </View>
 
         <TouchableOpacity onPress={() => setMenuOpen(false)}>
-          <Text style={styles.closeMenu}>✕</Text>
+          <Ionicons name="close" size={25} color={C.white} />
         </TouchableOpacity>
       </View>
 
       <Text style={styles.menuHeading}>MAIN MENU</Text>
 
-      {NAV_ITEMS.map(item => (
-        <TouchableOpacity
-          key={item.name}
-          style={[
-            styles.menuItem,
-            tab === item.name && styles.menuItemActive,
-          ]}
-          onPress={() => goTab(item.name)}
-        >
-          <Text style={styles.menuItemIcon}>{item.icon}</Text>
-          <Text style={[
-            styles.menuItemText,
-            tab === item.name && styles.menuItemTextActive,
-          ]}>
-            {item.name}
-          </Text>
-        </TouchableOpacity>
-      ))}
+      {NAV_ITEMS.map(item => {
+        const active = tab === item.name;
+
+        return (
+          <TouchableOpacity
+            key={item.name}
+            style={[
+              styles.menuItem,
+              active && styles.menuItemActive,
+            ]}
+            onPress={() => goTab(item.name)}
+          >
+            <Ionicons
+              name={active ? item.activeIcon : item.icon}
+              size={23}
+              color={active ? '#65A5FF' : C.muted}
+              style={styles.menuItemIcon}
+            />
+
+            <Text style={[
+              styles.menuItemText,
+              active && styles.menuItemTextActive,
+            ]}>
+              {item.name}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
 
       <View style={styles.menuDivider} />
 
       <TouchableOpacity style={styles.menuItem} onPress={logout}>
-        <Text style={styles.menuItemIcon}>⇥</Text>
+        <Ionicons
+          name="log-out-outline"
+          size={23}
+          color={C.red}
+          style={styles.menuItemIcon}
+        />
         <Text style={[styles.menuItemText, { color: C.red }]}>
           Log out
         </Text>
@@ -576,12 +596,12 @@ function App() {
             style={styles.navItem}
             onPress={() => goTab(item.name)}
           >
-            <Text style={[
-              styles.navIcon,
-              active && styles.activeNavText,
-            ]}>
-              {item.icon}
-            </Text>
+            <Ionicons
+              name={active ? item.activeIcon : item.icon}
+              size={25}
+              color={active ? '#65A5FF' : C.muted}
+            />
+
             <Text style={[
               styles.navLabel,
               active && styles.activeNavText,
@@ -602,7 +622,7 @@ function App() {
           <Text style={styles.personName}>{post.name}</Text>
           <Text style={styles.mutedText}>{post.time}</Text>
         </View>
-        <Text style={styles.moreIcon}>•••</Text>
+        <Ionicons name="ellipsis-horizontal" size={21} color={C.muted} />
       </View>
 
       <Text style={styles.postText}>{post.text}</Text>
@@ -616,6 +636,7 @@ function App() {
             {post.liked ? '♥' : '♡'} {post.likes} Likes
           </Text>
         </TouchableOpacity>
+
         <Text style={styles.actionText}>◯ Comment</Text>
         <Text style={styles.actionText}>↗ Share</Text>
       </View>
@@ -638,7 +659,7 @@ function App() {
 
       <View style={styles.buyDataCard}>
         <View style={styles.buyDataInfo}>
-          <Text style={styles.buyDataIcon}>◈</Text>
+          <Ionicons name="wifi-outline" size={38} color={C.green} />
           <View style={{ flex: 1 }}>
             <Text style={styles.buyDataTitle}>Buy Data</Text>
             <Text style={styles.buyDataDescription}>
@@ -646,6 +667,7 @@ function App() {
             </Text>
           </View>
         </View>
+
         <Button
           title="Explore data bundles →"
           onPress={() => goTab('Buy Data')}
@@ -679,7 +701,11 @@ function App() {
 
       {posts.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>▤</Text>
+          <Ionicons
+            name="newspaper-outline"
+            size={38}
+            color={C.blue}
+          />
           <Text style={styles.cardTitle}>No posts yet</Text>
           <Text style={styles.mutedText}>
             Community posts will appear here when connected to the database.
@@ -802,7 +828,11 @@ function App() {
 
       {notes.length === 0 ? (
         <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>▤</Text>
+          <Ionicons
+            name="document-text-outline"
+            size={38}
+            color={C.blue}
+          />
           <Text style={styles.cardTitle}>No notes yet</Text>
           <Text style={styles.mutedText}>
             Your notes will appear here.
@@ -828,8 +858,13 @@ function App() {
       <Text style={styles.pageSubtitle}>
         Stay updated with your community.
       </Text>
+
       <View style={styles.emptyCard}>
-        <Text style={styles.emptyIcon}>♢</Text>
+        <Ionicons
+          name="notifications-outline"
+          size={38}
+          color={C.blue}
+        />
         <Text style={styles.cardTitle}>No notifications yet</Text>
         <Text style={styles.mutedText}>
           Notifications will appear here after backend integration.
@@ -863,10 +898,12 @@ function App() {
             </Text>
             <Text style={styles.mutedText}>Posts</Text>
           </View>
+
           <View style={styles.stat}>
             <Text style={styles.statNumber}>{following.length}</Text>
             <Text style={styles.mutedText}>Following</Text>
           </View>
+
           <View style={styles.stat}>
             <Text style={styles.statNumber}>{notes.length}</Text>
             <Text style={styles.mutedText}>Notes</Text>
@@ -1127,11 +1164,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuIcon: {
-    color: C.white,
-    fontSize: 24,
-    fontWeight: '900',
-  },
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1157,10 +1189,6 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  notificationIcon: {
-    color: C.white,
-    fontSize: 25,
   },
   notificationDot: {
     position: 'absolute',
@@ -1207,11 +1235,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '900',
   },
-  closeMenu: {
-    color: C.white,
-    fontSize: 23,
-    padding: 5,
-  },
   menuHeading: {
     color: C.muted,
     fontSize: 10,
@@ -1232,9 +1255,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#20365D',
   },
   menuItemIcon: {
-    color: C.blue,
-    fontSize: 19,
     width: 35,
+    marginRight: 4,
   },
   menuItemText: {
     color: C.white,
@@ -1288,13 +1310,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 14,
     gap: 12,
-  },
-  buyDataIcon: {
-    color: C.green,
-    fontSize: 38,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginBottom: 10,
   },
   buyDataTitle: {
     color: C.white,
@@ -1407,10 +1422,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
     lineHeight: 17,
-  },
-  moreIcon: {
-    color: C.muted,
-    fontSize: 18,
   },
   postText: {
     color: '#E2E9FA',
@@ -1572,17 +1583,13 @@ const styles = StyleSheet.create({
     borderColor: C.border,
     marginTop: 15,
   },
-  emptyIcon: {
-    color: C.blue,
-    fontSize: 38,
-    marginBottom: 12,
-  },
   cardTitle: {
     color: C.white,
     fontSize: 17,
     fontWeight: '900',
     textAlign: 'center',
     marginBottom: 8,
+    marginTop: 12,
   },
   profileCard: {
     backgroundColor: C.surface,
@@ -1679,11 +1686,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flex: 1,
-  },
-  navIcon: {
-    color: C.muted,
-    fontSize: 21,
-    fontWeight: '800',
   },
   navLabel: {
     color: C.muted,
