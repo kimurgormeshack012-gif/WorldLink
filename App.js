@@ -39,12 +39,33 @@ const C = {
 const NAV_ITEMS = [
   { name: 'Home', icon: 'home-outline', activeIcon: 'home' },
   { name: 'Discover', icon: 'compass-outline', activeIcon: 'compass' },
+  { name: 'Reels', icon: 'film-outline', activeIcon: 'film' },
   { name: 'Create', icon: 'add-circle-outline', activeIcon: 'add-circle' },
   { name: 'Messages', icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
   { name: 'Notes', icon: 'document-text-outline', activeIcon: 'document-text' },
   { name: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
   { name: 'Notifications', icon: 'notifications-outline', activeIcon: 'notifications' },
   { name: 'Buy Data', icon: 'wifi-outline', activeIcon: 'wifi' },
+];
+
+const MENU_ITEMS = [
+  { name: 'Your profile', icon: 'person-circle-outline', tab: 'Profile' },
+  { name: 'Settings and preferences', icon: 'settings-outline' },
+  { name: 'Accounts Center', icon: 'people-outline' },
+  { name: 'Privacy', icon: 'lock-closed-outline' },
+  { name: 'Security', icon: 'shield-checkmark-outline' },
+  { name: 'Notifications', icon: 'notifications-outline', tab: 'Notifications' },
+  { name: 'Saved', icon: 'bookmark-outline' },
+  { name: 'Archive', icon: 'archive-outline' },
+  { name: 'Your activity', icon: 'time-outline' },
+  { name: 'Close Friends', icon: 'people-outline' },
+  { name: 'Blocked accounts', icon: 'ban-outline' },
+  { name: 'Verification requests', icon: 'checkmark-circle-outline' },
+  { name: 'Badges and achievements', icon: 'ribbon-outline' },
+  { name: 'Live settings', icon: 'videocam-outline' },
+  { name: 'Link AI settings', icon: 'sparkles-outline' },
+  { name: 'Help and support', icon: 'help-circle-outline' },
+  { name: 'About WorldLink', icon: 'information-circle-outline' },
 ];
 
 function Button({ title, onPress, secondary = false, disabled = false }) {
@@ -169,7 +190,7 @@ function BuyDataScreen({ onBack }) {
   return (
     <ScrollView
       style={styles.buyDataContainer}
-      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 16 }}
       keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.buyDataTitle}>WorldLink Buy Data</Text>
@@ -235,6 +256,7 @@ function App() {
 
   const [isRegistering, setIsRegistering] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuPage, setMenuPage] = useState('');
   const [authLoading, setAuthLoading] = useState(true);
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -317,6 +339,7 @@ function App() {
     setTab(value);
     setScreen('App');
     setMenuOpen(false);
+    setMenuPage('');
   };
 
   const register = async () => {
@@ -400,6 +423,7 @@ function App() {
       setPassword('');
       setCurrentUserId(null);
       setMenuOpen(false);
+      setMenuPage('');
       setScreen('Login');
     } catch (error) {
       Alert.alert('Logout failed', error.message);
@@ -534,83 +558,113 @@ function App() {
         </TouchableOpacity>
       </View>
 
-      <Text style={styles.menuHeading}>MAIN MENU</Text>
+      <ScrollView
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.menuHeading}>MAIN MENU</Text>
 
-      {NAV_ITEMS.map(item => {
-        const active = tab === item.name;
+        {NAV_ITEMS.map(item => {
+          const active = tab === item.name;
 
-        return (
+          return (
+            <TouchableOpacity
+              key={item.name}
+              style={[
+                styles.menuItem,
+                active && styles.menuItemActive,
+              ]}
+              onPress={() => goTab(item.name)}
+            >
+              <Ionicons
+                name={active ? item.activeIcon : item.icon}
+                size={23}
+                color={active ? '#65A5FF' : C.muted}
+                style={styles.menuItemIcon}
+              />
+
+              <Text style={[
+                styles.menuItemText,
+                active && styles.menuItemTextActive,
+              ]}>
+                {item.name}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+
+        <View style={styles.menuDivider} />
+        <Text style={styles.menuHeading}>SETTINGS AND MORE</Text>
+
+        {MENU_ITEMS.map(item => (
           <TouchableOpacity
             key={item.name}
-            style={[
-              styles.menuItem,
-              active && styles.menuItemActive,
-            ]}
-            onPress={() => goTab(item.name)}
+            style={styles.menuItem}
+            onPress={() => {
+              if (item.tab) {
+                goTab(item.tab);
+              } else {
+                setMenuOpen(false);
+                setMenuPage(item.name);
+              }
+            }}
           >
             <Ionicons
-              name={active ? item.activeIcon : item.icon}
+              name={item.icon}
               size={23}
-              color={active ? '#65A5FF' : C.muted}
+              color={C.muted}
               style={styles.menuItemIcon}
             />
-
-            <Text style={[
-              styles.menuItemText,
-              active && styles.menuItemTextActive,
-            ]}>
-              {item.name}
-            </Text>
+            <Text style={styles.menuItemText}>{item.name}</Text>
           </TouchableOpacity>
-        );
-      })}
+        ))}
 
-      <View style={styles.menuDivider} />
+        <View style={styles.menuDivider} />
 
-      <TouchableOpacity style={styles.menuItem} onPress={logout}>
-        <Ionicons
-          name="log-out-outline"
-          size={23}
-          color={C.red}
-          style={styles.menuItemIcon}
-        />
-        <Text style={[styles.menuItemText, { color: C.red }]}>
-          Log out
-        </Text>
-      </TouchableOpacity>
+        <TouchableOpacity style={styles.menuItem} onPress={logout}>
+          <Ionicons
+            name="log-out-outline"
+            size={23}
+            color={C.red}
+            style={styles.menuItemIcon}
+          />
+          <Text style={[styles.menuItemText, { color: C.red }]}>
+            Log out
+          </Text>
+        </TouchableOpacity>
+      </ScrollView>
     </View>
   );
 
   const BottomNav = () => (
     <View style={styles.bottomNav}>
-      {NAV_ITEMS.filter(item =>
-        ['Home', 'Discover', 'Create', 'Messages', 'Profile'].includes(
-          item.name
-        )
-      ).map(item => {
-        const active = tab === item.name;
+      {['Home', 'Discover', 'Reels', 'Create', 'Messages', 'Profile'].map(
+        name => {
+          const item = NAV_ITEMS.find(entry => entry.name === name);
+          const active = tab === name;
 
-        return (
-          <TouchableOpacity
-            key={item.name}
-            style={styles.navItem}
-            onPress={() => goTab(item.name)}
-          >
-            <Ionicons
-              name={active ? item.activeIcon : item.icon}
-              size={25}
-              color={active ? '#65A5FF' : C.muted}
-            />
+          return (
+            <TouchableOpacity
+              key={name}
+              style={styles.navItem}
+              onPress={() => goTab(name)}
+            >
+              <Ionicons
+                name={active ? item.activeIcon : item.icon}
+                size={name === 'Reels' ? 27 : 24}
+                color={active ? '#65A5FF' : C.muted}
+              />
 
-            <Text style={[
-              styles.navLabel,
-              active && styles.activeNavText,
-            ]}>
-              {item.name}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+              <Text style={[
+                styles.navLabel,
+                active && styles.activeNavText,
+              ]}>
+                {name}
+              </Text>
+            </TouchableOpacity>
+          );
+        }
+      )}
     </View>
   );
 
@@ -776,6 +830,48 @@ function App() {
       </ScrollView>
     );
   };
+
+  const ReelsScreen = () => (
+    <ScrollView showsVerticalScrollIndicator={false}>
+      <Text style={styles.pageTitle}>WorldLink Reels</Text>
+      <Text style={styles.pageSubtitle}>
+        Discover short videos from the community.
+      </Text>
+
+      <View style={styles.featureCard}>
+        <Ionicons name="film-outline" size={52} color={C.purple} />
+        <Text style={styles.featureTitle}>Your Reels feed</Text>
+        <Text style={styles.mutedText}>
+          Short videos, creator profiles and community discoveries
+          will appear here when video storage and the Reels database
+          are connected.
+        </Text>
+        <Button
+          title="Create a video"
+          onPress={() =>
+            Alert.alert(
+              'Reels',
+              'Video upload and publishing need to be connected to Supabase Storage.'
+            )
+          }
+        />
+      </View>
+
+      <View style={styles.featureCard}>
+        <Ionicons
+          name="shield-checkmark-outline"
+          size={32}
+          color={C.green}
+        />
+        <Text style={styles.featureTitle}>Community safety</Text>
+        <Text style={styles.mutedText}>
+          Keep personal information private. Report content that
+          makes you uncomfortable and only share videos you are
+          comfortable making public.
+        </Text>
+      </View>
+    </ScrollView>
+  );
 
   const CreateScreen = () => (
     <ScrollView>
@@ -946,9 +1042,7 @@ function App() {
 
       <TouchableOpacity
         style={styles.settingRow}
-        onPress={() =>
-          Alert.alert('About WorldLink', 'WorldLink — Connect beyond borders.')
-        }
+        onPress={() => setMenuPage('About WorldLink')}
       >
         <Text style={styles.settingText}>About WorldLink</Text>
         <Text style={styles.settingValue}>›</Text>
@@ -958,9 +1052,145 @@ function App() {
     </ScrollView>
   );
 
+  const MenuPageScreen = () => {
+    const pages = {
+      'Settings and preferences': {
+        icon: 'settings-outline',
+        description: 'Manage your WorldLink app preferences and account options.',
+      },
+      'Accounts Center': {
+        icon: 'people-outline',
+        description: 'Account management and connected-account tools.',
+      },
+      Privacy: {
+        icon: 'lock-closed-outline',
+        description: 'Privacy controls, account visibility and content preferences.',
+      },
+      Security: {
+        icon: 'shield-checkmark-outline',
+        description: 'Account security and protection settings.',
+      },
+      Saved: {
+        icon: 'bookmark-outline',
+        description: 'Your saved posts and videos will appear here after database integration.',
+      },
+      Archive: {
+        icon: 'archive-outline',
+        description: 'Your archived posts and stories will appear here after database integration.',
+      },
+      'Your activity': {
+        icon: 'time-outline',
+        description: 'Review your activity after activity tracking is connected.',
+      },
+      'Close Friends': {
+        icon: 'people-outline',
+        description: 'Manage a private audience for selected stories.',
+      },
+      'Blocked accounts': {
+        icon: 'ban-outline',
+        description: 'Review and manage blocked accounts.',
+      },
+      'Verification requests': {
+        icon: 'checkmark-circle-outline',
+        description: 'WorldLink verification applications and their review status.',
+      },
+      'Badges and achievements': {
+        icon: 'ribbon-outline',
+        description: 'Creator, Rising Star and Community Champion recognition.',
+      },
+      'Live settings': {
+        icon: 'videocam-outline',
+        description: 'Live streaming controls, privacy and moderation settings.',
+      },
+      'Link AI settings': {
+        icon: 'sparkles-outline',
+        description: 'Configure Link AI when its assistant service is connected.',
+      },
+      'Help and support': {
+        icon: 'help-circle-outline',
+        description: 'Help information and support tools.',
+      },
+      'About WorldLink': {
+        icon: 'information-circle-outline',
+        description: 'WorldLink — Connect beyond borders.',
+      },
+    };
+
+    const page = pages[menuPage];
+
+    return (
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <TouchableOpacity
+          onPress={() => setMenuPage('')}
+          style={styles.backRow}
+        >
+          <Ionicons name="arrow-back" size={22} color={C.blue} />
+          <Text style={styles.linkText}>Back</Text>
+        </TouchableOpacity>
+
+        <View style={styles.featureCard}>
+          <Ionicons
+            name={page?.icon || 'settings-outline'}
+            size={48}
+            color={C.blue}
+          />
+
+          <Text style={styles.pageTitle}>{menuPage}</Text>
+
+          <Text style={styles.mutedText}>
+            {page?.description || 'WorldLink feature information.'}
+          </Text>
+        </View>
+
+        {menuPage === 'Privacy' && (
+          <TouchableOpacity
+            style={styles.settingRow}
+            onPress={() => setPrivateAccount(!privateAccount)}
+          >
+            <Text style={styles.settingText}>Private account</Text>
+            <Text style={styles.settingValue}>
+              {privateAccount ? 'ON' : 'OFF'}
+            </Text>
+          </TouchableOpacity>
+        )}
+
+        {menuPage === 'Blocked accounts' && (
+          <View style={styles.emptyCard}>
+            <Text style={styles.mutedText}>
+              {blocked.length
+                ? blocked.join(', ')
+                : 'You have no blocked accounts recorded on this device.'}
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.emptyCard}>
+          <Text style={styles.cardTitle}>Service connection</Text>
+          <Text style={styles.mutedText}>
+            This page is currently an interface. Features that save
+            information or communicate with other users need their
+            own secure backend implementation.
+          </Text>
+        </View>
+      </ScrollView>
+    );
+  };
+
+  const ReelsNotice = () => (
+    <View style={styles.featureCard}>
+      <Text style={styles.mutedText}>
+        Reels video uploads and publishing require Supabase Storage
+        and a Reels database connection.
+      </Text>
+    </View>
+  );
+
   const renderScreen = () => {
+    if (menuPage) return <MenuPageScreen />;
+
     if (tab === 'Home') return <HomeScreen />;
     if (tab === 'Discover') return <DiscoverScreen />;
+    if (tab === 'Reels') return <ReelsScreen />;
     if (tab === 'Create') return <CreateScreen />;
 
     if (tab === 'Messages') {
@@ -1124,9 +1354,8 @@ function App() {
         {renderScreen()}
       </View>
 
-      {tab !== 'Buy Data' &&
-        tab !== 'Notifications' &&
-        tab !== 'Notes' && <BottomNav />}
+      {!['Buy Data', 'Notifications', 'Notes'].includes(tab) &&
+        !menuPage && <BottomNav />}
 
       {menuOpen && (
         <View style={styles.menuOverlay}>
@@ -1219,6 +1448,7 @@ const styles = StyleSheet.create({
     height: '100%',
     backgroundColor: C.surface,
     padding: 18,
+    paddingBottom: 25,
     borderRightWidth: 1,
     borderRightColor: C.border,
   },
@@ -1590,6 +1820,30 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 8,
     marginTop: 12,
+  },
+  featureCard: {
+    backgroundColor: C.surface,
+    borderRadius: 18,
+    padding: 22,
+    marginBottom: 15,
+    borderWidth: 1,
+    borderColor: C.border,
+    alignItems: 'center',
+  },
+  featureTitle: {
+    color: C.white,
+    fontSize: 19,
+    fontWeight: '900',
+    marginTop: 13,
+    marginBottom: 9,
+    textAlign: 'center',
+  },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 20,
+    paddingVertical: 8,
   },
   profileCard: {
     backgroundColor: C.surface,
