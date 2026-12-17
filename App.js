@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import {
   SafeAreaView,
@@ -60,6 +59,10 @@ const MENU_ITEMS = [
   { name: 'Your activity', icon: 'time-outline' },
   { name: 'Close Friends', icon: 'people-outline' },
   { name: 'Blocked accounts', icon: 'ban-outline' },
+  { name: 'Message controls', icon: 'chatbubble-ellipses-outline' },
+  { name: 'Comments and mentions', icon: 'chatbox-ellipses-outline' },
+  { name: 'Data usage and media quality', icon: 'cellular-outline' },
+  { name: 'Accessibility and language', icon: 'accessibility-outline' },
   { name: 'Verification requests', icon: 'checkmark-circle-outline' },
   { name: 'Badges and achievements', icon: 'ribbon-outline' },
   { name: 'Live settings', icon: 'videocam-outline' },
@@ -100,11 +103,7 @@ function Avatar({ name = 'WorldLink', size = 46 }) {
   return (
     <View style={[
       styles.avatar,
-      {
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-      },
+      { width: size, height: size, borderRadius: size / 2 },
     ]}>
       <Text style={[
         styles.avatarText,
@@ -134,6 +133,33 @@ function SectionTitle({ title, action, onPress }) {
         </TouchableOpacity>
       ) : null}
     </View>
+  );
+}
+
+function SettingSwitch({ title, description, value, onPress }) {
+  return (
+    <TouchableOpacity
+      style={styles.settingRow}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <View style={{ flex: 1, paddingRight: 12 }}>
+        <Text style={styles.settingText}>{title}</Text>
+        {description ? (
+          <Text style={styles.mutedText}>{description}</Text>
+        ) : null}
+      </View>
+
+      <View style={[
+        styles.switchTrack,
+        { backgroundColor: value ? C.blue : '#46516A' },
+      ]}>
+        <View style={[
+          styles.switchThumb,
+          { alignSelf: value ? 'flex-end' : 'flex-start' },
+        ]} />
+      </View>
+    </TouchableOpacity>
   );
 }
 
@@ -190,7 +216,11 @@ function BuyDataScreen({ onBack }) {
   return (
     <ScrollView
       style={styles.buyDataContainer}
-      contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 16 }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: 'center',
+        padding: 16,
+      }}
       keyboardShouldPersistTaps="handled"
     >
       <Text style={styles.buyDataTitle}>WorldLink Buy Data</Text>
@@ -263,12 +293,33 @@ function App() {
   const [caption, setCaption] = useState('');
   const [search, setSearch] = useState('');
   const [noteText, setNoteText] = useState('');
-  const [privateAccount, setPrivateAccount] = useState(false);
+
+  const [appSettings, setAppSettings] = useState({
+    privateAccount: false,
+    activityStatus: true,
+    pushNotifications: true,
+    messageRequests: true,
+    storyReplies: true,
+    commentNotifications: true,
+    mentionNotifications: true,
+    saveOriginalPhotos: true,
+    highQualityUploads: true,
+    dataSaver: false,
+    darkMode: true,
+    accessibilityLabels: true,
+  });
 
   const [notes, setNotes] = useState([]);
   const [posts, setPosts] = useState([]);
   const [following, setFollowing] = useState([]);
   const [blocked] = useState([]);
+
+  const changeSetting = key => {
+    setAppSettings(current => ({
+      ...current,
+      [key]: !current[key],
+    }));
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -1009,15 +1060,11 @@ function App() {
 
       <SectionTitle title="Account settings" />
 
-      <TouchableOpacity
-        style={styles.settingRow}
-        onPress={() => setPrivateAccount(!privateAccount)}
-      >
-        <Text style={styles.settingText}>Private account</Text>
-        <Text style={styles.settingValue}>
-          {privateAccount ? 'ON' : 'OFF'}
-        </Text>
-      </TouchableOpacity>
+      <SettingSwitch
+        title="Private account"
+        value={appSettings.privateAccount}
+        onPress={() => changeSetting('privateAccount')}
+      />
 
       <TouchableOpacity
         style={styles.settingRow}
@@ -1053,70 +1100,67 @@ function App() {
   );
 
   const MenuPageScreen = () => {
-    const pages = {
-      'Settings and preferences': {
-        icon: 'settings-outline',
-        description: 'Manage your WorldLink app preferences and account options.',
-      },
-      'Accounts Center': {
-        icon: 'people-outline',
-        description: 'Account management and connected-account tools.',
-      },
-      Privacy: {
-        icon: 'lock-closed-outline',
-        description: 'Privacy controls, account visibility and content preferences.',
-      },
-      Security: {
-        icon: 'shield-checkmark-outline',
-        description: 'Account security and protection settings.',
-      },
-      Saved: {
-        icon: 'bookmark-outline',
-        description: 'Your saved posts and videos will appear here after database integration.',
-      },
-      Archive: {
-        icon: 'archive-outline',
-        description: 'Your archived posts and stories will appear here after database integration.',
-      },
-      'Your activity': {
-        icon: 'time-outline',
-        description: 'Review your activity after activity tracking is connected.',
-      },
-      'Close Friends': {
-        icon: 'people-outline',
-        description: 'Manage a private audience for selected stories.',
-      },
-      'Blocked accounts': {
-        icon: 'ban-outline',
-        description: 'Review and manage blocked accounts.',
-      },
-      'Verification requests': {
-        icon: 'checkmark-circle-outline',
-        description: 'WorldLink verification applications and their review status.',
-      },
-      'Badges and achievements': {
-        icon: 'ribbon-outline',
-        description: 'Creator, Rising Star and Community Champion recognition.',
-      },
-      'Live settings': {
-        icon: 'videocam-outline',
-        description: 'Live streaming controls, privacy and moderation settings.',
-      },
-      'Link AI settings': {
-        icon: 'sparkles-outline',
-        description: 'Configure Link AI when its assistant service is connected.',
-      },
-      'Help and support': {
-        icon: 'help-circle-outline',
-        description: 'Help information and support tools.',
-      },
-      'About WorldLink': {
-        icon: 'information-circle-outline',
-        description: 'WorldLink — Connect beyond borders.',
-      },
+    const settingsPages = {
+      'Settings and preferences': [
+        ['darkMode', 'Dark mode', 'Use the dark WorldLink appearance.'],
+        ['pushNotifications', 'Push notifications', 'Notification preference.'],
+        ['dataSaver', 'Data saver', 'Reduce data usage where supported.'],
+        ['highQualityUploads', 'High quality uploads', 'Prefer higher quality media.'],
+        ['saveOriginalPhotos', 'Save original photos', 'Preference for saving original media.'],
+      ],
+      'Accounts Center': [
+        ['activityStatus', 'Activity status', 'Show your activity status preference.'],
+      ],
+      Privacy: [
+        ['privateAccount', 'Private account', 'Account visibility preference.'],
+        ['storyReplies', 'Story replies', 'Allow story replies preference.'],
+      ],
+      Notifications: [
+        ['pushNotifications', 'Push notifications', 'Receive app notifications preference.'],
+        ['commentNotifications', 'Comment notifications', 'Updates about comments.'],
+        ['mentionNotifications', 'Mention notifications', 'Updates when someone mentions you.'],
+      ],
+      'Message controls': [
+        ['messageRequests', 'Message requests', 'Allow message requests preference.'],
+      ],
+      'Comments and mentions': [
+        ['commentNotifications', 'Comment notifications', 'Updates about comments.'],
+        ['mentionNotifications', 'Mention notifications', 'Updates when someone mentions you.'],
+      ],
+      'Data usage and media quality': [
+        ['dataSaver', 'Data saver', 'Reduce data usage where supported.'],
+        ['highQualityUploads', 'High quality uploads', 'Prefer higher quality uploads.'],
+        ['saveOriginalPhotos', 'Save original photos', 'Preference for original media.'],
+      ],
+      'Accessibility and language': [
+        ['accessibilityLabels', 'Accessibility labels', 'Enable accessibility descriptions.'],
+      ],
     };
 
-    const page = pages[menuPage];
+    const descriptions = {
+      'Settings and preferences': 'Control how WorldLink looks and behaves.',
+      'Accounts Center': 'Manage your account preferences.',
+      Privacy: 'Manage account visibility and interaction preferences.',
+      Security: 'Protect your WorldLink account.',
+      Notifications: 'Choose which notifications you want.',
+      Saved: 'Your saved posts and videos will appear here after database integration.',
+      Archive: 'Your archived posts and stories will appear here after database integration.',
+      'Your activity': 'Review your WorldLink activity.',
+      'Close Friends': 'Manage a private audience for selected stories.',
+      'Blocked accounts': 'Review and manage blocked accounts.',
+      'Message controls': 'Choose your messaging preferences.',
+      'Comments and mentions': 'Manage comment and mention preferences.',
+      'Data usage and media quality': 'Manage data and media preferences.',
+      'Accessibility and language': 'Accessibility preferences.',
+      'Verification requests': 'WorldLink verification applications and their review status.',
+      'Badges and achievements': 'Creator and community recognition.',
+      'Live settings': 'Live streaming controls, privacy and moderation settings.',
+      'Link AI settings': 'Configure Link AI when its assistant service is connected.',
+      'Help and support': 'Help information and support tools.',
+      'About WorldLink': 'WorldLink — Connect beyond borders.',
+    };
+
+    const rows = settingsPages[menuPage] || [];
 
     return (
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -1130,27 +1174,68 @@ function App() {
 
         <View style={styles.featureCard}>
           <Ionicons
-            name={page?.icon || 'settings-outline'}
-            size={48}
+            name="settings-outline"
+            size={44}
             color={C.blue}
           />
-
           <Text style={styles.pageTitle}>{menuPage}</Text>
-
           <Text style={styles.mutedText}>
-            {page?.description || 'WorldLink feature information.'}
+            {descriptions[menuPage] || 'WorldLink account settings.'}
           </Text>
         </View>
 
-        {menuPage === 'Privacy' && (
+        {rows.map(([key, title, description]) => (
+          <SettingSwitch
+            key={key}
+            title={title}
+            description={description}
+            value={appSettings[key]}
+            onPress={() => changeSetting(key)}
+          />
+        ))}
+
+        {menuPage === 'Security' && (
+          <>
+            <TouchableOpacity
+              style={styles.settingRow}
+              onPress={() =>
+                Alert.alert(
+                  'Password security',
+                  'Use your registered email to recover your password.'
+                )
+              }
+            >
+              <Text style={styles.settingText}>Password and recovery</Text>
+              <Text style={styles.settingValue}>›</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.settingRow}
+              onPress={() =>
+                Alert.alert(
+                  'Login security',
+                  'Your account authentication is managed by Supabase.'
+                )
+              }
+            >
+              <Text style={styles.settingText}>Login security</Text>
+              <Text style={styles.settingValue}>›</Text>
+            </TouchableOpacity>
+          </>
+        )}
+
+        {menuPage === 'Accounts Center' && (
           <TouchableOpacity
             style={styles.settingRow}
-            onPress={() => setPrivateAccount(!privateAccount)}
+            onPress={() =>
+              Alert.alert(
+                'Account information',
+                `Email: ${email}\nUsername: ${name}\nPhone: ${phone || 'Not provided'}`
+              )
+            }
           >
-            <Text style={styles.settingText}>Private account</Text>
-            <Text style={styles.settingValue}>
-              {privateAccount ? 'ON' : 'OFF'}
-            </Text>
+            <Text style={styles.settingText}>Account information</Text>
+            <Text style={styles.settingValue}>›</Text>
           </TouchableOpacity>
         )}
 
@@ -1164,26 +1249,28 @@ function App() {
           </View>
         )}
 
+        {rows.length === 0 &&
+          menuPage !== 'Security' &&
+          menuPage !== 'Blocked accounts' && (
+            <View style={styles.emptyCard}>
+              <Text style={styles.cardTitle}>Coming soon</Text>
+              <Text style={styles.mutedText}>
+                This section needs its own backend functionality.
+              </Text>
+            </View>
+          )}
+
         <View style={styles.emptyCard}>
-          <Text style={styles.cardTitle}>Service connection</Text>
+          <Text style={styles.cardTitle}>WorldLink settings</Text>
           <Text style={styles.mutedText}>
-            This page is currently an interface. Features that save
-            information or communicate with other users need their
-            own secure backend implementation.
+            Preferences currently apply on this screen. Persistent
+            cross-device settings and server-enforced privacy controls
+            still require backend integration.
           </Text>
         </View>
       </ScrollView>
     );
   };
-
-  const ReelsNotice = () => (
-    <View style={styles.featureCard}>
-      <Text style={styles.mutedText}>
-        Reels video uploads and publishing require Supabase Storage
-        and a Reels database connection.
-      </Text>
-    </View>
-  );
 
   const renderScreen = () => {
     if (menuPage) return <MenuPageScreen />;
@@ -1902,6 +1989,19 @@ const styles = StyleSheet.create({
   settingValue: {
     color: C.blue,
     fontWeight: '800',
+  },
+  switchTrack: {
+    width: 48,
+    height: 27,
+    borderRadius: 20,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  switchThumb: {
+    width: 21,
+    height: 21,
+    borderRadius: 12,
+    backgroundColor: C.white,
   },
   button: {
     backgroundColor: C.blue,
