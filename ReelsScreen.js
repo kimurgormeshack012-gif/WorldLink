@@ -1,0 +1,399 @@
+
+import React, { useEffect, useState, useCallback } from 'react';
+
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  TextInput,
+  FlatList,
+  StyleSheet,
+  ActivityIndicator,
+  Alert,
+  StatusBar,
+} from 'react-native';
+
+import { Video, ResizeMode } from 'expo-av';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
+import { Ionicons } from '@expo/vector-icons';
+
+import { supabase } from './supabase';
+
+const BUCKET = 'reels';
+
+export default function ReelsScreen({ currentUserId }) {
+  const [userId, setUserId] = useState(currentUserId || null);
+  const [reels, setReels] = useState([]);
+  const [caption, setCaption] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+
+  // Get authenticated user
+  useEffect(() => {
+    let mounted = true;
+
+    async function getUser() {
+      const { data, error } = await supabase.auth.getUser();
+
+      if (error) {
+        console.log('User error:', error.message);
+        return;
+      }
+
+      if (mounted && data.user) {
+        setUserId(data.user.id);
+      }
+    }
+
+    getUser();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  // Load real reels
+  const loadReels = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('reels')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.log('Reels loading error:', error.message);
+      return;
+    }
+
+    setReels(data || []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    loadReels();
+
+    const channel = supabase
+      .channel('worldlink-reels-feed')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'reels',
+        },
+        () => {
+          loadReels();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [loadReels]);
+
+  // Pick and upload video
+  const uploadReel = async () => {
+    if (!userId) {
+      Alert.alert('Login required', 'Please log in first.');
+      return;
+    }
+
+    const permission =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (!permission.granted) {
+      Alert.alert(
+        'Permission required',
+        'Allow access to your videos.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Videos,
+      allowsEditing: false,
+      quality: 1,
+    });
+
+    if (result.canceled || !result.assets?.length) return;
+
+    const asset = result.assets[0];
+
+    if (!asset.uri) return;
+
+    try {
+      setUploading(true);
+
+      const extension =
+        asset.fileName?.split('.').pop() ||
+        asset.mimeType?.split('/').pop() ||
+        'mp4';
+
+      const filePath =
+        `${userId}/${Date.now()}.${extension}`;
+
+      // Read video as binary data
+      const base64 = await FileSystem.readAsStringAsync(
+        asset.uri,
+        {
+          encoding: FileSystem.EncodingType.Base64,
+        }
+      );
+
+      const fileData = decode(base64);
+
+      // Upload to Supabase Storage
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET)
+        .upload(filePath, fileData, {
+          contentType: asset.mimeType || 'video/mp4',
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicData } = supabase.storage
+        .from(BUCKET)
+        .getPublicUrl(filePath);
+
+      const videoUrl = publicData.publicUrl;
+
+      // Save reel in database
+      const { data, error: insertError } = await supabase
+        .from('reels')
+        .insert({
+          user_id: userId,
+          video_url: videoUrl,
+          caption: caption.trim(),
+        })
+        .select()
+        .single();
+
+      if (insertError) throw insertError;
+
+      setReels(previous => [data, ...previous]);
+      setCaption('');
+
+      Alert.alert('Success', 'Your reel has been published!');
+
+    } catch (error) {
+      console.log('Upload error:', error);
+
+      Alert.alert(
+        'Upload failed',
+        error.message || 'Could not upload your reel.'
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // Reel item
+  const renderReel = ({ item }) => (
+    <View style={styles.reelContainer}>
+
+      <Video
+        source={{ uri: item.video_url }}
+        style={styles.video}
+        useNativeControls
+        resizeMode={ResizeMode.COVER}
+        isLooping
+        shouldPlay={false}
+      />
+
+      <View style={styles.reelInfo}>
+        <Text style={styles.username}>
+          WorldLink user
+        </Text>
+
+        {!!item.caption && (
+          <Text style={styles.caption}>
+            {item.caption}
+          </Text>
+        )}
+
+        <Text style={styles.date}>
+          {new Date(item.created_at).toLocaleDateString()}
+        </Text>
+      </View>
+
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
+
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>Reels</Text>
+
+        <TouchableOpacity
+          onPress={uploadReel}
+          disabled={uploading}
+          style={styles.createButton}
+        >
+          <Ionicons name="add-circle" size={25} color="#fff" />
+          <Text style={styles.createText}>Create</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.uploadBox}>
+        <TextInput
+          style={styles.input}
+          placeholder="Write a caption..."
+          placeholderTextColor="#888"
+          value={caption}
+          onChangeText={setCaption}
+        />
+
+        <TouchableOpacity
+          style={styles.uploadButton}
+          onPress={uploadReel}
+          disabled={uploading}
+        >
+          {uploading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <>
+              <Ionicons name="cloud-upload-outline" size={21} color="#fff" />
+              <Text style={styles.uploadText}>Upload Reel</Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {loading ? (
+        <ActivityIndicator
+          size="large"
+          color="#287BFF"
+          style={{ marginTop: 40 }}
+        />
+      ) : (
+        <FlatList
+          data={reels}
+          renderItem={renderReel}
+          keyExtractor={item => item.id}
+          contentContainerStyle={styles.feed}
+          refreshing={loading}
+          onRefresh={loadReels}
+          ListEmptyComponent={
+            <Text style={styles.empty}>
+              No reels yet. Be the first to share a video!
+            </Text>
+          }
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#080D20',
+  },
+
+  header: {
+    height: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+  },
+
+  headerTitle: {
+    color: '#fff',
+    fontSize: 23,
+    fontWeight: 'bold',
+  },
+
+  createButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#287BFF',
+    padding: 10,
+    borderRadius: 20,
+  },
+
+  createText: {
+    color: '#fff',
+    marginLeft: 5,
+    fontWeight: 'bold',
+  },
+
+  uploadBox: {
+    padding: 12,
+    backgroundColor: '#111A33',
+    margin: 10,
+    borderRadius: 12,
+  },
+
+  input: {
+    color: '#fff',
+    padding: 12,
+    backgroundColor: '#151F3D',
+    borderRadius: 8,
+    marginBottom: 10,
+  },
+
+  uploadButton: {
+    backgroundColor: '#287BFF',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+  },
+
+  uploadText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    marginLeft: 8,
+  },
+
+  feed: {
+    paddingBottom: 30,
+  },
+
+  reelContainer: {
+    backgroundColor: '#111A33',
+    marginBottom: 15,
+  },
+
+  video: {
+    width: '100%',
+    height: 480,
+    backgroundColor: '#000',
+  },
+
+  reelInfo: {
+    padding: 14,
+  },
+
+  username: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 15,
+  },
+
+  caption: {
+    color: '#fff',
+    marginTop: 7,
+    fontSize: 14,
+  },
+
+  date: {
+    color: '#888',
+    marginTop: 7,
+    fontSize: 11,
+  },
+
+  empty: {
+    color: '#aaa',
+    textAlign: 'center',
+    marginTop: 50,
+    padding: 20,
+  },
+});
