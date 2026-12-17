@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,371 +11,826 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  RefreshControl,
 } from 'react-native';
 
+import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
 export default function MessagesScreen({ currentUserId }) {
-  const [username, setUsername] = useState('');
-  const [recipientId, setRecipientId] = useState(null);
-  const [conversationId, setConversationId] = useState(null);
+  const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
-  const [message, setMessage] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [selectedConversation, setSelectedConversation] = useState(null);
+
+  const [search, setSearch] = useState('');
+  const [users, setUsers] = useState([]);
+  const [messageText, setMessageText] = useState('');
+
+  const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   const listRef = useRef(null);
+  const searchTimer = useRef(null);
 
-  useEffect(() => {
+  // Load actual conversations from Supabase
+  const loadConversations = useCallback(async () => {
+    if (!currentUserId) return;
+
+    try {
+      const { data: memberships, error: membershipError } =
+        await supabase
+          .from('conversation_participants')
+          .select('conversation_id')
+          .eq('user_id', currentUserId);
+
+      if (membershipError) throw membershipError;
+
+      const ids = [
+        ...new Set((memberships || []).map(item => item.conversation_id))
+      ];
+
+      if (!ids.length) {
+        setConversations([]);
+        return;
+      }
+
+      const { data: participants, error: participantError } =
+        await supabase
+          .from('conversation_participants')
+          .select('conversation_id, user_id')
+          .in('conversation_id', ids);
+
+      if (participantError) throw participantError;
+
+      const otherUserIds = [
+        ...new Set(
+          (participants || [])
+            .filter(p => p.user_id !== currentUserId)
+            .map(p => p.user_id)
+        )
+      ];
+
+      let profiles = [];
+
+      if (otherUserIds.length) {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, username')
+          .in('id', otherUserIds);
+
+        if (error) throw error;
+        profiles = data || [];
+      }
+
+      const { data: recentMessages, error: messageError } =
+        await supabase
+          .from('messages')
+          .select('id, conversation_id, sender_id, content, created_at')
+          .in('conversation_id', ids)
+          .order('created_at', { ascending: false });
+
+      if (messageError) throw messageError;
+
+      const result = ids.map(id => {
+        const participant = participants.find(
+          p => p.conversation_id === id &&
+               p.user_id !== currentUserId
+        );
+
+        const profile = profiles.find(
+          p => p.id === participant?.user_id
+        );
+
+        const latestMessage = recentMessages?.find(
+          m => m.conversation_id === id
+        );
+
+        return {
+          id,
+          otherUserId: participant?.user_id,
+          username: profile?.username || 'Unknown user',
+          lastMessage: latestMessage?.content || 'Start a conversation',
+          lastMessageTime: latestMessage?.created_at || null,
+        };
+      });
+
+      result.sort((a, b) =>
+        new Date(b.lastMessageTime || 0) -
+        new Date(a.lastMessageTime || 0)
+      );
+
+      setConversations(result);
+    } catch (error) {
+      console.error('Conversation loading error:', error.message);
+      Alert.alert('Messaging error', error.message);
+    }
+  }, [currentUserId]);
+
+  // Load actual messages
+  const loadMessages = useCallback(async (conversationId) => {
     if (!conversationId) return;
 
-    loadMessages();
+    const { data, error } = await supabase
+      .from('messages')
+      .select('id, conversation_id, sender_id, content, created_at')
+      .eq('conversation_id', conversationId)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      console.error('Message loading error:', error.message);
+      return;
+    }
+
+    setMessages(data || []);
+
+    setTimeout(() => {
+      listRef.current?.scrollToEnd({ animated: true });
+    }, 100);
+  }, []);
+
+  // Search real registered users
+  const searchUsers = async (value) => {
+    setSearch(value);
+
+    if (searchTimer.current) {
+      clearTimeout(searchTimer.current);
+    }
+
+    if (!value.trim()) {
+      setUsers([]);
+      return;
+    }
+
+    searchTimer.current = setTimeout(async () => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, username')
+        .ilike('username', `%${value.trim()}%`)
+        .neq('id', currentUserId)
+        .limit(20);
+
+      if (error) {
+        console.error('User search error:', error.message);
+        return;
+      }
+
+      setUsers(data || []);
+    }, 350);
+  };
+
+  // Open an existing conversation or create a real one
+  const openUserChat = async (user) => {
+    try {
+      const { data: mine, error: mineError } = await supabase
+        .from('conversation_participants')
+        .select('conversation_id')
+        .eq('user_id', currentUserId);
+
+      if (mineError) throw mineError;
+
+      const ids = (mine || []).map(p => p.conversation_id);
+
+      let existingId = null;
+
+      if (ids.length) {
+        const { data: theirs, error: theirsError } = await supabase
+          .from('conversation_participants')
+          .select('conversation_id')
+          .eq('user_id', user.id)
+          .in('conversation_id', ids);
+
+        if (theirsError) throw theirsError;
+
+        for (const item of theirs || []) {
+          const { count, error } = await supabase
+            .from('conversation_participants')
+            .select('*', { count: 'exact', head: true })
+            .eq('conversation_id', item.conversation_id);
+
+          if (error) throw error;
+
+          if (count === 2) {
+            existingId = item.conversation_id;
+            break;
+          }
+        }
+      }
+
+      if (existingId) {
+        setSelectedConversation({
+          id: existingId,
+          username: user.username,
+          otherUserId: user.id,
+        });
+
+        await loadMessages(existingId);
+      } else {
+        // Create a real conversation
+        const { data: conversation, error: conversationError } =
+          await supabase
+            .from('conversations')
+            .insert({})
+            .select('id')
+            .single();
+
+        if (conversationError) throw conversationError;
+
+        // Add both real users
+        const { error: participantsError } = await supabase
+          .from('conversation_participants')
+          .insert([
+            {
+              conversation_id: conversation.id,
+              user_id: currentUserId,
+            },
+            {
+              conversation_id: conversation.id,
+              user_id: user.id,
+            },
+          ]);
+
+        if (participantsError) throw participantsError;
+
+        setSelectedConversation({
+          id: conversation.id,
+          username: user.username,
+          otherUserId: user.id,
+        });
+
+        setMessages([]);
+      }
+
+      setSearch('');
+      setUsers([]);
+      await loadConversations();
+    } catch (error) {
+      Alert.alert('Could not open chat', error.message);
+    }
+  };
+
+  // Send a real message
+  const sendMessage = async () => {
+    const content = messageText.trim();
+
+    if (!content || !selectedConversation || sending) return;
+
+    setSending(true);
+
+    try {
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          conversation_id: selectedConversation.id,
+          sender_id: currentUserId,
+          content,
+        })
+        .select('id, conversation_id, sender_id, content, created_at')
+        .single();
+
+      if (error) throw error;
+
+      setMessageText('');
+
+      setMessages(previous => {
+        if (previous.some(item => item.id === data.id)) {
+          return previous;
+        }
+        return [...previous, data];
+      });
+
+      await loadConversations();
+
+      setTimeout(() => {
+        listRef.current?.scrollToEnd({ animated: true });
+      }, 100);
+    } catch (error) {
+      Alert.alert('Message not sent', error.message);
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // Initial loading
+  useEffect(() => {
+    if (!currentUserId) {
+      setLoading(false);
+      return;
+    }
+
+    loadConversations().finally(() => setLoading(false));
+  }, [currentUserId, loadConversations]);
+
+  // Live incoming messages
+  useEffect(() => {
+    if (!selectedConversation?.id) return;
 
     const channel = supabase
-      .channel(`messages-${conversationId}`)
+      .channel(`messages-${selectedConversation.id}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
+          filter: `conversation_id=eq.${selectedConversation.id}`,
         },
-        (payload) => {
-          if (payload.eventType === 'INSERT') {
-            setMessages(previous => {
-              if (previous.some(m => m.id === payload.new.id)) {
-                return previous;
-              }
-              return [...previous, payload.new];
-            });
-          }
+        () => {
+          loadMessages(selectedConversation.id);
+          loadConversations();
         }
+      )
+      .subscribe();
+
+    loadMessages(selectedConversation.id);
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [selectedConversation?.id, loadMessages, loadConversations]);
+
+  // Live conversation list updates
+  useEffect(() => {
+    if (!currentUserId) return;
+
+    const channel = supabase
+      .channel(`my-conversations-${currentUserId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'messages',
+        },
+        () => loadConversations()
       )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [conversationId]);
+  }, [currentUserId, loadConversations]);
 
-  async function loadMessages() {
-    const { data, error } = await supabase
-      .from('messages')
-      .select('*')
-      .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true });
+  const refresh = async () => {
+    setRefreshing(true);
+    await loadConversations();
 
-    if (error) {
-      Alert.alert('Messages error', error.message);
-      return;
+    if (selectedConversation?.id) {
+      await loadMessages(selectedConversation.id);
     }
 
-    setMessages(data || []);
-  }
+    setRefreshing(false);
+  };
 
-  async function findUser() {
-    if (!username.trim()) return;
+  const formatTime = (date) => {
+    if (!date) return '';
 
-    setLoading(true);
+    return new Date(date).toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
 
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id, display_name')
-      .ilike('display_name', `%${username.trim()}%`)
-      .limit(1)
-      .maybeSingle();
-
-    setLoading(false);
-
-    if (error || !data) {
-      Alert.alert('User not found', 'Check the display name.');
-      return;
-    }
-
-    if (data.id === currentUserId) {
-      Alert.alert('Notice', 'You cannot message yourself.');
-      return;
-    }
-
-    setRecipientId(data.id);
-    Alert.alert('User found', `Ready to message ${data.display_name}`);
-  }
-
-  async function startConversation() {
-    if (!currentUserId || !recipientId) return;
-
-    setLoading(true);
-
-    const { data: conversation, error } = await supabase
-      .from('conversations')
-      .insert({})
-      .select('id')
-      .single();
-
-    if (error) {
-      setLoading(false);
-      Alert.alert('Conversation error', error.message);
-      return;
-    }
-
-    const { error: participantError } = await supabase
-      .from('conversation_participants')
-      .insert([
-        {
-          conversation_id: conversation.id,
-          user_id: currentUserId,
-        },
-        {
-          conversation_id: conversation.id,
-          user_id: recipientId,
-        },
-      ]);
-
-    setLoading(false);
-
-    if (participantError) {
-      Alert.alert('Participant error', participantError.message);
-      return;
-    }
-
-    setConversationId(conversation.id);
-  }
-
-  async function sendMessage() {
-    if (!message.trim() || !conversationId || sending) return;
-
-    const content = message.trim();
-    setMessage('');
-    setSending(true);
-
-    const { error } = await supabase
-      .from('messages')
-      .insert({
-        conversation_id: conversationId,
-        sender_id: currentUserId,
-        content,
-      });
-
-    setSending(false);
-
-    if (error) {
-      setMessage(content);
-      Alert.alert('Send failed', error.message);
-    }
-  }
-
-  function renderMessage({ item }) {
-    const mine = item.sender_id === currentUserId;
-
+  if (!currentUserId) {
     return (
-      <View style={[
-        styles.message,
-        mine ? styles.mine : styles.theirs,
-      ]}>
-        <Text style={styles.messageText}>{item.content}</Text>
-        <Text style={styles.time}>
-          {new Date(item.created_at).toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          })}
+      <View style={styles.center}>
+        <Text style={styles.errorText}>
+          Please sign in to use messaging.
         </Text>
       </View>
     );
   }
 
-  if (!currentUserId) {
+  if (loading) {
     return (
       <View style={styles.center}>
-        <Text style={styles.title}>Please sign in first</Text>
+        <ActivityIndicator size="large" color="#3797F0" />
+        <Text style={styles.muted}>Loading your messages...</Text>
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      {!conversationId ? (
-        <View style={styles.center}>
-          <Text style={styles.title}>WorldLink Messages</Text>
+    <SafeAreaWrapper>
+      <KeyboardAvoidingView
+        style={styles.container}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 85 : 0}
+      >
+        {selectedConversation ? (
+          <>
+            <View style={styles.chatHeader}>
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedConversation(null);
+                  setMessages([]);
+                  loadConversations();
+                }}
+                style={styles.backButton}
+              >
+                <Ionicons name="arrow-back" size={25} color="#fff" />
+              </TouchableOpacity>
 
-          <TextInput
-            style={styles.input}
-            placeholder="Enter user's display name"
-            placeholderTextColor="#999"
-            value={username}
-            onChangeText={setUsername}
-          />
+              <View style={styles.headerAvatar}>
+                <Text style={styles.avatarText}>
+                  {selectedConversation.username?.[0]?.toUpperCase() || '?'}
+                </Text>
+              </View>
 
-          <TouchableOpacity
-            style={styles.button}
-            onPress={findUser}
-            disabled={loading}
-          >
-            <Text style={styles.buttonText}>Find User</Text>
-          </TouchableOpacity>
-
-          {recipientId && (
-            <TouchableOpacity
-              style={styles.button}
-              onPress={startConversation}
-              disabled={loading}
-            >
-              <Text style={styles.buttonText}>
-                Start Real Conversation
+              <Text style={styles.headerName}>
+                {selectedConversation.username}
               </Text>
-            </TouchableOpacity>
-          )}
+            </View>
 
-          {loading && <ActivityIndicator color="#2196F3" />}
-        </View>
-      ) : (
-        <>
-          <View style={styles.header}>
-            <Text style={styles.title}>Messages</Text>
-            <Text style={styles.online}>Live messaging</Text>
-          </View>
+            <FlatList
+              ref={listRef}
+              data={messages}
+              keyExtractor={item => item.id}
+              contentContainerStyle={styles.messageList}
+              renderItem={({ item }) => {
+                const mine = item.sender_id === currentUserId;
 
-          <FlatList
-            ref={listRef}
-            data={messages}
-            keyExtractor={item => item.id}
-            renderItem={renderMessage}
-            contentContainerStyle={styles.chat}
-            onContentSizeChange={() =>
-              listRef.current?.scrollToEnd({ animated: true })
-            }
-            ListEmptyComponent={
-              <Text style={styles.empty}>
-                Start your conversation.
-              </Text>
-            }
-          />
+                return (
+                  <View
+                    style={[
+                      styles.messageRow,
+                      mine ? styles.myRow : styles.theirRow,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.bubble,
+                        mine ? styles.myBubble : styles.theirBubble,
+                      ]}
+                    >
+                      <Text style={styles.messageText}>
+                        {item.content}
+                      </Text>
 
-          <View style={styles.inputRow}>
-            <TextInput
-              style={styles.messageInput}
-              placeholder="Write a message..."
-              placeholderTextColor="#999"
-              value={message}
-              onChangeText={setMessage}
-              multiline
+                      <Text style={styles.timeText}>
+                        {formatTime(item.created_at)}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              }}
             />
 
-            <TouchableOpacity
-              style={styles.sendButton}
-              onPress={sendMessage}
-              disabled={sending}
-            >
-              <Text style={styles.buttonText}>
-                {sending ? '...' : 'Send'}
-              </Text>
-            </TouchableOpacity>
-          </View>
-        </>
-      )}
-    </KeyboardAvoidingView>
+            <View style={styles.inputContainer}>
+              <TextInput
+                style={styles.messageInput}
+                placeholder="Write a message..."
+                placeholderTextColor="#888"
+                value={messageText}
+                onChangeText={setMessageText}
+                multiline
+              />
+
+              <TouchableOpacity
+                onPress={sendMessage}
+                disabled={!messageText.trim() || sending}
+                style={[
+                  styles.sendButton,
+                  (!messageText.trim() || sending) && styles.disabledButton,
+                ]}
+              >
+                {sending ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Ionicons name="send" size={21} color="#fff" />
+                )}
+              </TouchableOpacity>
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.topHeader}>
+              <Text style={styles.title}>Messages</Text>
+              <Ionicons name="create-outline" size={25} color="#fff" />
+            </View>
+
+            <View style={styles.searchContainer}>
+              <Ionicons name="search" size={20} color="#999" />
+
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Search people by username"
+                placeholderTextColor="#888"
+                value={search}
+                onChangeText={searchUsers}
+                autoCapitalize="none"
+              />
+            </View>
+
+            {users.length > 0 && (
+              <View style={styles.searchResults}>
+                <Text style={styles.sectionTitle}>People</Text>
+
+                {users.map(user => (
+                  <TouchableOpacity
+                    key={user.id}
+                    style={styles.userRow}
+                    onPress={() => openUserChat(user)}
+                  >
+                    <View style={styles.avatar}>
+                      <Text style={styles.avatarText}>
+                        {user.username?.[0]?.toUpperCase() || '?'}
+                      </Text>
+                    </View>
+
+                    <Text style={styles.username}>
+                      {user.username}
+                    </Text>
+
+                    <Ionicons
+                      name="chatbubble-outline"
+                      size={21}
+                      color="#3797F0"
+                    />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            <Text style={styles.sectionTitle}>Your conversations</Text>
+
+            <FlatList
+              data={conversations}
+              keyExtractor={item => item.id}
+              refreshControl={
+                <RefreshControl
+                  refreshing={refreshing}
+                  onRefresh={refresh}
+                  tintColor="#3797F0"
+                />
+              }
+              ListEmptyComponent={
+                <View style={styles.empty}>
+                  <Ionicons
+                    name="chatbubbles-outline"
+                    size={55}
+                    color="#666"
+                  />
+                  <Text style={styles.emptyTitle}>
+                    No conversations yet
+                  </Text>
+                  <Text style={styles.muted}>
+                    Search for a username to start chatting.
+                  </Text>
+                </View>
+              }
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={styles.conversationRow}
+                  onPress={() => {
+                    setSelectedConversation(item);
+                    loadMessages(item.id);
+                  }}
+                >
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>
+                      {item.username?.[0]?.toUpperCase() || '?'}
+                    </Text>
+                  </View>
+
+                  <View style={styles.conversationInfo}>
+                    <Text style={styles.username}>
+                      {item.username}
+                    </Text>
+                    <Text style={styles.lastMessage} numberOfLines={1}>
+                      {item.lastMessage}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.timeText}>
+                    {formatTime(item.lastMessageTime)}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            />
+          </>
+        )}
+      </KeyboardAvoidingView>
+    </SafeAreaWrapper>
+  );
+}
+
+// Keeps content below the Android status bar
+function SafeAreaWrapper({ children }) {
+  return (
+    <View style={styles.safeArea}>
+      {children}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#000',
+    paddingTop: Platform.OS === 'android' ? 25 : 0,
+  },
   container: {
     flex: 1,
-    backgroundColor: '#101820',
+    backgroundColor: '#000',
   },
   center: {
     flex: 1,
+    backgroundColor: '#000',
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 20,
   },
-  header: {
-    padding: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: '#303b45',
+  muted: {
+    color: '#999',
+    marginTop: 8,
+    fontSize: 13,
   },
-  title: {
-    color: '#fff',
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-  online: {
-    color: '#36d98a',
-  },
-  input: {
-    width: '100%',
-    backgroundColor: '#25313b',
-    color: '#fff',
-    padding: 15,
-    borderRadius: 10,
-    marginBottom: 12,
-  },
-  button: {
-    backgroundColor: '#1685e5',
-    padding: 14,
-    borderRadius: 10,
-    marginTop: 10,
-    width: '100%',
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-  chat: {
-    padding: 15,
-    flexGrow: 1,
-  },
-  message: {
-    maxWidth: '82%',
-    padding: 12,
-    borderRadius: 14,
-    marginVertical: 5,
-  },
-  mine: {
-    alignSelf: 'flex-end',
-    backgroundColor: '#087ee0',
-  },
-  theirs: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#303b45',
-  },
-  messageText: {
+  errorText: {
     color: '#fff',
     fontSize: 16,
   },
-  time: {
-    color: '#d0d0d0',
-    fontSize: 10,
+  topHeader: {
+    height: 60,
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#333',
+  },
+  title: {
+    color: '#fff',
+    fontSize: 25,
+    fontWeight: 'bold',
+  },
+  searchContainer: {
+    margin: 14,
+    paddingHorizontal: 14,
+    height: 45,
+    borderRadius: 12,
+    backgroundColor: '#1c1c1e',
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  searchInput: {
+    flex: 1,
+    marginLeft: 10,
+    color: '#fff',
+    fontSize: 15,
+  },
+  sectionTitle: {
+    color: '#aaa',
+    fontWeight: '600',
+    marginHorizontal: 16,
+    marginVertical: 12,
+    fontSize: 14,
+  },
+  searchResults: {
+    maxHeight: 230,
+  },
+  userRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    marginHorizontal: 10,
+  },
+  avatar: {
+    height: 52,
+    width: 52,
+    borderRadius: 26,
+    backgroundColor: '#303030',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  headerAvatar: {
+    height: 40,
+    width: 40,
+    borderRadius: 20,
+    backgroundColor: '#303030',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+  },
+  avatarText: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: 'bold',
+  },
+  username: {
+    color: '#fff',
+    fontWeight: '600',
+    fontSize: 15,
+  },
+  conversationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 13,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#222',
+  },
+  conversationInfo: {
+    flex: 1,
+    marginLeft: 12,
+  },
+  lastMessage: {
+    color: '#999',
+    fontSize: 13,
     marginTop: 5,
-    textAlign: 'right',
   },
   empty: {
-    color: '#aaa',
-    textAlign: 'center',
-    marginTop: 30,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    padding: 10,
     alignItems: 'center',
-    backgroundColor: '#202b35',
+    marginTop: 80,
+    padding: 20,
+  },
+  emptyTitle: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '600',
+    marginTop: 15,
+  },
+  chatHeader: {
+    height: 62,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#333',
+  },
+  backButton: {
+    marginRight: 14,
+  },
+  headerName: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 17,
+  },
+  messageList: {
+    padding: 12,
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+  },
+  messageRow: {
+    flexDirection: 'row',
+    marginVertical: 5,
+  },
+  myRow: {
+    justifyContent: 'flex-end',
+  },
+  theirRow: {
+    justifyContent: 'flex-start',
+  },
+  bubble: {
+    maxWidth: '82%',
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+    borderRadius: 17,
+  },
+  myBubble: {
+    backgroundColor: '#3797F0',
+    borderBottomRightRadius: 4,
+  },
+  theirBubble: {
+    backgroundColor: '#262626',
+    borderBottomLeftRadius: 4,
+  },
+  messageText: {
+    color: '#fff',
+    fontSize: 15,
+  },
+  timeText: {
+    color: '#aaa',
+    fontSize: 10,
+    marginTop: 5,
+    alignSelf: 'flex-end',
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    borderTopWidth: 0.5,
+    borderTopColor: '#333',
   },
   messageInput: {
     flex: 1,
+    maxHeight: 110,
+    minHeight: 43,
+    backgroundColor: '#202020',
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     color: '#fff',
-    backgroundColor: '#303b45',
-    padding: 12,
-    borderRadius: 20,
-    maxHeight: 100,
+    fontSize: 15,
   },
   sendButton: {
-    backgroundColor: '#1685e5',
-    padding: 14,
-    borderRadius: 20,
-    marginLeft: 8,
+    width: 43,
+    height: 43,
+    borderRadius: 22,
+    backgroundColor: '#3797F0',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 9,
+  },
+  disabledButton: {
+    opacity: 0.45,
   },
 });
