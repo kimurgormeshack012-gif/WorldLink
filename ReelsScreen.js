@@ -13,7 +13,7 @@ import {
   StatusBar,
 } from 'react-native';
 
-import { Video, ResizeMode } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
@@ -22,6 +22,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
 const BUCKET = 'reels';
+
+// Individual video player
+function ReelVideo({ videoUrl }) {
+  const player = useVideoPlayer(
+    { uri: videoUrl },
+    player => {
+      player.loop = true;
+    }
+  );
+
+  return (
+    <VideoView
+      player={player}
+      style={styles.video}
+      contentFit="cover"
+      nativeControls
+    />
+  );
+}
 
 export default function ReelsScreen({ currentUserId }) {
   const [userId, setUserId] = useState(currentUserId || null);
@@ -54,22 +73,25 @@ export default function ReelsScreen({ currentUserId }) {
     };
   }, []);
 
-  // Load real reels
+  // Load real reels from Supabase
   const loadReels = useCallback(async () => {
-    const { data, error } = await supabase
-      .from('reels')
-      .select('*')
-      .order('created_at', { ascending: false });
+    try {
+      const { data, error } = await supabase
+        .from('reels')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-    if (error) {
+      if (error) throw error;
+
+      setReels(data || []);
+    } catch (error) {
       console.log('Reels loading error:', error.message);
-      return;
+    } finally {
+      setLoading(false);
     }
-
-    setReels(data || []);
-    setLoading(false);
   }, []);
 
+  // Initial loading and realtime updates
   useEffect(() => {
     loadReels();
 
@@ -131,8 +153,7 @@ export default function ReelsScreen({ currentUserId }) {
         asset.mimeType?.split('/').pop() ||
         'mp4';
 
-      const filePath =
-        `${userId}/${Date.now()}.${extension}`;
+      const filePath = `${userId}/${Date.now()}.${extension}`;
 
       // Read video as binary data
       const base64 = await FileSystem.readAsStringAsync(
@@ -144,7 +165,7 @@ export default function ReelsScreen({ currentUserId }) {
 
       const fileData = decode(base64);
 
-      // Upload to Supabase Storage
+      // Upload video to Supabase Storage
       const { error: uploadError } = await supabase.storage
         .from(BUCKET)
         .upload(filePath, fileData, {
@@ -160,7 +181,7 @@ export default function ReelsScreen({ currentUserId }) {
 
       const videoUrl = publicData.publicUrl;
 
-      // Save reel in database
+      // Save reel in Supabase database
       const { data, error: insertError } = await supabase
         .from('reels')
         .insert({
@@ -176,7 +197,10 @@ export default function ReelsScreen({ currentUserId }) {
       setReels(previous => [data, ...previous]);
       setCaption('');
 
-      Alert.alert('Success', 'Your reel has been published!');
+      Alert.alert(
+        'Success',
+        'Your reel has been published!'
+      );
 
     } catch (error) {
       console.log('Upload error:', error);
@@ -190,18 +214,11 @@ export default function ReelsScreen({ currentUserId }) {
     }
   };
 
-  // Reel item
+  // Render individual reel
   const renderReel = ({ item }) => (
     <View style={styles.reelContainer}>
 
-      <Video
-        source={{ uri: item.video_url }}
-        style={styles.video}
-        useNativeControls
-        resizeMode={ResizeMode.COVER}
-        isLooping
-        shouldPlay={false}
-      />
+      <ReelVideo videoUrl={item.video_url} />
 
       <View style={styles.reelInfo}>
         <Text style={styles.username}>
@@ -215,7 +232,9 @@ export default function ReelsScreen({ currentUserId }) {
         )}
 
         <Text style={styles.date}>
-          {new Date(item.created_at).toLocaleDateString()}
+          {item.created_at
+            ? new Date(item.created_at).toLocaleDateString()
+            : ''}
         </Text>
       </View>
 
@@ -234,8 +253,15 @@ export default function ReelsScreen({ currentUserId }) {
           disabled={uploading}
           style={styles.createButton}
         >
-          <Ionicons name="add-circle" size={25} color="#fff" />
-          <Text style={styles.createText}>Create</Text>
+          <Ionicons
+            name="add-circle"
+            size={25}
+            color="#fff"
+          />
+
+          <Text style={styles.createText}>
+            Create
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -257,8 +283,15 @@ export default function ReelsScreen({ currentUserId }) {
             <ActivityIndicator color="#fff" />
           ) : (
             <>
-              <Ionicons name="cloud-upload-outline" size={21} color="#fff" />
-              <Text style={styles.uploadText}>Upload Reel</Text>
+              <Ionicons
+                name="cloud-upload-outline"
+                size={21}
+                color="#fff"
+              />
+
+              <Text style={styles.uploadText}>
+                Upload Reel
+              </Text>
             </>
           )}
         </TouchableOpacity>
@@ -274,7 +307,7 @@ export default function ReelsScreen({ currentUserId }) {
         <FlatList
           data={reels}
           renderItem={renderReel}
-          keyExtractor={item => item.id}
+          keyExtractor={item => String(item.id)}
           contentContainerStyle={styles.feed}
           refreshing={loading}
           onRefresh={loadReels}
