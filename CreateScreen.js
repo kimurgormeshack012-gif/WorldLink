@@ -1,411 +1,786 @@
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
+  ScrollView,
   StyleSheet,
-  SafeAreaView,
-  StatusBar,
-  ActivityIndicator,
+  Image,
   Alert,
-  KeyboardAvoidingView,
-  Platform,
+  ActivityIndicator,
+  StatusBar,
+  Video,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
 import { supabase } from './supabase';
 
+const C = {
+  background: '#080D20',
+  surface: '#111A33',
+  card: '#151F3D',
+  border: '#263455',
+  blue: '#287BFF',
+  purple: '#8B4DFF',
+  white: '#FFFFFF',
+  muted: '#9BA8C7',
+};
+
+const BUCKET = 'media';
+
 export default function CreateScreen({
+  currentUserId,
   navigation,
-  onPostCreated,
-  onClose,
+  initialType,
+  createType,
 }) {
-  const [body, setBody] = useState('');
-  const [publishing, setPublishing] = useState(false);
+  const [type, setType] = useState(
+    createType || initialType || 'Post'
+  );
 
-  const publishPost = async () => {
-    const content = body.trim();
+  const [caption, setCaption] = useState('');
+  const [media, setMedia] = useState(null);
+  const [mediaType, setMediaType] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [location, setLocation] = useState('');
+  const [audience, setAudience] = useState('Public');
 
-    if (!content) {
-      Alert.alert('Empty post', 'Write something before publishing.');
-      return;
+  useEffect(() => {
+    const selected = createType || initialType;
+
+    if (selected) {
+      setType(selected);
+      setMedia(null);
+      setMediaType(null);
+      setCaption('');
     }
+  }, [initialType, createType]);
 
-    if (publishing) return;
+  // ----------------------------------
+  // SELECT MEDIA
+  // ----------------------------------
 
+  const chooseMedia = async (requestedType) => {
     try {
-      setPublishing(true);
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-      // Get authenticated user
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError) throw authError;
-
-      if (!user) {
-        throw new Error('Please log in before publishing.');
+      if (!permission.granted) {
+        Alert.alert(
+          'Permission required',
+          'Allow WorldLink to access your media.'
+        );
+        return;
       }
 
-      // Get actual account name
-      const authorName =
-        user.user_metadata?.display_name ||
-        user.user_metadata?.username ||
-        user.email?.split('@')[0] ||
-        'WorldLink user';
+      const options = {
+        mediaTypes:
+          requestedType === 'video'
+            ? ['videos']
+            : requestedType === 'image'
+            ? ['images']
+            : ['images', 'videos'],
+        allowsEditing: true,
+        quality: 0.85,
+        videoMaxDuration: 180,
+      };
 
-      // Insert real post into Supabase
-      const { data, error } = await supabase
-        .from('posts')
-        .insert({
-          author_id: user.id,
-          author_name: authorName,
-          body: content,
-        })
-        .select()
-        .single();
+      const result =
+        await ImagePicker.launchImageLibraryAsync(options);
 
-      if (error) throw error;
+      if (result.canceled || !result.assets?.length) return;
 
-      // Notify parent feed
-      if (onPostCreated) {
-        onPostCreated(data);
-      }
+      const asset = result.assets[0];
 
-      setBody('');
-
-      Alert.alert(
-        'Published!',
-        'Your post is now on WorldLink.',
-        [
-          {
-            text: 'OK',
-            onPress: () => {
-              if (onClose) {
-                onClose();
-              } else {
-                navigation?.goBack();
-              }
-            },
-          },
-        ]
+      setMedia(asset.uri);
+      setMediaType(
+        asset.type === 'video' ? 'video' : 'image'
       );
-
     } catch (error) {
-      console.log('Post publishing error:', error);
-
-      Alert.alert(
-        'Publishing failed',
-        error.message || 'Could not publish your post.'
-      );
-    } finally {
-      setPublishing(false);
+      Alert.alert('Media error', error.message);
     }
   };
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" />
+  // ----------------------------------
+  // UPLOAD MEDIA TO SUPABASE
+  // ----------------------------------
 
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            onPress={onClose || (() => navigation?.goBack())}
-          >
-            <Ionicons
-              name="close"
-              size={28}
-              color="#fff"
-            />
-          </TouchableOpacity>
+  const uploadMedia = async () => {
+    if (!media || !currentUserId) {
+      throw new Error('Select media and sign in first.');
+    }
 
-          <Text style={styles.headerTitle}>
-            Create Post
-          </Text>
+    const extension =
+      media.split('.').pop()?.split('?')[0] ||
+      (mediaType === 'video' ? 'mp4' : 'jpg');
 
-          <TouchableOpacity
-            style={[
-              styles.publishButton,
-              (!body.trim() || publishing) && styles.disabledButton,
-            ]}
-            onPress={publishPost}
-            disabled={!body.trim() || publishing}
-          >
-            {publishing ? (
-              <ActivityIndicator color="#fff" size="small" />
-            ) : (
-              <Text style={styles.publishText}>
-                Publish
-              </Text>
-            )}
-          </TouchableOpacity>
-        </View>
+    const fileName =
+      `${currentUserId}/${Date.now()}.${extension}`;
 
-        {/* Composer */}
-        <View style={styles.composer}>
-          <View style={styles.userRow}>
-            <View style={styles.avatar}>
-              <Ionicons
-                name="person"
-                size={25}
-                color="#fff"
-              />
-            </View>
+    const mimeType =
+      mediaType === 'video'
+        ? 'video/mp4'
+        : 'image/jpeg';
 
-            <View>
-              <Text style={styles.username}>
-                WorldLink
-              </Text>
+    const fileBase64 =
+      await FileSystem.readAsStringAsync(media, {
+        encoding: 'base64',
+      });
 
-              <Text style={styles.visibility}>
-                <Ionicons
-                  name="globe-outline"
-                  size={12}
-                  color="#4D91FF"
-                />
-                {' '}Public post
-              </Text>
-            </View>
-          </View>
+    const binary = decode(fileBase64);
 
-          <TextInput
-            style={styles.textInput}
-            placeholder="What's happening in your world?"
-            placeholderTextColor="#7E89A5"
-            multiline
-            textAlignVertical="top"
-            value={body}
-            onChangeText={setBody}
-            maxLength={5000}
-            editable={!publishing}
+    const { data, error } = await supabase.storage
+      .from(BUCKET)
+      .upload(fileName, binary, {
+        contentType: mimeType,
+        upsert: false,
+      });
+
+    if (error) throw error;
+
+    const { data: publicData } = supabase.storage
+      .from(BUCKET)
+      .getPublicUrl(data.path);
+
+    if (!publicData?.publicUrl) {
+      throw new Error('Could not create media URL.');
+    }
+
+    return publicData.publicUrl;
+  };
+
+  // ----------------------------------
+  // PUBLISH POST
+  // ----------------------------------
+
+  const publishPost = async (mediaUrl) => {
+    const { error } = await supabase
+      .from('posts')
+      .insert({
+        user_id: currentUserId,
+        caption: caption.trim(),
+        media_url: mediaUrl,
+        media_type: mediaType,
+        location: location.trim() || null,
+      });
+
+    if (error) throw error;
+  };
+
+  // ----------------------------------
+  // PUBLISH STORY
+  // ----------------------------------
+
+  const publishStory = async (mediaUrl) => {
+    const { error } = await supabase
+      .from('stories')
+      .insert({
+        user_id: currentUserId,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        caption: caption.trim(),
+      });
+
+    if (error) throw error;
+  };
+
+  // ----------------------------------
+  // PUBLISH REEL
+  // ----------------------------------
+
+  const publishReel = async (mediaUrl) => {
+    const { error } = await supabase
+      .from('posts')
+      .insert({
+        user_id: currentUserId,
+        caption: caption.trim(),
+        media_url: mediaUrl,
+        media_type: 'video',
+        content_type: 'reel',
+      });
+
+    if (error) throw error;
+  };
+
+  // ----------------------------------
+  // PUBLISH CONTENT
+  // ----------------------------------
+
+  const handlePublish = async () => {
+    if (!currentUserId) {
+      Alert.alert('Sign in required', 'Please sign in first.');
+      return;
+    }
+
+    if (type === 'Live') {
+      Alert.alert(
+        'Live streaming',
+        'Live broadcasting needs a streaming service connection. It is not enabled by this publishing screen yet.'
+      );
+      return;
+    }
+
+    if (!media) {
+      Alert.alert('Select media', 'Choose a photo or video first.');
+      return;
+    }
+
+    if (
+      type === 'Reel' &&
+      mediaType !== 'video'
+    ) {
+      Alert.alert('Video required', 'Choose a video for your Reel.');
+      return;
+    }
+
+    if (
+      type === 'Story' &&
+      !mediaType
+    ) {
+      Alert.alert('Select media', 'Choose a photo or video.');
+      return;
+    }
+
+    setUploading(true);
+
+    try {
+      const mediaUrl = await uploadMedia();
+
+      if (type === 'Post') {
+        await publishPost(mediaUrl);
+      } else if (type === 'Reel') {
+        await publishReel(mediaUrl);
+      } else if (type === 'Story') {
+        await publishStory(mediaUrl);
+      }
+
+      Alert.alert(
+        'Published successfully',
+        `Your ${type.toLowerCase()} has been published to WorldLink.`
+      );
+
+      setCaption('');
+      setMedia(null);
+      setMediaType(null);
+      setLocation('');
+
+      navigation?.navigate('Home');
+    } catch (error) {
+      console.log('WorldLink publishing error:', error);
+
+      Alert.alert(
+        'Publishing failed',
+        error.message || 'Something went wrong.'
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // ----------------------------------
+  // TYPE SELECTOR
+  // ----------------------------------
+
+  const types = [
+    { name: 'Post', icon: 'images-outline' },
+    { name: 'Reel', icon: 'play-circle-outline' },
+    { name: 'Story', icon: 'add-circle-outline' },
+    { name: 'Live', icon: 'radio-outline' },
+  ];
+
+  // ----------------------------------
+  // MEDIA PREVIEW
+  // ----------------------------------
+
+  const MediaPreview = () => {
+    if (!media) {
+      return (
+        <TouchableOpacity
+          style={styles.mediaPlaceholder}
+          onPress={() =>
+            chooseMedia(type === 'Reel' ? 'video' : 'all')
+          }
+        >
+          <Ionicons
+            name="cloud-upload-outline"
+            size={55}
+            color={C.blue}
           />
 
-          <Text style={styles.characterCount}>
-            {body.length}/5000
+          <Text style={styles.mediaTitle}>
+            Add photos or videos
           </Text>
 
-          <View style={styles.divider} />
-
-          {/* Available creation tools */}
-          <Text style={styles.toolsTitle}>
-            Create something
+          <Text style={styles.mediaDescription}>
+            Select media from your device
           </Text>
 
-          <View style={styles.tools}>
-            <View style={styles.toolItem}>
-              <Ionicons
-                name="chatbubble-ellipses-outline"
-                size={25}
-                color="#4D91FF"
-              />
-              <Text style={styles.toolText}>
-                Text post
-              </Text>
-            </View>
+          <View style={styles.selectButton}>
+            <Text style={styles.selectButtonText}>
+              Select from gallery
+            </Text>
+          </View>
+        </TouchableOpacity>
+      );
+    }
 
-            <View style={styles.toolItem}>
-              <Ionicons
-                name="image-outline"
-                size={25}
-                color="#39C98A"
-              />
-              <Text style={styles.toolText}>
-                Photos coming next
-              </Text>
-            </View>
+    return (
+      <View style={styles.previewContainer}>
+        {mediaType === 'image' ? (
+          <Image
+            source={{ uri: media }}
+            style={styles.preview}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={styles.videoPreview}>
+            <Ionicons
+              name="videocam"
+              size={55}
+              color={C.white}
+            />
 
-            <View style={styles.toolItem}>
+            <Text style={styles.videoText}>
+              Video selected
+            </Text>
+          </View>
+        )}
+
+        <TouchableOpacity
+          style={styles.removeMedia}
+          onPress={() => {
+            setMedia(null);
+            setMediaType(null);
+          }}
+        >
+          <Ionicons name="close-circle" size={30} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+    );
+  };
+
+  // ----------------------------------
+  // LIVE SCREEN
+  // ----------------------------------
+
+  if (type === 'Live') {
+    return (
+      <ScrollView style={styles.container}>
+        <Text style={styles.heading}>Go Live</Text>
+
+        <View style={styles.liveCard}>
+          <Ionicons
+            name="radio-outline"
+            size={65}
+            color="#FF5252"
+          />
+
+          <Text style={styles.liveTitle}>
+            Start a live broadcast
+          </Text>
+
+          <Text style={styles.description}>
+            Connect with your audience through live video.
+          </Text>
+
+          <TouchableOpacity
+            style={styles.publishButton}
+            onPress={() =>
+              Alert.alert(
+                'Live streaming setup',
+                'A streaming provider must be connected before broadcasting can begin.'
+              )
+            }
+          >
+            <Text style={styles.publishText}>
+              Set up live streaming
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
+  }
+
+  // ----------------------------------
+  // MAIN CREATE SCREEN
+  // ----------------------------------
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
+
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => navigation?.goBack()}
+        >
+          <Ionicons
+            name="close"
+            size={28}
+            color={C.white}
+          />
+        </TouchableOpacity>
+
+        <Text style={styles.heading}>
+          Create {type}
+        </Text>
+
+        <TouchableOpacity
+          onPress={handlePublish}
+          disabled={uploading}
+        >
+          {uploading ? (
+            <ActivityIndicator color={C.blue} />
+          ) : (
+            <Text style={styles.nextText}>
+              Share
+            </Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.typeSelector}
+        >
+          {types.map((item) => (
+            <TouchableOpacity
+              key={item.name}
+              style={[
+                styles.typeButton,
+                type === item.name && styles.activeType,
+              ]}
+              onPress={() => {
+                setType(item.name);
+                setMedia(null);
+                setMediaType(null);
+              }}
+            >
               <Ionicons
-                name="videocam-outline"
-                size={25}
-                color="#D77BFF"
+                name={item.icon}
+                size={19}
+                color={type === item.name ? C.white : C.muted}
               />
-              <Text style={styles.toolText}>
-                Reels
+
+              <Text
+                style={[
+                  styles.typeText,
+                  type === item.name && styles.activeTypeText,
+                ]}
+              >
+                {item.name}
               </Text>
-            </View>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+
+        <MediaPreview />
+
+        <View style={styles.form}>
+          <Text style={styles.label}>Write a caption</Text>
+
+          <TextInput
+            style={styles.captionInput}
+            placeholder="What's happening in your world?"
+            placeholderTextColor={C.muted}
+            value={caption}
+            onChangeText={setCaption}
+            multiline
+            maxLength={2200}
+            textAlignVertical="top"
+          />
+
+          <Text style={styles.counter}>
+            {caption.length}/2200
+          </Text>
+
+          <Text style={styles.label}>Add location</Text>
+
+          <View style={styles.inputRow}>
+            <Ionicons
+              name="location-outline"
+              size={21}
+              color={C.muted}
+            />
+
+            <TextInput
+              style={styles.locationInput}
+              placeholder="Add a location"
+              placeholderTextColor={C.muted}
+              value={location}
+              onChangeText={setLocation}
+            />
           </View>
 
-        </View>
+          <Text style={styles.label}>Audience</Text>
 
-        {/* Bottom publish */}
-        <View style={styles.bottom}>
+          <View style={styles.audienceRow}>
+            <Ionicons
+              name="globe-outline"
+              size={20}
+              color={C.blue}
+            />
+
+            <Text style={styles.audienceText}>
+              {audience}
+            </Text>
+          </View>
+
           <TouchableOpacity
-            style={[
-              styles.bottomButton,
-              (!body.trim() || publishing) && styles.disabledButton,
-            ]}
-            onPress={publishPost}
-            disabled={!body.trim() || publishing}
+            style={styles.publishButton}
+            onPress={handlePublish}
+            disabled={uploading}
           >
-            {publishing ? (
-              <ActivityIndicator color="#fff" />
+            {uploading ? (
+              <ActivityIndicator color={C.white} />
             ) : (
-              <>
-                <Ionicons
-                  name="cloud-upload-outline"
-                  size={21}
-                  color="#fff"
-                />
-
-                <Text style={styles.bottomButtonText}>
-                  Publish to WorldLink
-                </Text>
-              </>
+              <Text style={styles.publishText}>
+                Publish {type}
+              </Text>
             )}
           </TouchableOpacity>
         </View>
-
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      </ScrollView>
+    </View>
   );
 }
+
+// ----------------------------------
+// STYLES
+// ----------------------------------
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080D20',
+    backgroundColor: C.background,
   },
 
   header: {
     height: 60,
-    paddingHorizontal: 17,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     borderBottomWidth: 1,
-    borderBottomColor: '#202943',
+    borderBottomColor: C.border,
+    paddingHorizontal: 15,
   },
 
-  headerTitle: {
-    color: '#fff',
-    fontSize: 19,
-    fontWeight: 'bold',
+  heading: {
+    color: C.white,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+
+  nextText: {
+    color: C.blue,
+    fontSize: 16,
+    fontWeight: '900',
+  },
+
+  typeSelector: {
+    flexGrow: 0,
+    marginVertical: 15,
+    paddingHorizontal: 10,
+  },
+
+  typeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: C.surface,
+    borderRadius: 12,
+    paddingHorizontal: 15,
+    paddingVertical: 11,
+    marginRight: 9,
+  },
+
+  activeType: {
+    backgroundColor: C.blue,
+  },
+
+  typeText: {
+    color: C.muted,
+    fontWeight: '700',
+  },
+
+  activeTypeText: {
+    color: C.white,
+  },
+
+  mediaPlaceholder: {
+    height: 290,
+    marginHorizontal: 15,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: C.blue,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  mediaTitle: {
+    color: C.white,
+    fontSize: 17,
+    fontWeight: '800',
+    marginTop: 15,
+  },
+
+  mediaDescription: {
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 7,
+  },
+
+  selectButton: {
+    backgroundColor: C.blue,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    borderRadius: 10,
+    marginTop: 17,
+  },
+
+  selectButtonText: {
+    color: C.white,
+    fontWeight: '800',
+  },
+
+  previewContainer: {
+    height: 290,
+    marginHorizontal: 15,
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: C.surface,
+  },
+
+  preview: {
+    width: '100%',
+    height: '100%',
+  },
+
+  videoPreview: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  videoText: {
+    color: C.white,
+    marginTop: 12,
+    fontWeight: '800',
+  },
+
+  removeMedia: {
+    position: 'absolute',
+    top: 10,
+    right: 10,
+  },
+
+  form: {
+    padding: 16,
+  },
+
+  label: {
+    color: C.white,
+    fontWeight: '800',
+    fontSize: 14,
+    marginTop: 17,
+    marginBottom: 10,
+  },
+
+  captionInput: {
+    minHeight: 120,
+    backgroundColor: C.surface,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 14,
+    color: C.white,
+    fontSize: 14,
+  },
+
+  counter: {
+    color: C.muted,
+    textAlign: 'right',
+    marginTop: 5,
+    fontSize: 11,
+  },
+
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 13,
+  },
+
+  locationInput: {
+    flex: 1,
+    color: C.white,
+    padding: 13,
+  },
+
+  audienceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: C.surface,
+    borderRadius: 12,
+    padding: 14,
+  },
+
+  audienceText: {
+    color: C.white,
+    fontWeight: '700',
   },
 
   publishButton: {
-    backgroundColor: '#287BFF',
-    paddingHorizontal: 18,
-    paddingVertical: 9,
-    borderRadius: 20,
-    minWidth: 75,
+    backgroundColor: C.blue,
+    borderRadius: 13,
+    padding: 16,
     alignItems: 'center',
+    marginTop: 24,
+    marginBottom: 25,
   },
 
   publishText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-
-  disabledButton: {
-    opacity: 0.45,
-  },
-
-  composer: {
-    padding: 18,
-    flex: 1,
-  },
-
-  userRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 25,
-    backgroundColor: '#287BFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  username: {
-    color: '#fff',
-    fontWeight: 'bold',
+    color: C.white,
     fontSize: 15,
+    fontWeight: '900',
   },
 
-  visibility: {
-    color: '#9BA8C4',
-    fontSize: 12,
-    marginTop: 4,
-  },
-
-  textInput: {
-    color: '#fff',
-    fontSize: 18,
-    minHeight: 180,
-    padding: 0,
-  },
-
-  characterCount: {
-    color: '#8792AB',
-    textAlign: 'right',
-    fontSize: 12,
-    marginTop: 8,
-  },
-
-  divider: {
-    height: 1,
-    backgroundColor: '#26314D',
-    marginVertical: 20,
-  },
-
-  toolsTitle: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginBottom: 18,
-  },
-
-  tools: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 20,
-  },
-
-  toolItem: {
+  liveCard: {
+    margin: 18,
+    padding: 25,
+    backgroundColor: C.card,
+    borderRadius: 20,
     alignItems: 'center',
-    minWidth: 85,
+    borderWidth: 1,
+    borderColor: C.border,
   },
 
-  toolText: {
-    color: '#B4BED5',
-    fontSize: 11,
-    marginTop: 8,
+  liveTitle: {
+    color: C.white,
+    fontSize: 20,
+    fontWeight: '900',
+    marginTop: 20,
+  },
+
+  description: {
+    color: C.muted,
     textAlign: 'center',
-  },
-
-  bottom: {
-    padding: 18,
-    borderTopWidth: 1,
-    borderTopColor: '#202943',
-  },
-
-  bottomButton: {
-    backgroundColor: '#287BFF',
-    height: 52,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexDirection: 'row',
-    gap: 10,
-  },
-
-  bottomButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: 'bold',
+    marginTop: 12,
+    lineHeight: 21,
   },
 });
