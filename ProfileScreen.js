@@ -1,105 +1,204 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
+
 import {
   View,
   Text,
   TextInput,
-  Image,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
+  Image,
   ActivityIndicator,
   Alert,
-  RefreshControl,
+  Modal,
+  FlatList,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
+
 import { supabase } from './supabase';
 
-export default function ProfileScreen() {
-  const [user, setUser] = useState(null);
+const C = {
+  background: '#080D20',
+  surface: '#111A33',
+  card: '#151F3D',
+  border: '#263455',
+  blue: '#287BFF',
+  purple: '#8B4DFF',
+  white: '#FFFFFF',
+  muted: '#9BA8C7',
+};
+
+const AVATAR_BUCKET = 'avatars';
+
+const TABS = [
+  { name: 'Posts', icon: 'grid-outline' },
+  { name: 'Reels', icon: 'play-outline' },
+  { name: 'Reposts', icon: 'repeat-outline' },
+  { name: 'Tagged', icon: 'person-outline' },
+];
+
+export default function ProfileScreen({
+  currentUserId,
+  navigation,
+}) {
   const [profile, setProfile] = useState(null);
   const [posts, setPosts] = useState([]);
-  const [displayName, setDisplayName] = useState('');
-  const [bio, setBio] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [editing, setEditing] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    loadProfile();
-  }, []);
+  const [activeTab, setActiveTab] = useState('Posts');
 
-  async function loadProfile() {
+  const [editVisible, setEditVisible] = useState(false);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [accountMenuVisible, setAccountMenuVisible] = useState(false);
+
+  const [followers, setFollowers] = useState(0);
+  const [following, setFollowing] = useState(0);
+
+  const [avatar, setAvatar] = useState(null);
+
+  const [editForm, setEditForm] = useState({
+    full_name: '',
+    username: '',
+    bio: '',
+    website: '',
+    pronouns: '',
+    gender: '',
+  });
+
+  // ----------------------------------
+  // PROFILE DATA
+  // ----------------------------------
+
+  const loadProfile = useCallback(async () => {
+    if (!currentUserId) return;
+
     try {
-      const { data: authData, error: authError } =
-        await supabase.auth.getUser();
-
-      if (authError) throw authError;
-
-      const currentUser = authData.user;
-
-      if (!currentUser) {
-        setLoading(false);
-        Alert.alert('Login required', 'Please sign in first.');
-        return;
-      }
-
-      setUser(currentUser);
+      setLoading(true);
 
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('id', currentUser.id)
+        .eq('id', currentUserId)
         .maybeSingle();
 
       if (error) throw error;
 
-      if (data) {
-        setProfile(data);
-        setDisplayName(data.display_name || '');
-        setBio(data.bio || '');
-        setAvatarUrl(data.avatar_url || '');
-      } else {
-        setProfile(null);
-        setDisplayName(
-          currentUser.user_metadata?.display_name || ''
-        );
-        setBio('');
-        setAvatarUrl('');
-      }
+      const loadedProfile = data || {
+        id: currentUserId,
+        full_name: '',
+        username: '',
+        bio: '',
+        website: '',
+        pronouns: '',
+        gender: '',
+        avatar_url: null,
+      };
 
-      await loadPosts(currentUser.id);
+      setProfile(loadedProfile);
+
+      setEditForm({
+        full_name: loadedProfile.full_name || '',
+        username: loadedProfile.username || '',
+        bio: loadedProfile.bio || '',
+        website: loadedProfile.website || '',
+        pronouns: loadedProfile.pronouns || '',
+        gender: loadedProfile.gender || '',
+      });
+
+      setAvatar(loadedProfile.avatar_url || null);
+
+      await Promise.all([
+        loadPosts(),
+        loadFollowCounts(),
+      ]);
     } catch (error) {
-      Alert.alert('Profile error', error.message);
+      console.log('Profile loading error:', error.message);
+
+      Alert.alert(
+        'Profile error',
+        error.message || 'Could not load your profile.'
+      );
     } finally {
       setLoading(false);
-      setRefreshing(false);
     }
-  }
+  }, [currentUserId]);
 
-  async function loadPosts(userId) {
-    const { data, error } = await supabase
-      .from('posts')
-      .select('*')
-      .eq('author_id', userId)
-      .order('created_at', { ascending: false });
+  // ----------------------------------
+  // POSTS
+  // ----------------------------------
 
-    if (error) {
-      console.log('Posts error:', error.message);
-      return;
+  const loadPosts = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('posts')
+        .select('*')
+        .eq('user_id', currentUserId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      setPosts(data || []);
+    } catch (error) {
+      console.log('Posts loading error:', error.message);
     }
+  };
 
-    setPosts(data || []);
-  }
+  // ----------------------------------
+  // FOLLOW COUNTS
+  // ----------------------------------
 
-  async function chooseAvatar() {
+  const loadFollowCounts = async () => {
+    try {
+      const { count: followerCount, error: followerError } =
+        await supabase
+          .from('follows')
+          .select('*', { count: 'exact', head: true })
+          .eq('following_id', currentUserId);
+
+      if (followerError) throw followerError;
+
+      const { count: followingCount, error: followingError } =
+        await supabase
+          .from('follows')
+          .select('*', { count: 'exact', head: true })
+          .eq('follower_id', currentUserId);
+
+      if (followingError) throw followingError;
+
+      setFollowers(followerCount || 0);
+      setFollowing(followingCount || 0);
+    } catch (error) {
+      console.log('Follow count error:', error.message);
+    }
+  };
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
+
+  // ----------------------------------
+  // UPDATE EDIT FORM
+  // ----------------------------------
+
+  const updateField = (field, value) => {
+    setEditForm((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+  };
+
+  // ----------------------------------
+  // SELECT PROFILE PHOTO
+  // ----------------------------------
+
+  const selectAvatar = async () => {
     try {
       const permission =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -107,475 +206,1281 @@ export default function ProfileScreen() {
       if (!permission.granted) {
         Alert.alert(
           'Permission required',
-          'Allow photo library access to choose a profile picture.'
+          'Allow access to your photos to select a profile picture.'
         );
         return;
       }
 
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.8,
-      });
+      const result =
+        await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: true,
+          aspect: [1, 1],
+          quality: 0.85,
+        });
 
       if (result.canceled || !result.assets?.length) return;
 
-      await uploadAvatar(result.assets[0].uri);
+      setAvatar(result.assets[0].uri);
     } catch (error) {
       Alert.alert('Photo error', error.message);
     }
-  }
+  };
 
-  async function uploadAvatar(uri) {
-    if (!user) return;
+  // ----------------------------------
+  // UPLOAD PROFILE PHOTO
+  // ----------------------------------
 
-    setUploading(true);
+  const uploadAvatar = async (uri) => {
+    if (!uri || uri === profile?.avatar_url) {
+      return uri;
+    }
 
-    try {
-      const base64 = await FileSystem.readAsStringAsync(uri, {
-        encoding: FileSystem.EncodingType.Base64,
+    const extension =
+      uri.split('.').pop()?.split('?')[0] || 'jpg';
+
+    const path =
+      `${currentUserId}/${Date.now()}.${extension}`;
+
+    const base64 =
+      await FileSystem.readAsStringAsync(uri, {
+        encoding: 'base64',
       });
 
-      const filePath = `${user.id}/${Date.now()}.jpg`;
+    const binary = decode(base64);
 
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(filePath, decode(base64), {
-          contentType: 'image/jpeg',
-          upsert: true,
-        });
+    const { data, error } = await supabase.storage
+      .from(AVATAR_BUCKET)
+      .upload(path, binary, {
+        contentType: 'image/jpeg',
+        upsert: false,
+      });
 
-      if (uploadError) throw uploadError;
+    if (error) throw error;
 
-      const { data } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(filePath);
+    const { data: publicData } = supabase.storage
+      .from(AVATAR_BUCKET)
+      .getPublicUrl(data.path);
 
-      setAvatarUrl(data.publicUrl);
-      Alert.alert('Success', 'Profile picture uploaded.');
-    } catch (error) {
-      Alert.alert('Upload failed', error.message);
-    } finally {
-      setUploading(false);
+    return publicData.publicUrl;
+  };
+
+  // ----------------------------------
+  // SAVE PROFILE
+  // ----------------------------------
+
+  const saveProfile = async () => {
+    if (!editForm.full_name.trim()) {
+      Alert.alert('Missing name', 'Enter your display name.');
+      return;
     }
-  }
 
-  async function saveProfile() {
-    if (!user) return;
+    const cleanUsername = editForm.username
+      .trim()
+      .replace(/^@/, '');
 
-    if (!displayName.trim()) {
-      Alert.alert('Required', 'Enter your display name.');
+    if (!/^[a-zA-Z0-9_]{3,20}$/.test(cleanUsername)) {
+      Alert.alert(
+        'Invalid username',
+        'Use 3–20 letters, numbers or underscores.'
+      );
       return;
     }
 
     setSaving(true);
 
     try {
-      const username =
-        profile?.username ||
-        user.user_metadata?.username ||
-        user.email?.split('@')[0] ||
-        'user';
+      const avatarUrl = await uploadAvatar(avatar);
 
-      const updates = {
-        id: user.id,
-        display_name: displayName.trim(),
-        username,
-        bio: bio.trim(),
+      const updatedProfile = {
+        id: currentUserId,
+        full_name: editForm.full_name.trim(),
+        username: cleanUsername,
+        bio: editForm.bio.trim(),
+        website: editForm.website.trim(),
+        pronouns: editForm.pronouns.trim(),
+        gender: editForm.gender.trim(),
         avatar_url: avatarUrl,
+        updated_at: new Date().toISOString(),
       };
 
       const { data, error } = await supabase
         .from('profiles')
-        .upsert(updates, { onConflict: 'id' })
+        .upsert(updatedProfile, {
+          onConflict: 'id',
+        })
         .select()
         .single();
 
       if (error) throw error;
 
       setProfile(data);
-      setEditing(false);
+      setAvatar(data.avatar_url);
+      setEditVisible(false);
 
-      Alert.alert('Success', 'Your profile has been saved.');
+      Alert.alert(
+        'Profile updated',
+        'Your WorldLink profile has been saved.'
+      );
     } catch (error) {
-      Alert.alert('Save failed', error.message);
+      console.log('Profile save error:', error.message);
+
+      Alert.alert(
+        'Save failed',
+        error.message || 'Could not save your profile.'
+      );
     } finally {
       setSaving(false);
     }
-  }
+  };
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#0095f6" />
-        <Text style={styles.loadingText}>Loading profile...</Text>
-      </View>
-    );
-  }
+  // ----------------------------------
+  // CREATE CONTENT
+  // ----------------------------------
 
-  return (
-    <ScrollView
-      style={styles.container}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => {
-            setRefreshing(true);
-            loadProfile();
-          }}
-        />
-      }
+  const openCreate = (type) => {
+    setMenuVisible(false);
+
+    navigation?.navigate('Create', {
+      initialType: type,
+    });
+  };
+
+  // ----------------------------------
+  // FILTER POSTS
+  // ----------------------------------
+
+  const filteredPosts = posts.filter((post) => {
+    if (activeTab === 'Posts') {
+      return post.content_type !== 'reel';
+    }
+
+    if (activeTab === 'Reels') {
+      return (
+        post.content_type === 'reel' ||
+        post.media_type === 'video'
+      );
+    }
+
+    if (activeTab === 'Reposts') {
+      return post.is_repost === true;
+    }
+
+    if (activeTab === 'Tagged') {
+      return post.is_tagged === true;
+    }
+
+    return true;
+  });
+
+  // ----------------------------------
+  // EDIT PROFILE SCREEN
+  // ----------------------------------
+
+  const EditProfile = () => (
+    <Modal
+      visible={editVisible}
+      animationType="slide"
+      onRequestClose={() => setEditVisible(false)}
     >
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Profile</Text>
+      <View style={styles.editScreen}>
+        <View style={styles.editHeader}>
+          <TouchableOpacity
+            onPress={() => setEditVisible(false)}
+          >
+            <Ionicons name="close" size={27} color={C.white} />
+          </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => setEditing(!editing)}>
-          <Ionicons
-            name={editing ? 'close' : 'settings-outline'}
-            size={25}
-            color="#fff"
-          />
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.profileSection}>
-        <TouchableOpacity
-          style={styles.avatarContainer}
-          onPress={editing ? chooseAvatar : undefined}
-          disabled={!editing || uploading}
-        >
-          {avatarUrl ? (
-            <Image source={{ uri: avatarUrl }} style={styles.avatar} />
-          ) : (
-            <View style={styles.avatarPlaceholder}>
-              <Ionicons name="person" size={55} color="#999" />
-            </View>
-          )}
-
-          {editing && (
-            <View style={styles.cameraIcon}>
-              <Ionicons name="camera" size={17} color="#fff" />
-            </View>
-          )}
-        </TouchableOpacity>
-
-        {uploading && (
-          <ActivityIndicator color="#0095f6" />
-        )}
-
-        <Text style={styles.displayName}>
-          {displayName || 'Your name'}
-        </Text>
-
-        <Text style={styles.username}>
-          @{profile?.username || user?.user_metadata?.username || 'user'}
-        </Text>
-
-        {!editing && (
-          <Text style={styles.bio}>
-            {bio || 'Add a bio to tell people about yourself.'}
+          <Text style={styles.editTitle}>
+            Edit profile
           </Text>
-        )}
 
-        <View style={styles.stats}>
-          <View style={styles.stat}>
-            <Text style={styles.statNumber}>{posts.length}</Text>
-            <Text style={styles.statLabel}>Posts</Text>
-          </View>
-
-          <View style={styles.stat}>
-            <Text style={styles.statNumber}>—</Text>
-            <Text style={styles.statLabel}>Followers</Text>
-          </View>
-
-          <View style={styles.stat}>
-            <Text style={styles.statNumber}>—</Text>
-            <Text style={styles.statLabel}>Following</Text>
-          </View>
+          <TouchableOpacity
+            onPress={saveProfile}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator color={C.blue} />
+            ) : (
+              <Text style={styles.saveText}>Save</Text>
+            )}
+          </TouchableOpacity>
         </View>
 
-        {!editing && (
-          <TouchableOpacity
-            style={styles.editButton}
-            onPress={() => setEditing(true)}
-          >
-            <Text style={styles.editButtonText}>Edit profile</Text>
-          </TouchableOpacity>
-        )}
-      </View>
+        <ScrollView
+          contentContainerStyle={styles.editContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.photoEditor}>
+            <TouchableOpacity onPress={selectAvatar}>
+              {avatar ? (
+                <Image
+                  source={{ uri: avatar }}
+                  style={styles.editAvatar}
+                />
+              ) : (
+                <View style={styles.editAvatarPlaceholder}>
+                  <Ionicons
+                    name="person"
+                    size={45}
+                    color={C.muted}
+                  />
+                </View>
+              )}
+            </TouchableOpacity>
 
-      {editing && (
-        <View style={styles.editSection}>
-          <Text style={styles.label}>Display name</Text>
+            <TouchableOpacity onPress={selectAvatar}>
+              <Text style={styles.changePhoto}>
+                Edit picture or avatar
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.inputLabel}>Name</Text>
           <TextInput
-            style={styles.input}
-            value={displayName}
-            onChangeText={setDisplayName}
+            style={styles.editInput}
+            value={editForm.full_name}
+            onChangeText={(v) => updateField('full_name', v)}
             placeholder="Your name"
-            placeholderTextColor="#888"
+            placeholderTextColor={C.muted}
           />
 
-          <Text style={styles.label}>Bio</Text>
+          <Text style={styles.inputLabel}>Username</Text>
           <TextInput
-            style={[styles.input, styles.bioInput]}
-            value={bio}
-            onChangeText={setBio}
-            placeholder="Write something about yourself..."
-            placeholderTextColor="#888"
-            multiline
-            maxLength={160}
+            style={styles.editInput}
+            value={editForm.username}
+            onChangeText={(v) => updateField('username', v)}
+            placeholder="username"
+            placeholderTextColor={C.muted}
+            autoCapitalize="none"
           />
 
-          <Text style={styles.characterCount}>
-            {bio.length}/160
-          </Text>
+          <Text style={styles.inputLabel}>Bio</Text>
+          <TextInput
+            style={[styles.editInput, styles.bioInput]}
+            value={editForm.bio}
+            onChangeText={(v) => updateField('bio', v)}
+            placeholder="Write something about yourself"
+            placeholderTextColor={C.muted}
+            multiline
+            maxLength={150}
+          />
+
+          <Text style={styles.inputLabel}>Website</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.website}
+            onChangeText={(v) => updateField('website', v)}
+            placeholder="https://yourwebsite.com"
+            placeholderTextColor={C.muted}
+            autoCapitalize="none"
+          />
+
+          <Text style={styles.inputLabel}>Pronouns</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.pronouns}
+            onChangeText={(v) => updateField('pronouns', v)}
+            placeholder="Optional"
+            placeholderTextColor={C.muted}
+          />
+
+          <Text style={styles.inputLabel}>Gender</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.gender}
+            onChangeText={(v) => updateField('gender', v)}
+            placeholder="Optional"
+            placeholderTextColor={C.muted}
+          />
 
           <TouchableOpacity
             style={styles.saveButton}
             onPress={saveProfile}
-            disabled={saving || uploading}
+            disabled={saving}
           >
             {saving ? (
-              <ActivityIndicator color="#fff" />
+              <ActivityIndicator color={C.white} />
             ) : (
-              <Text style={styles.saveButtonText}>Save profile</Text>
+              <Text style={styles.saveButtonText}>
+                Save changes
+              </Text>
             )}
           </TouchableOpacity>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+
+  // ----------------------------------
+  // PROFILE MENU
+  // ----------------------------------
+
+  const ProfileMenu = () => (
+    <Modal
+      visible={menuVisible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setMenuVisible(false)}
+    >
+      <TouchableOpacity
+        style={styles.overlay}
+        activeOpacity={1}
+        onPress={() => setMenuVisible(false)}
+      >
+        <View style={styles.menuSheet}>
+          <View style={styles.handle} />
+
+          <Text style={styles.menuTitle}>
+            WorldLink
+          </Text>
+
+          {[
+            { title: 'Settings and privacy', icon: 'settings-outline', screen: 'Menu' },
+            { title: 'Your activity', icon: 'time-outline', screen: 'Menu' },
+            { title: 'Archive', icon: 'archive-outline', screen: 'Menu' },
+            { title: 'Saved', icon: 'bookmark-outline', screen: 'Menu' },
+            { title: 'QR code', icon: 'qr-code-outline', screen: 'Menu' },
+            { title: 'Security', icon: 'shield-checkmark-outline', screen: 'Security' },
+            { title: 'Messages', icon: 'chatbubble-outline', screen: 'Messages' },
+          ].map((item) => (
+            <TouchableOpacity
+              key={item.title}
+              style={styles.menuItem}
+              onPress={() => {
+                setMenuVisible(false);
+                navigation?.navigate(item.screen);
+              }}
+            >
+              <Ionicons
+                name={item.icon}
+                size={22}
+                color={C.white}
+              />
+
+              <Text style={styles.menuItemText}>
+                {item.title}
+              </Text>
+
+              <Ionicons
+                name="chevron-forward"
+                size={18}
+                color={C.muted}
+              />
+            </TouchableOpacity>
+          ))}
 
           <TouchableOpacity
             style={styles.cancelButton}
-            onPress={() => {
-              setDisplayName(profile?.display_name || '');
-              setBio(profile?.bio || '');
-              setAvatarUrl(profile?.avatar_url || '');
-              setEditing(false);
-            }}
+            onPress={() => setMenuVisible(false)}
           >
-            <Text style={styles.cancelText}>Cancel</Text>
+            <Text style={styles.cancelText}>Close</Text>
           </TouchableOpacity>
         </View>
-      )}
+      </TouchableOpacity>
+    </Modal>
+  );
 
-      <View style={styles.postsHeader}>
-        <Ionicons name="grid-outline" size={23} color="#fff" />
-        <Text style={styles.postsTitle}>Your posts</Text>
+  // ----------------------------------
+  // LOADING
+  // ----------------------------------
+
+  if (loading) {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={C.blue} />
+        <Text style={styles.loadingText}>
+          Loading your profile...
+        </Text>
       </View>
+    );
+  }
 
-      {posts.length === 0 ? (
-        <View style={styles.empty}>
-          <Ionicons name="images-outline" size={45} color="#777" />
-          <Text style={styles.emptyTitle}>No posts yet</Text>
-          <Text style={styles.emptyText}>
-            Your published posts will appear here.
-          </Text>
+  // ----------------------------------
+  // MAIN PROFILE
+  // ----------------------------------
+
+  return (
+    <View style={styles.container}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+      >
+        {/* TOP BAR */}
+
+        <View style={styles.topBar}>
+          <TouchableOpacity onPress={() => navigation?.goBack()}>
+            <Ionicons
+              name="arrow-back"
+              size={25}
+              color={C.white}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.usernameButton}
+            onPress={() => setAccountMenuVisible(true)}
+          >
+            <Text style={styles.topUsername}>
+              {profile?.username
+                ? `@${profile.username}`
+                : 'Your username'}
+            </Text>
+
+            <Ionicons
+              name="chevron-down"
+              size={18}
+              color={C.white}
+            />
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={() => setMenuVisible(true)}>
+            <Ionicons
+              name="menu-outline"
+              size={29}
+              color={C.white}
+            />
+          </TouchableOpacity>
         </View>
-      ) : (
-        posts.map((post) => (
-          <View key={post.id} style={styles.post}>
-            <Text style={styles.postText}>{post.body}</Text>
-            <Text style={styles.postDate}>
-              {post.created_at
-                ? new Date(post.created_at).toLocaleDateString()
-                : ''}
+
+        {/* PROFILE INFORMATION */}
+
+        <View style={styles.profileHeader}>
+          <View style={styles.profileTop}>
+            <View style={styles.avatarWrapper}>
+              {profile?.avatar_url ? (
+                <Image
+                  source={{ uri: profile.avatar_url }}
+                  style={styles.avatar}
+                />
+              ) : (
+                <View style={styles.avatarPlaceholder}>
+                  <Ionicons
+                    name="person"
+                    size={42}
+                    color={C.muted}
+                  />
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={styles.addNote}
+                onPress={() =>
+                  Alert.alert(
+                    'Notes',
+                    'Notes creation can be connected to your WorldLink Notes feature.'
+                  )
+                }
+              >
+                <Ionicons
+                  name="add"
+                  size={17}
+                  color={C.white}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.stats}>
+              <View style={styles.stat}>
+                <Text style={styles.statNumber}>
+                  {posts.length}
+                </Text>
+                <Text style={styles.statLabel}>Posts</Text>
+              </View>
+
+              <View style={styles.stat}>
+                <Text style={styles.statNumber}>
+                  {followers}
+                </Text>
+                <Text style={styles.statLabel}>Followers</Text>
+              </View>
+
+              <View style={styles.stat}>
+                <Text style={styles.statNumber}>
+                  {following}
+                </Text>
+                <Text style={styles.statLabel}>Following</Text>
+              </View>
+            </View>
+          </View>
+
+          <Text style={styles.displayName}>
+            {profile?.full_name || 'Your name'}
+          </Text>
+
+          {!!profile?.pronouns && (
+            <Text style={styles.pronouns}>
+              {profile.pronouns}
+            </Text>
+          )}
+
+          {!!profile?.bio && (
+            <Text style={styles.bio}>
+              {profile.bio}
+            </Text>
+          )}
+
+          {!!profile?.website && (
+            <Text style={styles.website}>
+              {profile.website}
+            </Text>
+          )}
+
+          {/* PROFILE ACTIONS */}
+
+          <View style={styles.actionRow}>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={() => setEditVisible(true)}
+            >
+              <Text style={styles.actionText}>
+                Edit profile
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={() =>
+                Alert.alert(
+                  'Share profile',
+                  'Profile sharing can be connected to your share feature.'
+                )
+              }
+            >
+              <Text style={styles.actionText}>
+                Share profile
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.personButton}
+              onPress={() => setAccountMenuVisible(true)}
+            >
+              <Ionicons
+                name="person-add-outline"
+                size={19}
+                color={C.white}
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* NOTES */}
+
+        <TouchableOpacity
+          style={styles.notesCard}
+          onPress={() =>
+            Alert.alert(
+              'WorldLink Notes',
+              'Your Notes feature can be connected to its own Supabase table.'
+            )
+          }
+        >
+          <View style={styles.noteIcon}>
+            <Ionicons
+              name="chatbubble-ellipses-outline"
+              size={22}
+              color={C.white}
+            />
+          </View>
+
+          <View style={{ flex: 1 }}>
+            <Text style={styles.notesTitle}>Share a note</Text>
+            <Text style={styles.notesDescription}>
+              Share a short update with your followers.
             </Text>
           </View>
-        ))
-      )}
-    </ScrollView>
+
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={C.muted}
+          />
+        </TouchableOpacity>
+
+        {/* CREATE SHORTCUTS */}
+
+        <View style={styles.shortcuts}>
+          <TouchableOpacity
+            style={styles.shortcut}
+            onPress={() => openCreate('Post')}
+          >
+            <Ionicons
+              name="images-outline"
+              size={23}
+              color={C.white}
+            />
+            <Text style={styles.shortcutText}>Post</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.shortcut}
+            onPress={() => openCreate('Reel')}
+          >
+            <Ionicons
+              name="play-circle-outline"
+              size={23}
+              color={C.white}
+            />
+            <Text style={styles.shortcutText}>Reel</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.shortcut}
+            onPress={() => openCreate('Story')}
+          >
+            <Ionicons
+              name="add-circle-outline"
+              size={23}
+              color={C.white}
+            />
+            <Text style={styles.shortcutText}>Story</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.shortcut}
+            onPress={() => openCreate('Live')}
+          >
+            <Ionicons
+              name="radio-outline"
+              size={23}
+              color={C.white}
+            />
+            <Text style={styles.shortcutText}>Live</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* PROFILE TABS */}
+
+        <View style={styles.tabs}>
+          {TABS.map((tab) => (
+            <TouchableOpacity
+              key={tab.name}
+              style={[
+                styles.tab,
+                activeTab === tab.name && styles.activeTab,
+              ]}
+              onPress={() => setActiveTab(tab.name)}
+            >
+              <Ionicons
+                name={tab.icon}
+                size={23}
+                color={
+                  activeTab === tab.name
+                    ? C.white
+                    : C.muted
+                }
+              />
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* POSTS GRID */}
+
+        {filteredPosts.length > 0 ? (
+          <FlatList
+            data={filteredPosts}
+            scrollEnabled={false}
+            numColumns={3}
+            keyExtractor={(item, index) =>
+              String(item.id || index)
+            }
+            renderItem={({ item }) => (
+              <TouchableOpacity
+                style={styles.gridItem}
+                onPress={() =>
+                  Alert.alert(
+                    'WorldLink post',
+                    item.caption || 'Your published content.'
+                  )
+                }
+              >
+                {item.media_url ? (
+                  <Image
+                    source={{ uri: item.media_url }}
+                    style={styles.gridImage}
+                  />
+                ) : (
+                  <View style={styles.gridPlaceholder}>
+                    <Ionicons
+                      name="image-outline"
+                      size={30}
+                      color={C.muted}
+                    />
+                  </View>
+                )}
+
+                {item.media_type === 'video' && (
+                  <View style={styles.videoBadge}>
+                    <Ionicons
+                      name="play"
+                      size={17}
+                      color={C.white}
+                    />
+                  </View>
+                )}
+              </TouchableOpacity>
+            )}
+          />
+        ) : (
+          <View style={styles.emptyState}>
+            <Ionicons
+              name={
+                activeTab === 'Reels'
+                  ? 'play-circle-outline'
+                  : activeTab === 'Reposts'
+                  ? 'repeat-outline'
+                  : 'camera-outline'
+              }
+              size={48}
+              color={C.muted}
+            />
+
+            <Text style={styles.emptyTitle}>
+              {activeTab === 'Posts'
+                ? 'Share your first post'
+                : `No ${activeTab.toLowerCase()} yet`}
+            </Text>
+
+            <Text style={styles.emptyDescription}>
+              Your WorldLink content will appear here.
+            </Text>
+
+            {activeTab === 'Posts' && (
+              <TouchableOpacity
+                style={styles.firstPostButton}
+                onPress={() => openCreate('Post')}
+              >
+                <Text style={styles.firstPostText}>
+                  Create post
+                </Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </ScrollView>
+
+      <EditProfile />
+      <ProfileMenu />
+
+      {/* ACCOUNT SWITCHER */}
+
+      <Modal
+        visible={accountMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAccountMenuVisible(false)}
+      >
+        <TouchableOpacity
+          style={styles.accountOverlay}
+          activeOpacity={1}
+          onPress={() => setAccountMenuVisible(false)}
+        >
+          <View style={styles.accountCard}>
+            <Text style={styles.accountTitle}>
+              Account
+            </Text>
+
+            <Text style={styles.accountUsername}>
+              @{profile?.username || 'username'}
+            </Text>
+
+            <Text style={styles.accountDescription}>
+              You are viewing your current WorldLink account.
+            </Text>
+
+            <TouchableOpacity
+              style={styles.cancelButton}
+              onPress={() => setAccountMenuVisible(false)}
+            >
+              <Text style={styles.cancelText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </TouchableOpacity>
+      </Modal>
+    </View>
   );
 }
+
+// ----------------------------------
+// STYLES
+// ----------------------------------
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080808',
+    backgroundColor: C.background,
   },
-  center: {
+
+  loading: {
     flex: 1,
-    backgroundColor: '#080808',
-    justifyContent: 'center',
+    backgroundColor: C.background,
     alignItems: 'center',
+    justifyContent: 'center',
   },
+
   loadingText: {
-    color: '#aaa',
+    color: C.white,
     marginTop: 12,
   },
-  header: {
-    padding: 18,
-    paddingTop: 24,
+
+  topBar: {
+    height: 55,
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+
+  usernameButton: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 7,
   },
-  headerTitle: {
-    color: '#fff',
-    fontSize: 23,
-    fontWeight: 'bold',
+
+  topUsername: {
+    color: C.white,
+    fontSize: 18,
+    fontWeight: '900',
   },
-  profileSection: {
+
+  profileHeader: {
+    padding: 15,
+  },
+
+  profileTop: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingBottom: 22,
+    marginBottom: 15,
   },
-  avatarContainer: {
+
+  avatarWrapper: {
     position: 'relative',
-    marginTop: 12,
-    marginBottom: 14,
   },
+
   avatar: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    borderWidth: 3,
-    borderColor: '#0095f6',
+    width: 88,
+    height: 88,
+    borderRadius: 50,
+    borderWidth: 2,
+    borderColor: C.purple,
   },
+
   avatarPlaceholder: {
-    width: 112,
-    height: 112,
-    borderRadius: 56,
-    backgroundColor: '#252525',
-    justifyContent: 'center',
+    width: 88,
+    height: 88,
+    borderRadius: 50,
+    backgroundColor: C.surface,
     alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: C.border,
   },
-  cameraIcon: {
+
+  addNote: {
     position: 'absolute',
     bottom: 0,
     right: 0,
-    backgroundColor: '#0095f6',
-    borderRadius: 18,
-    padding: 8,
+    width: 27,
+    height: 27,
+    borderRadius: 15,
+    backgroundColor: C.blue,
+    borderWidth: 2,
+    borderColor: C.background,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  displayName: {
-    color: '#fff',
-    fontSize: 21,
-    fontWeight: 'bold',
-    marginTop: 5,
-  },
-  username: {
-    color: '#999',
-    marginTop: 4,
-  },
-  bio: {
-    color: '#ddd',
-    textAlign: 'center',
-    marginTop: 13,
-    lineHeight: 21,
-  },
+
   stats: {
+    flex: 1,
     flexDirection: 'row',
     justifyContent: 'space-around',
-    width: '100%',
-    marginTop: 24,
   },
+
   stat: {
     alignItems: 'center',
   },
+
   statNumber: {
-    color: '#fff',
-    fontWeight: 'bold',
+    color: C.white,
     fontSize: 19,
+    fontWeight: '900',
   },
+
   statLabel: {
-    color: '#aaa',
-    marginTop: 5,
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 4,
   },
-  editButton: {
-    backgroundColor: '#262626',
-    paddingVertical: 11,
-    paddingHorizontal: 45,
-    borderRadius: 8,
-    marginTop: 22,
-  },
-  editButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-  editSection: {
-    padding: 18,
-  },
-  label: {
-    color: '#fff',
-    marginBottom: 8,
-    fontWeight: '600',
-  },
-  input: {
-    backgroundColor: '#202020',
-    borderRadius: 9,
-    color: '#fff',
-    padding: 14,
-    marginBottom: 17,
+
+  displayName: {
+    color: C.white,
     fontSize: 15,
+    fontWeight: '900',
   },
-  bioInput: {
-    minHeight: 95,
-    textAlignVertical: 'top',
+
+  pronouns: {
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 3,
   },
-  characterCount: {
-    color: '#888',
-    textAlign: 'right',
-    marginTop: -12,
-    marginBottom: 15,
+
+  bio: {
+    color: C.white,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 7,
   },
-  saveButton: {
-    backgroundColor: '#0095f6',
-    padding: 14,
+
+  website: {
+    color: '#65A5FF',
+    fontSize: 13,
+    fontWeight: '800',
+    marginTop: 6,
+  },
+
+  actionRow: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 16,
+  },
+
+  editButton: {
+    flex: 1,
+    backgroundColor: C.surface,
+    padding: 11,
     borderRadius: 9,
     alignItems: 'center',
   },
-  saveButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
+
+  actionText: {
+    color: C.white,
+    fontWeight: '800',
+    fontSize: 12,
   },
-  cancelButton: {
+
+  personButton: {
+    width: 43,
+    backgroundColor: C.surface,
+    borderRadius: 9,
     alignItems: 'center',
-    padding: 14,
+    justifyContent: 'center',
   },
-  cancelText: {
-    color: '#aaa',
-  },
-  postsHeader: {
-    borderTopWidth: 1,
-    borderTopColor: '#292929',
-    padding: 18,
+
+  notesCard: {
+    marginHorizontal: 14,
+    marginBottom: 14,
+    padding: 13,
+    borderRadius: 14,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  postsTitle: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: 'bold',
+
+  noteIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 22,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  empty: {
+
+  notesTitle: {
+    color: C.white,
+    fontWeight: '900',
+    fontSize: 13,
+  },
+
+  notesDescription: {
+    color: C.muted,
+    fontSize: 11,
+    marginTop: 4,
+  },
+
+  shortcuts: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 13,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: C.border,
+  },
+
+  shortcut: {
+    alignItems: 'center',
+    gap: 6,
+  },
+
+  shortcutText: {
+    color: C.muted,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+
+  tabs: {
+    height: 50,
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+
+  tab: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  activeTab: {
+    borderBottomWidth: 2,
+    borderBottomColor: C.white,
+  },
+
+  gridItem: {
+    width: '33.333%',
+    aspectRatio: 1,
+    padding: 1,
+  },
+
+  gridImage: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: C.surface,
+  },
+
+  gridPlaceholder: {
+    flex: 1,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  videoBadge: {
+    position: 'absolute',
+    right: 7,
+    top: 7,
+  },
+
+  emptyState: {
     alignItems: 'center',
     padding: 35,
   },
+
   emptyTitle: {
-    color: '#fff',
-    fontWeight: 'bold',
+    color: C.white,
     fontSize: 17,
+    fontWeight: '900',
     marginTop: 12,
   },
-  emptyText: {
-    color: '#888',
-    marginTop: 6,
+
+  emptyDescription: {
+    color: C.muted,
+    fontSize: 12,
+    marginTop: 7,
     textAlign: 'center',
   },
-  post: {
-    marginHorizontal: 15,
-    marginBottom: 12,
-    padding: 15,
-    backgroundColor: '#191919',
+
+  firstPostButton: {
+    backgroundColor: C.blue,
     borderRadius: 10,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
+    marginTop: 17,
   },
-  postText: {
-    color: '#fff',
+
+  firstPostText: {
+    color: C.white,
+    fontWeight: '900',
+  },
+
+  editScreen: {
+    flex: 1,
+    backgroundColor: C.background,
+  },
+
+  editHeader: {
+    height: 60,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+
+  editTitle: {
+    color: C.white,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+
+  saveText: {
+    color: C.blue,
     fontSize: 15,
+    fontWeight: '900',
   },
-  postDate: {
-    color: '#888',
-    fontSize: 11,
+
+  editContent: {
+    padding: 18,
+    paddingBottom: 40,
+  },
+
+  photoEditor: {
+    alignItems: 'center',
+    marginBottom: 25,
+  },
+
+  editAvatar: {
+    width: 95,
+    height: 95,
+    borderRadius: 50,
+  },
+
+  editAvatarPlaceholder: {
+    width: 95,
+    height: 95,
+    borderRadius: 50,
+    backgroundColor: C.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  changePhoto: {
+    color: C.blue,
+    fontWeight: '900',
     marginTop: 10,
+  },
+
+  inputLabel: {
+    color: C.white,
+    fontSize: 13,
+    fontWeight: '800',
+    marginBottom: 8,
+    marginTop: 15,
+  },
+
+  editInput: {
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderColor: C.border,
+    borderRadius: 11,
+    padding: 14,
+    color: C.white,
+    fontSize: 14,
+  },
+
+  bioInput: {
+    height: 100,
+    textAlignVertical: 'top',
+  },
+
+  saveButton: {
+    backgroundColor: C.blue,
+    padding: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 25,
+  },
+
+  saveButtonText: {
+    color: C.white,
+    fontWeight: '900',
+    fontSize: 14,
+  },
+
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+
+  menuSheet: {
+    backgroundColor: C.card,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    padding: 20,
+    paddingBottom: 35,
+  },
+
+  handle: {
+    width: 45,
+    height: 5,
+    borderRadius: 5,
+    backgroundColor: C.muted,
+    alignSelf: 'center',
+    marginBottom: 18,
+  },
+
+  menuTitle: {
+    color: C.white,
+    fontSize: 21,
+    fontWeight: '900',
+    marginBottom: 12,
+  },
+
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+  },
+
+  menuItemText: {
+    flex: 1,
+    color: C.white,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+
+  cancelButton: {
+    backgroundColor: C.surface,
+    padding: 14,
+    borderRadius: 11,
+    alignItems: 'center',
+    marginTop: 18,
+  },
+
+  cancelText: {
+    color: C.white,
+    fontWeight: '900',
+  },
+
+  accountOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'center',
+    padding: 25,
+  },
+
+  accountCard: {
+    backgroundColor: C.card,
+    padding: 22,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+
+  accountTitle: {
+    color: C.white,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+
+  accountUsername: {
+    color: C.blue,
+    fontWeight: '900',
+    marginTop: 15,
+  },
+
+  accountDescription: {
+    color: C.muted,
+    marginTop: 10,
+    lineHeight: 20,
   },
 });
