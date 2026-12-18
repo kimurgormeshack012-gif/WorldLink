@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  Modal,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -45,11 +46,11 @@ const C = {
 };
 
 const NAV_ITEMS = [
-  { name: 'Home', icon: 'home-outline' },
-  { name: 'Discover', icon: 'search-outline' },
-  { name: 'Create', icon: 'add-circle-outline' },
-  { name: 'Reels', icon: 'play-circle-outline' },
-  { name: 'Profile', icon: 'person-circle-outline' },
+  { name: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { name: 'Reels', icon: 'play-outline', activeIcon: 'play' },
+  { name: 'Messages', icon: 'chatbubble-outline', activeIcon: 'chatbubble' },
+  { name: 'Discover', icon: 'search-outline', activeIcon: 'search' },
+  { name: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
 ];
 
 export default function App() {
@@ -70,6 +71,8 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
+  const [createMenuVisible, setCreateMenuVisible] = useState(false);
+
   // ----------------------------------
   // SUPABASE AUTHENTICATION
   // ----------------------------------
@@ -82,7 +85,6 @@ export default function App() {
         const { data, error } = await supabase.auth.getSession();
 
         if (error) throw error;
-
         if (!mounted) return;
 
         const activeSession = data.session;
@@ -90,13 +92,10 @@ export default function App() {
         setSession(activeSession);
         setCurrentUserId(activeSession?.user?.id || null);
 
-        if (activeSession?.user) {
-          setScreen('App');
-        } else {
-          setScreen('Login');
-        }
+        setScreen(activeSession?.user ? 'App' : 'Login');
       } catch (error) {
         console.log('WorldLink authentication error:', error.message);
+
         if (mounted) {
           setScreen('Login');
         }
@@ -115,11 +114,7 @@ export default function App() {
       setSession(newSession);
       setCurrentUserId(newSession?.user?.id || null);
 
-      if (newSession?.user) {
-        setScreen('App');
-      } else {
-        setScreen('Login');
-      }
+      setScreen(newSession?.user ? 'App' : 'Login');
     });
 
     return () => {
@@ -188,7 +183,10 @@ export default function App() {
     }
 
     if (password.length < 6) {
-      Alert.alert('Password error', 'Password must contain at least 6 characters.');
+      Alert.alert(
+        'Password error',
+        'Password must contain at least 6 characters.'
+      );
       return;
     }
 
@@ -219,6 +217,7 @@ export default function App() {
           'Registration successful',
           'Check your email to verify your account before logging in.'
         );
+
         setAuthMode('login');
       }
     } catch (error) {
@@ -266,17 +265,31 @@ export default function App() {
   // ----------------------------------
 
   const navigate = (destination) => {
+    if (destination === 'Create') {
+      setCreateMenuVisible(true);
+      return;
+    }
+
+    setCreateMenuVisible(false);
     setScreen('App');
     setTab(destination);
   };
 
   const goBack = () => {
+    setCreateMenuVisible(false);
     setScreen('App');
     setTab('Home');
   };
 
-  // Compatible navigation object for
-  // screens that use navigation.navigate()
+  const openCreate = (type) => {
+    setCreateMenuVisible(false);
+    setTab('Create');
+    setScreen('App');
+
+    setCreateType(type);
+  };
+
+  const [createType, setCreateType] = useState('Post');
 
   const navigation = {
     navigate: (destination) => navigate(destination),
@@ -308,7 +321,6 @@ export default function App() {
       </TouchableOpacity>
 
       <View style={styles.headerActions}>
-
         <TouchableOpacity
           style={styles.headerButton}
           onPress={() => navigate('Buy Data')}
@@ -320,7 +332,7 @@ export default function App() {
           style={styles.headerButton}
           onPress={() => navigate('Notifications')}
         >
-          <Ionicons name="notifications-outline" size={23} color={C.white} />
+          <Ionicons name="heart-outline" size={24} color={C.white} />
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -329,9 +341,69 @@ export default function App() {
         >
           <Ionicons name="menu-outline" size={26} color={C.white} />
         </TouchableOpacity>
-
       </View>
     </View>
+  );
+
+  // ----------------------------------
+  // CREATE MENU
+  // ----------------------------------
+
+  const CreateMenu = () => (
+    <Modal
+      visible={createMenuVisible}
+      transparent
+      animationType="slide"
+      onRequestClose={() => setCreateMenuVisible(false)}
+    >
+      <TouchableOpacity
+        style={styles.modalOverlay}
+        activeOpacity={1}
+        onPress={() => setCreateMenuVisible(false)}
+      >
+        <View style={styles.createMenu}>
+          <View style={styles.modalHandle} />
+
+          <Text style={styles.createTitle}>Create</Text>
+
+          {[
+            { name: 'Post', icon: 'images-outline' },
+            { name: 'Reel', icon: 'play-circle-outline' },
+            { name: 'Story', icon: 'add-circle-outline' },
+            { name: 'Live', icon: 'radio-outline' },
+          ].map((item) => (
+            <TouchableOpacity
+              key={item.name}
+              style={styles.createOption}
+              onPress={() => openCreate(item.name)}
+            >
+              <Ionicons
+                name={item.icon}
+                size={25}
+                color={C.white}
+              />
+
+              <Text style={styles.createOptionText}>
+                Create {item.name}
+              </Text>
+
+              <Ionicons
+                name="chevron-forward"
+                size={20}
+                color={C.muted}
+              />
+            </TouchableOpacity>
+          ))}
+
+          <TouchableOpacity
+            style={styles.cancelButton}
+            onPress={() => setCreateMenuVisible(false)}
+          >
+            <Text style={styles.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </TouchableOpacity>
+    </Modal>
   );
 
   // ----------------------------------
@@ -350,22 +422,20 @@ export default function App() {
             onPress={() => navigate(item.name)}
           >
             <Ionicons
-              name={item.icon}
-              size={24}
-              color={active ? '#65A5FF' : C.muted}
+              name={active ? item.activeIcon : item.icon}
+              size={27}
+              color={active ? '#65A5FF' : C.white}
             />
-
-            <Text
-              style={[
-                styles.navLabel,
-                active && styles.activeNavLabel,
-              ]}
-            >
-              {item.name}
-            </Text>
           </TouchableOpacity>
         );
       })}
+
+      <TouchableOpacity
+        style={styles.navItem}
+        onPress={() => navigate('Create')}
+      >
+        <Ionicons name="add-circle-outline" size={27} color={C.white} />
+      </TouchableOpacity>
     </View>
   );
 
@@ -404,6 +474,8 @@ export default function App() {
           <CreateScreen
             currentUserId={currentUserId}
             navigation={navigation}
+            initialType={createType}
+            createType={createType}
           />
         );
 
@@ -650,6 +722,8 @@ export default function App() {
         tab !== 'Menu' && (
           <BottomNavigation />
         )}
+
+      <CreateMenu />
     </SafeAreaView>
   );
 }
@@ -719,7 +793,7 @@ const styles = StyleSheet.create({
   },
 
   bottomNav: {
-    height: 67,
+    height: 65,
     backgroundColor: C.surface,
     borderTopWidth: 1,
     borderTopColor: C.border,
@@ -730,19 +804,9 @@ const styles = StyleSheet.create({
 
   navItem: {
     flex: 1,
+    height: '100%',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-
-  navLabel: {
-    color: C.muted,
-    fontSize: 10,
-    marginTop: 4,
-  },
-
-  activeNavLabel: {
-    color: '#65A5FF',
-    fontWeight: '900',
   },
 
   loadingScreen: {
@@ -850,5 +914,67 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 9,
     marginTop: 20,
+  },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+
+  createMenu: {
+    backgroundColor: C.card,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    borderWidth: 1,
+    borderColor: C.border,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 30,
+  },
+
+  modalHandle: {
+    width: 45,
+    height: 5,
+    borderRadius: 5,
+    backgroundColor: C.muted,
+    alignSelf: 'center',
+    marginBottom: 20,
+  },
+
+  createTitle: {
+    color: C.white,
+    fontSize: 23,
+    fontWeight: '900',
+    marginBottom: 15,
+  },
+
+  createOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 17,
+    borderBottomWidth: 1,
+    borderBottomColor: C.border,
+    gap: 15,
+  },
+
+  createOptionText: {
+    flex: 1,
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+
+  cancelButton: {
+    marginTop: 18,
+    backgroundColor: C.surface,
+    borderRadius: 12,
+    padding: 15,
+    alignItems: 'center',
+  },
+
+  cancelText: {
+    color: C.white,
+    fontWeight: '800',
   },
 });
