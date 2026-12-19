@@ -112,7 +112,6 @@ export default function ActivityScreen({
 
       if (!currentUser) {
         setUser(null);
-        setLoading(false);
         return;
       }
 
@@ -170,8 +169,11 @@ export default function ActivityScreen({
 
       if (!likesResult.error) {
         const likeRows = likesResult.data || [];
+
         const postIds = [
-          ...new Set(likeRows.map(item => item.post_id)),
+          ...new Set(
+            likeRows.map(item => item.post_id).filter(Boolean)
+          ),
         ];
 
         let likedPosts = [];
@@ -188,9 +190,10 @@ export default function ActivityScreen({
         setLikes(
           likeRows.map(like => ({
             ...like,
-            post: likedPosts.find(
-              post => post.id === like.post_id
-            ),
+            post:
+              likedPosts.find(
+                post => post.id === like.post_id
+              ) || null,
           }))
         );
       }
@@ -201,7 +204,7 @@ export default function ActivityScreen({
     } catch (error) {
       Alert.alert(
         'Activity',
-        error.message || 'Unable to load your activity.'
+        error?.message || 'Unable to load your activity.'
       );
     } finally {
       setLoading(false);
@@ -267,7 +270,7 @@ export default function ActivityScreen({
     } catch (error) {
       Alert.alert(
         'Unable to Create Highlight',
-        error.message
+        error?.message || 'Please try again.'
       );
     } finally {
       setSaving(false);
@@ -324,11 +327,16 @@ export default function ActivityScreen({
 
       loadData();
     } catch (error) {
-      Alert.alert('Archive Error', error.message);
+      Alert.alert(
+        'Archive Error',
+        error?.message || 'Unable to archive this post.'
+      );
     }
   };
 
   const removeArchive = async item => {
+    if (!user) return;
+
     const { error } = await supabase
       .from('worldlink_archives')
       .delete()
@@ -342,98 +350,70 @@ export default function ActivityScreen({
     }
   };
 
+  // Keep all await statements inside this async function.
   const sendAIQuestion = async () => {
-  const question = aiQuestion.trim();
+    const question = aiQuestion.trim();
 
-  if (!question || aiLoading) return;
+    if (!question || aiLoading) return;
 
-  try {
-    setAiLoading(true);
-    setAiQuestion('');
-
-    setAiMessages(previous => [
-      ...previous,
-      { role: 'user', text: question },
-    ]);
-
-    let answer;
-
-    // Keep compatibility with an existing onAskAI prop.
-    if (typeof onAskAI === 'function') {
-      answer = await onAskAI(question);
-    } else {
-      // Call the secure Supabase Edge Function directly.
-      const { data, error } = await supabase.functions.invoke(
-        'link-ai',
-        {
-          body: {
-            message: question,
-            mode: 'chat',
-            conversationId: aiConversationId,
-          },
-        }
-      );
-
-      if (error) throw error;
-
-      if (data?.error) {
-        throw new Error(data.error);
-      }
-
-      if (!data?.reply) {
-        throw new Error('Link AI did not return a response.');
-      }
-
-      answer = data.reply;
-
-      if (data.conversationId) {
-        setAiConversationId(data.conversationId);
-      }
-    }
-
-    const reply =
-      typeof answer === 'string'
-        ? answer
-        : answer?.reply || answer?.text;
-
-    if (!reply) {
-      throw new Error('No response was returned by Link AI.');
-    }
-
-    setAiMessages(previous => [
-      ...previous,
-      {
-        role: 'assistant',
-        text: reply,
-      },
-    ]);
-
-  } catch (error) {
-    Alert.alert(
-      'Link AI Error',
-      error.message || 'Unable to connect to Link AI. Please try again.'
-    );
-  } finally {
-    setAiLoading(false);
-  }
-};
-
-      const answer = await onAskAI(question);
+    try {
+      setAiLoading(true);
+      setAiQuestion('');
 
       setAiMessages(previous => [
         ...previous,
-        {
-          role: 'assistant',
-          text:
-            typeof answer === 'string'
-              ? answer
-              : answer?.text || 'No answer was returned.',
-        },
+        { role: 'user', text: question },
+      ]);
+
+      let answer;
+
+      // Use the existing App.js AI callback when supplied.
+      if (typeof onAskAI === 'function') {
+        answer = await onAskAI(question);
+      } else {
+        // Otherwise call the secure Supabase Edge Function.
+        const { data, error } =
+          await supabase.functions.invoke('link-ai', {
+            body: {
+              message: question,
+              mode: 'chat',
+              conversationId: aiConversationId,
+            },
+          });
+
+        if (error) throw error;
+
+        if (data?.error) {
+          throw new Error(data.error);
+        }
+
+        answer = data?.reply || data?.text;
+
+        if (data?.conversationId) {
+          setAiConversationId(data.conversationId);
+        }
+      }
+
+      const reply =
+        typeof answer === 'string'
+          ? answer
+          : answer?.reply || answer?.text;
+
+      if (!reply) {
+        throw new Error(
+          'No response was returned by Link AI.'
+        );
+      }
+
+      setAiMessages(previous => [
+        ...previous,
+        { role: 'assistant', text: reply },
       ]);
     } catch (error) {
       Alert.alert(
-        'AI Error',
-        error.message || 'Unable to get an answer.'
+        'Link AI Error',
+        error?.message ||
+          'Unable to connect to Link AI. Please try again.'
       );
     } finally {
       setAiLoading(false);
@@ -494,7 +474,9 @@ export default function ActivityScreen({
             <Ionicons
               name={tab.icon}
               size={17}
-              color={active ? COLORS.white : COLORS.muted}
+              color={
+                active ? COLORS.white : COLORS.muted
+              }
             />
 
             <Text
@@ -514,6 +496,7 @@ export default function ActivityScreen({
   const renderSectionTitle = (title, subtitle) => (
     <View style={styles.sectionHeading}>
       <Text style={styles.sectionTitle}>{title}</Text>
+
       {subtitle ? (
         <Text style={styles.sectionSubtitle}>
           {subtitle}
@@ -529,8 +512,12 @@ export default function ActivityScreen({
         size={43}
         color={COLORS.muted}
       />
+
       <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptyText}>{description}</Text>
+
+      <Text style={styles.emptyText}>
+        {description}
+      </Text>
     </View>
   );
 
@@ -557,6 +544,7 @@ export default function ActivityScreen({
               color={COLORS.blue}
             />
           </View>
+
           <Text style={styles.highlightName}>New</Text>
         </TouchableOpacity>
 
@@ -605,6 +593,7 @@ export default function ActivityScreen({
           size={21}
           color={COLORS.blue}
         />
+
         <Text style={styles.infoText}>
           Your Highlights keep selected Stories available
           on your profile beyond their normal Story lifetime.
@@ -620,6 +609,7 @@ export default function ActivityScreen({
         eventType: 'post',
         eventDate: item.created_at,
       })),
+
       ...stories.slice(0, 10).map(item => ({
         ...item,
         eventType: 'story',
@@ -905,6 +895,7 @@ export default function ActivityScreen({
             size={17}
             color="#FFFFFF"
           />
+
           <Text style={styles.instantMainButtonText}>
             Open Ask AI
           </Text>
@@ -1023,12 +1014,12 @@ export default function ActivityScreen({
           </View>
         ))}
 
-        {aiLoading && (
+        {aiLoading ? (
           <ActivityIndicator
             color={COLORS.blue}
             style={{ margin: 15 }}
           />
-        )}
+        ) : null}
       </View>
 
       <View style={styles.aiInputRow}>
@@ -1068,18 +1059,25 @@ export default function ActivityScreen({
     switch (activeTab) {
       case 'highlights':
         return renderHighlights();
+
       case 'activity':
         return renderActivity();
+
       case 'archive':
         return renderArchive();
+
       case 'likes':
         return renderLikes();
+
       case 'stories':
         return renderStoryArchive();
+
       case 'instants':
         return renderInstants();
+
       case 'ai':
         return renderAI();
+
       default:
         return renderHighlights();
     }
@@ -1108,6 +1106,11 @@ export default function ActivityScreen({
   if (!user) {
     return (
       <SafeAreaView style={styles.loadingScreen}>
+        <StatusBar
+          barStyle="light-content"
+          backgroundColor={COLORS.background}
+        />
+
         <Ionicons
           name="person-circle-outline"
           size={55}
@@ -1219,7 +1222,7 @@ export default function ActivityScreen({
                       </View>
                     )}
 
-                    {selected && (
+                    {selected ? (
                       <View style={styles.selectedCheck}>
                         <Ionicons
                           name="checkmark"
@@ -1227,7 +1230,7 @@ export default function ActivityScreen({
                           color="#FFFFFF"
                         />
                       </View>
-                    )}
+                    ) : null}
                   </TouchableOpacity>
                 );
               })}
