@@ -16,8 +16,10 @@ import {
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
+import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { supabase } from './supabase';
 
 const C = {
@@ -33,6 +35,7 @@ const C = {
 
 const BUCKET = 'media';
 const MAX_CAPTION_LENGTH = 1000;
+const MAX_AUDIO_SIZE = 15 * 1024 * 1024;
 
 export default function CreateScreen({
   currentUserId,
@@ -47,8 +50,15 @@ export default function CreateScreen({
   const [caption, setCaption] = useState('');
   const [media, setMedia] = useState(null);
   const [mediaType, setMediaType] = useState(null);
+
+  const [audio, setAudio] = useState(null);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioUploading, setAudioUploading] = useState(false);
+
   const [uploading, setUploading] = useState(false);
   const [location, setLocation] = useState('');
+
+  const audioPlayer = useAudioPlayer(null);
 
   useEffect(() => {
     const selected = createType || initialType;
@@ -63,10 +73,24 @@ export default function CreateScreen({
       setMediaType(null);
       setCaption('');
       setLocation('');
+      clearAudio();
     }
   }, [initialType, createType]);
 
-  // SELECT MEDIA
+  useEffect(() => {
+    setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionMode: 'doNotMix',
+    }).catch((error) => {
+      console.log('Audio mode error:', error);
+    });
+
+    return () => {
+      audioPlayer.pause();
+    };
+  }, []);
+
+  // SELECT PHOTO OR VIDEO
 
   const chooseMedia = async (requestedType = 'all') => {
     try {
@@ -122,14 +146,144 @@ export default function CreateScreen({
     }
   };
 
-  // UPLOAD MEDIA
+  // SELECT AUDIO
+
+  const chooseAudio = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'audio/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+
+      if (result.canceled || !result.assets?.length) return;
+
+      const selected = result.assets[0];
+
+      const extensionMatch =
+        selected.name.match(/\.([a-zA-Z0-9]+)$/);
+
+      const extension = extensionMatch
+        ? extensionMatch[1].toLowerCase()
+        : '';
+
+      const allowedExtensions = [
+        'mp3',
+        'm4a',
+        'aac',
+        'wav',
+        'ogg',
+        'flac',
+      ];
+
+      const mimeType =
+        selected.mimeType ||
+        (extension === 'mp3'
+          ? 'audio/mpeg'
+          : extension === 'wav'
+          ? 'audio/wav'
+          : extension === 'ogg'
+          ? 'audio/ogg'
+          : extension === 'aac'
+          ? 'audio/aac'
+          : 'audio/mp4');
+
+      if (
+        !mimeType.startsWith('audio/') &&
+        !allowedExtensions.includes(extension)
+      ) {
+        Alert.alert(
+          'Unsupported audio',
+          'Please select a supported audio file.'
+        );
+        return;
+      }
+
+      let fileSize = selected.size;
+
+      if (!fileSize) {
+        const info = await FileSystem.getInfoAsync(selected.uri);
+        fileSize = info.size || 0;
+      }
+
+      if (fileSize > MAX_AUDIO_SIZE) {
+        Alert.alert(
+          'Audio too large',
+          'Please choose an audio file smaller than 15 MB.'
+        );
+        return;
+      }
+
+      audioPlayer.pause();
+
+      setAudio({
+        uri: selected.uri,
+        name: selected.name,
+        mimeType,
+      });
+
+      setAudioPlaying(false);
+
+      audioPlayer.replace(selected.uri);
+    } catch (error) {
+      console.log('Audio selection error:', error);
+
+      Alert.alert(
+        'Audio error',
+        error.message || 'Could not select audio.'
+      );
+    }
+  };
+
+  // PREVIEW AUDIO
+
+  const toggleAudioPreview = () => {
+    if (!audio) {
+      Alert.alert(
+        'No audio selected',
+        'Select an audio file first.'
+      );
+      return;
+    }
+
+    try {
+      if (audioPlaying) {
+        audioPlayer.pause();
+        setAudioPlaying(false);
+      } else {
+        audioPlayer.play();
+        setAudioPlaying(true);
+      }
+    } catch (error) {
+      Alert.alert(
+        'Playback error',
+        error.message || 'Could not play this audio.'
+      );
+    }
+  };
+
+  // REMOVE AUDIO
+
+  const clearAudio = () => {
+    try {
+      audioPlayer.pause();
+    } catch (error) {
+      console.log(error);
+    }
+
+    setAudio(null);
+    setAudioPlaying(false);
+  };
+
+  // UPLOAD PHOTO OR VIDEO
 
   const uploadMedia = async () => {
     if (!media || !currentUserId) {
       throw new Error('Select media and sign in first.');
     }
 
-    const extensionMatch = media.match(/\.([a-zA-Z0-9]+)(?:\?|$)/);
+    const extensionMatch =
+      media.match(/\.([a-zA-Z0-9]+)(?:\?|$)/);
 
     const extension = extensionMatch
       ? extensionMatch[1].toLowerCase()
@@ -172,9 +326,65 @@ export default function CreateScreen({
     return publicData.publicUrl;
   };
 
+  // UPLOAD AUDIO
+
+  const uploadAudio = async () => {
+    if (!audio) return null;
+
+    if (!currentUserId) {
+      throw new Error('Sign in before uploading audio.');
+    }
+
+    setAudioUploading(true);
+
+    try {
+      const extensionMatch =
+        audio.name.match(/\.([a-zA-Z0-9]+)$/);
+
+      const extension = extensionMatch
+        ? extensionMatch[1].toLowerCase()
+        : 'mp3';
+
+      const fileName =
+        `${currentUserId}/audio/${Date.now()}.${extension}`;
+
+      const fileBase64 =
+        await FileSystem.readAsStringAsync(audio.uri, {
+          encoding: 'base64',
+        });
+
+      const binary = decode(fileBase64);
+
+      const { data, error } = await supabase.storage
+        .from(BUCKET)
+        .upload(fileName, binary, {
+          contentType: audio.mimeType,
+          upsert: false,
+        });
+
+      if (error) throw error;
+
+      const { data: publicData } = supabase.storage
+        .from(BUCKET)
+        .getPublicUrl(data.path);
+
+      if (!publicData?.publicUrl) {
+        throw new Error('Could not create audio URL.');
+      }
+
+      return {
+        audio_url: publicData.publicUrl,
+        audio_name: audio.name,
+        audio_mime_type: audio.mimeType,
+      };
+    } finally {
+      setAudioUploading(false);
+    }
+  };
+
   // PUBLISH POST
 
-  const publishPost = async (mediaUrl) => {
+  const publishPost = async (mediaUrl, audioData) => {
     const { error } = await supabase
       .from('posts')
       .insert({
@@ -184,6 +394,9 @@ export default function CreateScreen({
         media_type: mediaType,
         content_type: 'post',
         location: location.trim() || null,
+        audio_url: audioData?.audio_url || null,
+        audio_name: audioData?.audio_name || null,
+        audio_mime_type: audioData?.audio_mime_type || null,
       });
 
     if (error) throw error;
@@ -191,7 +404,7 @@ export default function CreateScreen({
 
   // PUBLISH STORY
 
-  const publishStory = async (mediaUrl) => {
+  const publishStory = async (mediaUrl, audioData) => {
     const { error } = await supabase
       .from('stories')
       .insert({
@@ -200,6 +413,9 @@ export default function CreateScreen({
         media_type:
           mediaType === 'video' ? 'video' : 'photo',
         caption: caption.trim() || null,
+        audio_url: audioData?.audio_url || null,
+        audio_name: audioData?.audio_name || null,
+        audio_mime_type: audioData?.audio_mime_type || null,
       });
 
     if (error) throw error;
@@ -207,7 +423,7 @@ export default function CreateScreen({
 
   // PUBLISH REEL
 
-  const publishReel = async (mediaUrl) => {
+  const publishReel = async (mediaUrl, audioData) => {
     if (mediaType !== 'video') {
       throw new Error('A Reel must contain a video.');
     }
@@ -218,6 +434,9 @@ export default function CreateScreen({
         user_id: currentUserId,
         video_url: mediaUrl,
         caption: caption.trim() || null,
+        audio_url: audioData?.audio_url || null,
+        audio_name: audioData?.audio_name || null,
+        audio_mime_type: audioData?.audio_mime_type || null,
       });
 
     if (error) throw error;
@@ -274,14 +493,18 @@ export default function CreateScreen({
     setUploading(true);
 
     try {
+      audioPlayer.pause();
+      setAudioPlaying(false);
+
       const mediaUrl = await uploadMedia();
+      const audioData = await uploadAudio();
 
       if (type === 'Post') {
-        await publishPost(mediaUrl);
+        await publishPost(mediaUrl, audioData);
       } else if (type === 'Reel') {
-        await publishReel(mediaUrl);
+        await publishReel(mediaUrl, audioData);
       } else if (type === 'Story') {
-        await publishStory(mediaUrl);
+        await publishStory(mediaUrl, audioData);
       }
 
       Alert.alert(
@@ -293,6 +516,7 @@ export default function CreateScreen({
       setMedia(null);
       setMediaType(null);
       setLocation('');
+      clearAudio();
 
       navigation?.navigate('Home');
     } catch (error) {
@@ -510,6 +734,110 @@ export default function CreateScreen({
 
         <MediaPreview />
 
+        {/* AUDIO SELECTION */}
+
+        <View style={styles.audioSection}>
+          <View style={styles.audioHeadingRow}>
+            <View style={styles.audioIcon}>
+              <Ionicons
+                name="musical-notes"
+                size={22}
+                color={C.white}
+              />
+            </View>
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.audioTitle}>
+                Add music or audio
+              </Text>
+
+              <Text style={styles.audioDescription}>
+                Add a soundtrack to your {type.toLowerCase()}.
+              </Text>
+            </View>
+          </View>
+
+          {!audio ? (
+            <TouchableOpacity
+              style={styles.audioChooseButton}
+              onPress={chooseAudio}
+            >
+              <Ionicons
+                name="add-circle-outline"
+                size={22}
+                color={C.white}
+              />
+
+              <Text style={styles.audioChooseText}>
+                Select audio from device
+              </Text>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.selectedAudio}>
+              <View style={styles.selectedAudioInfo}>
+                <Ionicons
+                  name="musical-note"
+                  size={24}
+                  color={C.blue}
+                />
+
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={styles.selectedAudioName}
+                    numberOfLines={1}
+                  >
+                    {audio.name}
+                  </Text>
+
+                  <Text style={styles.audioDescription}>
+                    Audio selected
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.audioControls}>
+                <TouchableOpacity
+                  style={styles.previewAudioButton}
+                  onPress={toggleAudioPreview}
+                >
+                  <Ionicons
+                    name={
+                      audioPlaying
+                        ? 'pause'
+                        : 'play'
+                    }
+                    size={19}
+                    color={C.white}
+                  />
+
+                  <Text style={styles.audioControlText}>
+                    {audioPlaying ? 'Pause' : 'Preview'}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.removeAudioButton}
+                  onPress={clearAudio}
+                >
+                  <Ionicons
+                    name="trash-outline"
+                    size={19}
+                    color="#FF7777"
+                  />
+
+                  <Text style={styles.removeAudioText}>
+                    Remove
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          )}
+
+          <Text style={styles.audioFootnote}>
+            Use audio you own or have permission to share.
+          </Text>
+        </View>
+
         <View style={styles.form}>
           <Text style={styles.label}>
             Write a caption
@@ -715,6 +1043,126 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 10,
     right: 10,
+  },
+
+  audioSection: {
+    marginHorizontal: 15,
+    marginTop: 20,
+    padding: 15,
+    borderRadius: 17,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.border,
+  },
+
+  audioHeadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginBottom: 15,
+  },
+
+  audioIcon: {
+    width: 43,
+    height: 43,
+    borderRadius: 13,
+    backgroundColor: C.purple,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  audioTitle: {
+    color: C.white,
+    fontSize: 15,
+    fontWeight: '900',
+  },
+
+  audioDescription: {
+    color: C.muted,
+    fontSize: 11,
+    marginTop: 4,
+  },
+
+  audioChooseButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+    backgroundColor: C.blue,
+    borderRadius: 12,
+    padding: 14,
+  },
+
+  audioChooseText: {
+    color: C.white,
+    fontWeight: '800',
+  },
+
+  selectedAudio: {
+    backgroundColor: C.surface,
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: C.border,
+    padding: 12,
+  },
+
+  selectedAudioInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+
+  selectedAudioName: {
+    color: C.white,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
+  audioControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 15,
+  },
+
+  previewAudioButton: {
+    flex: 1,
+    backgroundColor: C.blue,
+    borderRadius: 10,
+    padding: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+
+  audioControlText: {
+    color: C.white,
+    fontWeight: '800',
+    fontSize: 12,
+  },
+
+  removeAudioButton: {
+    flex: 1,
+    backgroundColor: '#302039',
+    borderRadius: 10,
+    padding: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+
+  removeAudioText: {
+    color: '#FF7777',
+    fontWeight: '800',
+    fontSize: 12,
+  },
+
+  audioFootnote: {
+    color: C.muted,
+    fontSize: 10,
+    marginTop: 12,
   },
 
   form: {
