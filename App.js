@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 
 import {
@@ -33,6 +32,7 @@ import NotificationScreen from './NotificationScreen';
 import MenuScreen from './MenuScreen';
 import BuydataScreen from './BuydataScreen';
 import SecurityScreen from './SecurityScreen';
+import ActivityScreen from './ActivityScreen';
 
 const C = {
   background: '#080D20',
@@ -72,6 +72,9 @@ export default function App() {
   const [password, setPassword] = useState('');
 
   const [createMenuVisible, setCreateMenuVisible] = useState(false);
+  const [createType, setCreateType] = useState('Post');
+
+  const [activityInitialTab, setActivityInitialTab] = useState('ai');
 
   // ----------------------------------
   // SUPABASE AUTHENTICATION
@@ -264,10 +267,14 @@ export default function App() {
   // NAVIGATION
   // ----------------------------------
 
-  const navigate = (destination) => {
+  const navigate = (destination, params = {}) => {
     if (destination === 'Create') {
       setCreateMenuVisible(true);
       return;
+    }
+
+    if (destination === 'Activity') {
+      setActivityInitialTab(params?.initialTab || 'ai');
     }
 
     setCreateMenuVisible(false);
@@ -285,16 +292,13 @@ export default function App() {
     setCreateMenuVisible(false);
     setTab('Create');
     setScreen('App');
-
     setCreateType(type);
   };
 
-  const [createType, setCreateType] = useState('Post');
-
   const navigation = {
-    navigate: (destination) => navigate(destination),
+    navigate: (destination, params) => navigate(destination, params),
     goBack: () => goBack(),
-    replace: (destination) => navigate(destination),
+    replace: (destination, params) => navigate(destination, params),
   };
 
   // ----------------------------------
@@ -536,6 +540,15 @@ export default function App() {
           />
         );
 
+      case 'Activity':
+        return (
+          <ActivityScreen
+            currentUserId={currentUserId}
+            navigation={navigation}
+            initialTab={activityInitialTab}
+          />
+        );
+
       default:
         return (
           <HomeScreen
@@ -696,7 +709,7 @@ export default function App() {
   // ----------------------------------
 
   if (!session || !currentUserId || screen === 'Login') {
-    return <AuthenticationScreen />;
+    return AuthenticationScreen();
   }
 
   // ----------------------------------
