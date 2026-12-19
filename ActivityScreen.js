@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   SafeAreaView,
@@ -6,7 +5,6 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
-  FlatList,
   TextInput,
   Image,
   StyleSheet,
@@ -37,14 +35,47 @@ const TABS = [
   { id: 'archive', label: 'Archive', icon: 'archive-outline' },
   { id: 'likes', label: 'Likes', icon: 'heart-outline' },
   { id: 'stories', label: 'Stories', icon: 'camera-outline' },
+  { id: 'instants', label: 'AI Instants', icon: 'flash-outline' },
   { id: 'ai', label: 'Ask AI', icon: 'sparkles-outline' },
+];
+
+const INSTANTS = [
+  {
+    title: 'Profile Assistant',
+    description: 'Get ideas to improve your WorldLink profile.',
+    icon: 'person-circle-outline',
+    color: '#6C63FF',
+    question: 'Help me improve my WorldLink profile.',
+  },
+  {
+    title: 'Post Ideas',
+    description: 'Find creative and positive ideas for your next post.',
+    icon: 'images-outline',
+    color: '#2585FF',
+    question: 'Give me five creative ideas for a WorldLink post.',
+  },
+  {
+    title: 'Learning Instant',
+    description: 'Discover something interesting and educational.',
+    icon: 'school-outline',
+    color: '#20BFA9',
+    question: 'Teach me something interesting today.',
+  },
+  {
+    title: 'Community Assistant',
+    description: 'Find positive ways to engage with your community.',
+    icon: 'people-outline',
+    color: '#E18A48',
+    question: 'Give me ideas for engaging positively with my community.',
+  },
 ];
 
 export default function ActivityScreen({
   navigation,
   onAskAI,
+  initialTab = 'ai',
 }) {
-  const [activeTab, setActiveTab] = useState('highlights');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [user, setUser] = useState(null);
 
   const [highlights, setHighlights] = useState([]);
@@ -64,6 +95,10 @@ export default function ActivityScreen({
   const [aiQuestion, setAiQuestion] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMessages, setAiMessages] = useState([]);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const loadData = useCallback(async () => {
     try {
@@ -141,12 +176,12 @@ export default function ActivityScreen({
         let likedPosts = [];
 
         if (postIds.length > 0) {
-          const { data } = await supabase
+          const { data, error } = await supabase
             .from('posts')
             .select('*')
             .in('id', postIds);
 
-          likedPosts = data || [];
+          if (!error) likedPosts = data || [];
         }
 
         setLikes(
@@ -309,12 +344,12 @@ export default function ActivityScreen({
   const sendAIQuestion = async () => {
     const question = aiQuestion.trim();
 
-    if (!question) return;
+    if (!question || aiLoading) return;
 
     if (!onAskAI) {
       Alert.alert(
         'Ask AI',
-        'The Ask AI interface is ready. Connect an AI service through a secure backend to enable real AI answers.'
+        'The Ask AI screen is ready, but a secure AI backend has not yet been connected.'
       );
       return;
     }
@@ -351,12 +386,15 @@ export default function ActivityScreen({
     }
   };
 
+  const openInstant = question => {
+    setAiQuestion(question);
+    setActiveTab('ai');
+  };
+
   const renderHeader = () => (
     <View style={styles.header}>
       <TouchableOpacity
-        onPress={() =>
-          navigation?.goBack?.()
-        }
+        onPress={() => navigation?.goBack?.()}
         style={styles.headerButton}
       >
         <Ionicons
@@ -522,16 +560,13 @@ export default function ActivityScreen({
   );
 
   const renderActivity = () => {
-    const recentPosts = posts.slice(0, 10);
-    const recentStories = stories.slice(0, 10);
-
     const events = [
-      ...recentPosts.map(item => ({
+      ...posts.slice(0, 10).map(item => ({
         ...item,
         eventType: 'post',
         eventDate: item.created_at,
       })),
-      ...recentStories.map(item => ({
+      ...stories.slice(0, 10).map(item => ({
         ...item,
         eventType: 'story',
         eventDate: item.created_at,
@@ -554,7 +589,7 @@ export default function ActivityScreen({
               'No activity yet',
               'Your recent posts and Stories will appear here.'
             )
-          : events.map((item, index) => (
+          : events.map(item => (
               <View
                 key={`${item.eventType}-${item.id}`}
                 style={styles.activityCard}
@@ -694,11 +729,6 @@ export default function ActivityScreen({
 
               <View style={styles.contentDetails}>
                 <Text style={styles.contentTitle}>
-                  <Ionicons
-                    name="heart"
-                    color={COLORS.red}
-                    size={14}
-                  />{' '}
                   Liked content
                 </Text>
 
@@ -788,6 +818,85 @@ export default function ActivityScreen({
     );
   };
 
+  const renderInstants = () => (
+    <View>
+      {renderSectionTitle(
+        'AI Instants',
+        'Quick shortcuts to helpful WorldLink AI prompts.'
+      )}
+
+      <View style={styles.instantHero}>
+        <View style={styles.instantHeroIcon}>
+          <Ionicons
+            name="flash"
+            size={32}
+            color="#FFFFFF"
+          />
+        </View>
+
+        <Text style={styles.instantHeroTitle}>
+          Your daily AI corner
+        </Text>
+
+        <Text style={styles.instantHeroText}>
+          Choose an Instant to prepare a question for Ask AI.
+        </Text>
+
+        <TouchableOpacity
+          style={styles.instantMainButton}
+          onPress={() => setActiveTab('ai')}
+        >
+          <Ionicons
+            name="sparkles"
+            size={17}
+            color="#FFFFFF"
+          />
+          <Text style={styles.instantMainButtonText}>
+            Open Ask AI
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {INSTANTS.map(item => (
+        <TouchableOpacity
+          key={item.title}
+          style={styles.instantCard}
+          onPress={() => openInstant(item.question)}
+          activeOpacity={0.85}
+        >
+          <View
+            style={[
+              styles.instantIcon,
+              { backgroundColor: item.color },
+            ]}
+          >
+            <Ionicons
+              name={item.icon}
+              size={25}
+              color="#FFFFFF"
+            />
+          </View>
+
+          <View style={styles.instantDetails}>
+            <Text style={styles.instantTitle}>
+              {item.title}
+            </Text>
+
+            <Text style={styles.instantDescription}>
+              {item.description}
+            </Text>
+          </View>
+
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={COLORS.muted}
+          />
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+
   const renderAI = () => (
     <View style={styles.aiContainer}>
       <View style={styles.aiHero}>
@@ -804,8 +913,7 @@ export default function ActivityScreen({
         </Text>
 
         <Text style={styles.aiSubtitle}>
-          Your intelligent assistant for questions,
-          ideas and help using WorldLink.
+          Your assistant for questions, ideas and help using WorldLink.
         </Text>
       </View>
 
@@ -830,9 +938,11 @@ export default function ActivityScreen({
               size={18}
               color={COLORS.blue}
             />
+
             <Text style={styles.suggestionText}>
               {question}
             </Text>
+
             <Ionicons
               name="chevron-forward"
               size={17}
@@ -878,7 +988,10 @@ export default function ActivityScreen({
         />
 
         <TouchableOpacity
-          style={styles.sendButton}
+          style={[
+            styles.sendButton,
+            aiLoading && { opacity: 0.6 },
+          ]}
           onPress={sendAIQuestion}
           disabled={aiLoading}
         >
@@ -909,6 +1022,8 @@ export default function ActivityScreen({
         return renderLikes();
       case 'stories':
         return renderStoryArchive();
+      case 'instants':
+        return renderInstants();
       case 'ai':
         return renderAI();
       default:
@@ -923,10 +1038,12 @@ export default function ActivityScreen({
           barStyle="light-content"
           backgroundColor={COLORS.background}
         />
+
         <ActivityIndicator
           size="large"
           color={COLORS.blue}
         />
+
         <Text style={styles.loadingText}>
           Loading your activity...
         </Text>
@@ -942,9 +1059,11 @@ export default function ActivityScreen({
           size={55}
           color={COLORS.muted}
         />
+
         <Text style={styles.emptyTitle}>
           Sign in required
         </Text>
+
         <Text style={styles.emptyText}>
           Sign in to view your WorldLink activity.
         </Text>
@@ -963,6 +1082,7 @@ export default function ActivityScreen({
       {renderTabs()}
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.mainContent}
         refreshControl={
@@ -1356,6 +1476,91 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     lineHeight: 20,
     marginTop: 8,
+  },
+
+  instantHero: {
+    backgroundColor: COLORS.card,
+    borderRadius: 20,
+    padding: 22,
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+
+  instantHeroIcon: {
+    width: 65,
+    height: 65,
+    borderRadius: 22,
+    backgroundColor: '#7048E8',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+
+  instantHeroTitle: {
+    color: COLORS.white,
+    fontSize: 20,
+    fontWeight: '900',
+  },
+
+  instantHeroText: {
+    color: COLORS.muted,
+    textAlign: 'center',
+    fontSize: 12,
+    lineHeight: 19,
+    marginTop: 8,
+  },
+
+  instantMainButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.blue,
+    borderRadius: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    gap: 8,
+    marginTop: 17,
+  },
+
+  instantMainButtonText: {
+    color: COLORS.white,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
+  instantCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.card,
+    borderRadius: 15,
+    padding: 14,
+    marginBottom: 11,
+  },
+
+  instantIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 13,
+  },
+
+  instantDetails: {
+    flex: 1,
+  },
+
+  instantTitle: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+
+  instantDescription: {
+    color: COLORS.muted,
+    fontSize: 11,
+    lineHeight: 17,
+    marginTop: 5,
   },
 
   aiContainer: {
