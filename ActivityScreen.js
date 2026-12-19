@@ -95,6 +95,7 @@ export default function ActivityScreen({
   const [aiQuestion, setAiQuestion] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMessages, setAiMessages] = useState([]);
+  const [aiConversationId, setAiConversationId] = useState(null);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -342,27 +343,80 @@ export default function ActivityScreen({
   };
 
   const sendAIQuestion = async () => {
-    const question = aiQuestion.trim();
+  const question = aiQuestion.trim();
 
-    if (!question || aiLoading) return;
+  if (!question || aiLoading) return;
 
-    if (!onAskAI) {
-      Alert.alert(
-        'Ask AI',
-        'The Ask AI screen is ready, but a secure AI backend has not yet been connected.'
+  try {
+    setAiLoading(true);
+    setAiQuestion('');
+
+    setAiMessages(previous => [
+      ...previous,
+      { role: 'user', text: question },
+    ]);
+
+    let answer;
+
+    // Keep compatibility with an existing onAskAI prop.
+    if (typeof onAskAI === 'function') {
+      answer = await onAskAI(question);
+    } else {
+      // Call the secure Supabase Edge Function directly.
+      const { data, error } = await supabase.functions.invoke(
+        'link-ai',
+        {
+          body: {
+            message: question,
+            mode: 'chat',
+            conversationId: aiConversationId,
+          },
+        }
       );
-      return;
+
+      if (error) throw error;
+
+      if (data?.error) {
+        throw new Error(data.error);
+      }
+
+      if (!data?.reply) {
+        throw new Error('Link AI did not return a response.');
+      }
+
+      answer = data.reply;
+
+      if (data.conversationId) {
+        setAiConversationId(data.conversationId);
+      }
     }
 
-    try {
-      setAiLoading(true);
+    const reply =
+      typeof answer === 'string'
+        ? answer
+        : answer?.reply || answer?.text;
 
-      setAiMessages(previous => [
-        ...previous,
-        { role: 'user', text: question },
-      ]);
+    if (!reply) {
+      throw new Error('No response was returned by Link AI.');
+    }
 
-      setAiQuestion('');
+    setAiMessages(previous => [
+      ...previous,
+      {
+        role: 'assistant',
+        text: reply,
+      },
+    ]);
+
+  } catch (error) {
+    Alert.alert(
+      'Link AI Error',
+      error.message || 'Unable to connect to Link AI. Please try again.'
+    );
+  } finally {
+    setAiLoading(false);
+  }
+};
 
       const answer = await onAskAI(question);
 
