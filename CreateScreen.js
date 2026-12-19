@@ -12,12 +12,12 @@ import {
   Alert,
   ActivityIndicator,
   StatusBar,
-  Video,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
 import { supabase } from './supabase';
 
 const C = {
@@ -32,6 +32,7 @@ const C = {
 };
 
 const BUCKET = 'media';
+const MAX_CAPTION_LENGTH = 1000;
 
 export default function CreateScreen({
   currentUserId,
@@ -48,24 +49,26 @@ export default function CreateScreen({
   const [mediaType, setMediaType] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [location, setLocation] = useState('');
-  const [audience, setAudience] = useState('Public');
 
   useEffect(() => {
     const selected = createType || initialType;
 
     if (selected) {
-      setType(selected);
+      const normalized =
+        selected.charAt(0).toUpperCase() +
+        selected.slice(1).toLowerCase();
+
+      setType(normalized);
       setMedia(null);
       setMediaType(null);
       setCaption('');
+      setLocation('');
     }
   }, [initialType, createType]);
 
-  // ----------------------------------
   // SELECT MEDIA
-  // ----------------------------------
 
-  const chooseMedia = async (requestedType) => {
+  const chooseMedia = async (requestedType = 'all') => {
     try {
       const permission =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -97,27 +100,42 @@ export default function CreateScreen({
 
       const asset = result.assets[0];
 
+      const isVideo =
+        asset.type === 'video' ||
+        asset.mimeType?.startsWith('video/');
+
+      if (type === 'Reel' && !isVideo) {
+        Alert.alert(
+          'Video required',
+          'Please select a video for your Reel.'
+        );
+        return;
+      }
+
       setMedia(asset.uri);
-      setMediaType(
-        asset.type === 'video' ? 'video' : 'image'
-      );
+      setMediaType(isVideo ? 'video' : 'image');
     } catch (error) {
-      Alert.alert('Media error', error.message);
+      Alert.alert(
+        'Media error',
+        error.message || 'Could not select media.'
+      );
     }
   };
 
-  // ----------------------------------
-  // UPLOAD MEDIA TO SUPABASE
-  // ----------------------------------
+  // UPLOAD MEDIA
 
   const uploadMedia = async () => {
     if (!media || !currentUserId) {
       throw new Error('Select media and sign in first.');
     }
 
-    const extension =
-      media.split('.').pop()?.split('?')[0] ||
-      (mediaType === 'video' ? 'mp4' : 'jpg');
+    const extensionMatch = media.match(/\.([a-zA-Z0-9]+)(?:\?|$)/);
+
+    const extension = extensionMatch
+      ? extensionMatch[1].toLowerCase()
+      : mediaType === 'video'
+      ? 'mp4'
+      : 'jpg';
 
     const fileName =
       `${currentUserId}/${Date.now()}.${extension}`;
@@ -154,27 +172,24 @@ export default function CreateScreen({
     return publicData.publicUrl;
   };
 
-  // ----------------------------------
   // PUBLISH POST
-  // ----------------------------------
 
   const publishPost = async (mediaUrl) => {
     const { error } = await supabase
       .from('posts')
       .insert({
         user_id: currentUserId,
-        caption: caption.trim(),
+        caption: caption.trim() || null,
         media_url: mediaUrl,
         media_type: mediaType,
+        content_type: 'post',
         location: location.trim() || null,
       });
 
     if (error) throw error;
   };
 
-  // ----------------------------------
   // PUBLISH STORY
-  // ----------------------------------
 
   const publishStory = async (mediaUrl) => {
     const { error } = await supabase
@@ -182,51 +197,58 @@ export default function CreateScreen({
       .insert({
         user_id: currentUserId,
         media_url: mediaUrl,
-        media_type: mediaType,
-        caption: caption.trim(),
+        media_type:
+          mediaType === 'video' ? 'video' : 'photo',
+        caption: caption.trim() || null,
       });
 
     if (error) throw error;
   };
 
-  // ----------------------------------
   // PUBLISH REEL
-  // ----------------------------------
 
   const publishReel = async (mediaUrl) => {
+    if (mediaType !== 'video') {
+      throw new Error('A Reel must contain a video.');
+    }
+
     const { error } = await supabase
-      .from('posts')
+      .from('reels')
       .insert({
         user_id: currentUserId,
-        caption: caption.trim(),
-        media_url: mediaUrl,
-        media_type: 'video',
-        content_type: 'reel',
+        video_url: mediaUrl,
+        caption: caption.trim() || null,
       });
 
     if (error) throw error;
   };
 
-  // ----------------------------------
   // PUBLISH CONTENT
-  // ----------------------------------
 
   const handlePublish = async () => {
+    if (uploading) return;
+
     if (!currentUserId) {
-      Alert.alert('Sign in required', 'Please sign in first.');
+      Alert.alert(
+        'Sign in required',
+        'Please sign in first.'
+      );
       return;
     }
 
     if (type === 'Live') {
       Alert.alert(
         'Live streaming',
-        'Live broadcasting needs a streaming service connection. It is not enabled by this publishing screen yet.'
+        'Live streaming is not connected yet. A streaming provider and broadcasting implementation are required.'
       );
       return;
     }
 
     if (!media) {
-      Alert.alert('Select media', 'Choose a photo or video first.');
+      Alert.alert(
+        'Select media',
+        'Choose a photo or video first.'
+      );
       return;
     }
 
@@ -234,15 +256,18 @@ export default function CreateScreen({
       type === 'Reel' &&
       mediaType !== 'video'
     ) {
-      Alert.alert('Video required', 'Choose a video for your Reel.');
+      Alert.alert(
+        'Video required',
+        'Choose a video for your Reel.'
+      );
       return;
     }
 
-    if (
-      type === 'Story' &&
-      !mediaType
-    ) {
-      Alert.alert('Select media', 'Choose a photo or video.');
+    if (caption.trim().length > MAX_CAPTION_LENGTH) {
+      Alert.alert(
+        'Caption too long',
+        `Captions must be ${MAX_CAPTION_LENGTH} characters or fewer.`
+      );
       return;
     }
 
@@ -261,7 +286,7 @@ export default function CreateScreen({
 
       Alert.alert(
         'Published successfully',
-        `Your ${type.toLowerCase()} has been published to WorldLink.`
+        `Your ${type.toLowerCase()} was saved to WorldLink.`
       );
 
       setCaption('');
@@ -282,9 +307,7 @@ export default function CreateScreen({
     }
   };
 
-  // ----------------------------------
   // TYPE SELECTOR
-  // ----------------------------------
 
   const types = [
     { name: 'Post', icon: 'images-outline' },
@@ -293,9 +316,7 @@ export default function CreateScreen({
     { name: 'Live', icon: 'radio-outline' },
   ];
 
-  // ----------------------------------
   // MEDIA PREVIEW
-  // ----------------------------------
 
   const MediaPreview = () => {
     if (!media) {
@@ -358,19 +379,23 @@ export default function CreateScreen({
             setMediaType(null);
           }}
         >
-          <Ionicons name="close-circle" size={30} color="#FFFFFF" />
+          <Ionicons
+            name="close-circle"
+            size={30}
+            color="#FFFFFF"
+          />
         </TouchableOpacity>
       </View>
     );
   };
 
-  // ----------------------------------
   // LIVE SCREEN
-  // ----------------------------------
 
   if (type === 'Live') {
     return (
       <ScrollView style={styles.container}>
+        <StatusBar barStyle="light-content" />
+
         <Text style={styles.heading}>Go Live</Text>
 
         <View style={styles.liveCard}>
@@ -398,7 +423,7 @@ export default function CreateScreen({
             }
           >
             <Text style={styles.publishText}>
-              Set up live streaming
+              Live streaming setup
             </Text>
           </TouchableOpacity>
         </View>
@@ -406,9 +431,7 @@ export default function CreateScreen({
     );
   }
 
-  // ----------------------------------
   // MAIN CREATE SCREEN
-  // ----------------------------------
 
   return (
     <View style={styles.container}>
@@ -468,7 +491,9 @@ export default function CreateScreen({
               <Ionicons
                 name={item.icon}
                 size={19}
-                color={type === item.name ? C.white : C.muted}
+                color={
+                  type === item.name ? C.white : C.muted
+                }
               />
 
               <Text
@@ -486,7 +511,9 @@ export default function CreateScreen({
         <MediaPreview />
 
         <View style={styles.form}>
-          <Text style={styles.label}>Write a caption</Text>
+          <Text style={styles.label}>
+            Write a caption
+          </Text>
 
           <TextInput
             style={styles.captionInput}
@@ -495,15 +522,17 @@ export default function CreateScreen({
             value={caption}
             onChangeText={setCaption}
             multiline
-            maxLength={2200}
+            maxLength={MAX_CAPTION_LENGTH}
             textAlignVertical="top"
           />
 
           <Text style={styles.counter}>
-            {caption.length}/2200
+            {caption.length}/{MAX_CAPTION_LENGTH}
           </Text>
 
-          <Text style={styles.label}>Add location</Text>
+          <Text style={styles.label}>
+            Add location
+          </Text>
 
           <View style={styles.inputRow}>
             <Ionicons
@@ -521,7 +550,9 @@ export default function CreateScreen({
             />
           </View>
 
-          <Text style={styles.label}>Audience</Text>
+          <Text style={styles.label}>
+            Audience
+          </Text>
 
           <View style={styles.audienceRow}>
             <Ionicons
@@ -531,12 +562,15 @@ export default function CreateScreen({
             />
 
             <Text style={styles.audienceText}>
-              {audience}
+              Public
             </Text>
           </View>
 
           <TouchableOpacity
-            style={styles.publishButton}
+            style={[
+              styles.publishButton,
+              uploading && { opacity: 0.6 },
+            ]}
             onPress={handlePublish}
             disabled={uploading}
           >
@@ -554,9 +588,7 @@ export default function CreateScreen({
   );
 }
 
-// ----------------------------------
 // STYLES
-// ----------------------------------
 
 const styles = StyleSheet.create({
   container: {
