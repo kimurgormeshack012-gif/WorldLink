@@ -34,12 +34,18 @@ const COLORS = {
   teal: '#35CDB8',
 };
 
+const STORY_GRADIENT = ['#FFB347', '#FF4081', '#9B5CFF'];
+
 export default function HomeScreen({ navigation }) {
   const [posts, setPosts] = useState([]);
+  const [stories, setStories] = useState([]);
+  const [myStory, setMyStory] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [storiesLoading, setStoriesLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [username, setUsername] = useState('Explorer');
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [myAvatar, setMyAvatar] = useState(null);
 
   const [commentModal, setCommentModal] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
@@ -47,9 +53,93 @@ export default function HomeScreen({ navigation }) {
   const [commentText, setCommentText] = useState('');
   const [commentLoading, setCommentLoading] = useState(false);
 
-  const openScreen = (screen) => {
-    navigation?.navigate?.(screen);
+  const openScreen = (screen, params) => {
+    navigation?.navigate?.(screen, params);
   };
+
+  // LOAD STORIES
+  const loadStories = useCallback(async (userId) => {
+    try {
+      setStoriesLoading(true);
+
+      const now = new Date().toISOString();
+
+      const { data: storyRows, error } = await supabase
+        .from('stories')
+        .select(
+          'id,user_id,media_url,media_type,caption,created_at,expires_at,audience'
+        )
+        .gt('expires_at', now)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+
+      const rows = storyRows || [];
+
+      if (!rows.length) {
+        setStories([]);
+        setMyStory(null);
+        return;
+      }
+
+      const authorIds = [
+        ...new Set(rows.map((story) => story.user_id).filter(Boolean)),
+      ];
+
+      const { data: profiles, error: profileError } = await supabase
+        .from('profiles')
+        .select('id,display_name,username,avatar_url')
+        .in('id', authorIds);
+
+      if (profileError) throw profileError;
+
+      const profileMap = {};
+
+      (profiles || []).forEach((profile) => {
+        profileMap[profile.id] = profile;
+      });
+
+      const grouped = {};
+
+      rows.forEach((story) => {
+        const authorId = story.user_id;
+        if (!authorId) return;
+
+        if (!grouped[authorId]) {
+          const profile = profileMap[authorId];
+
+          grouped[authorId] = {
+            userId: authorId,
+            name:
+              profile?.display_name ||
+              profile?.username ||
+              'WorldLink Member',
+            avatar: profile?.avatar_url || null,
+            stories: [],
+            latestStory: story,
+          };
+        }
+
+        grouped[authorId].stories.push(story);
+      });
+
+      const storyGroups = Object.values(grouped);
+
+      const own = storyGroups.find(
+        (group) => group.userId === userId
+      );
+
+      setMyStory(own || null);
+
+      setStories(
+        storyGroups.filter((group) => group.userId !== userId)
+      );
+    } catch (error) {
+      console.log('Stories loading error:', error.message);
+    } finally {
+      setStoriesLoading(false);
+    }
+  }, []);
 
   const loadHome = useCallback(async () => {
     try {
@@ -62,6 +152,8 @@ export default function HomeScreen({ navigation }) {
 
       if (!user) {
         setPosts([]);
+        setStories([]);
+        setMyStory(null);
         return;
       }
 
@@ -69,7 +161,7 @@ export default function HomeScreen({ navigation }) {
 
       const { data: profile } = await supabase
         .from('profiles')
-        .select('display_name, username, avatar_url')
+        .select('display_name,username,avatar_url')
         .eq('id', user.id)
         .maybeSingle();
 
@@ -82,7 +174,10 @@ export default function HomeScreen({ navigation }) {
         'Explorer'
       );
 
-      // Load posts from every member visible under the database RLS rules.
+      setMyAvatar(profile?.avatar_url || null);
+
+      await loadStories(user.id);
+
       const { data: postRows, error: postError } = await supabase
         .from('posts')
         .select('*')
@@ -93,6 +188,7 @@ export default function HomeScreen({ navigation }) {
 
       const rows = postRows || [];
       const ids = rows.map((post) => post.id);
+
       const authorIds = [
         ...new Set(
           rows
@@ -106,32 +202,36 @@ export default function HomeScreen({ navigation }) {
         return;
       }
 
-      // Load engagement information and member profiles.
-      const [likesResult, commentsResult, repostsResult, savedResult, profilesResult] =
-        await Promise.all([
-          supabase.from('likes')
-            .select('post_id,user_id')
-            .in('post_id', ids),
+      const [
+        likesResult,
+        commentsResult,
+        repostsResult,
+        savedResult,
+        profilesResult,
+      ] = await Promise.all([
+        supabase.from('likes')
+          .select('post_id,user_id')
+          .in('post_id', ids),
 
-          supabase.from('comments')
-            .select('post_id')
-            .in('post_id', ids),
+        supabase.from('comments')
+          .select('post_id')
+          .in('post_id', ids),
 
-          supabase.from('reposts')
-            .select('post_id,user_id')
-            .in('post_id', ids),
+        supabase.from('reposts')
+          .select('post_id,user_id')
+          .in('post_id', ids),
 
-          supabase.from('saved_posts')
-            .select('post_id,user_id')
-            .eq('user_id', user.id)
-            .in('post_id', ids),
+        supabase.from('saved_posts')
+          .select('post_id,user_id')
+          .eq('user_id', user.id)
+          .in('post_id', ids),
 
-          authorIds.length
-            ? supabase.from('profiles')
-                .select('id,display_name,username,avatar_url')
-                .in('id', authorIds)
-            : Promise.resolve({ data: [], error: null }),
-        ]);
+        authorIds.length
+          ? supabase.from('profiles')
+              .select('id,display_name,username,avatar_url')
+              .in('id', authorIds)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
 
       const errors = [
         likesResult.error,
@@ -150,6 +250,7 @@ export default function HomeScreen({ navigation }) {
       const profiles = profilesResult.data || [];
 
       const profileMap = {};
+
       profiles.forEach((profile) => {
         profileMap[profile.id] = profile;
       });
@@ -177,7 +278,9 @@ export default function HomeScreen({ navigation }) {
           repostCount: reposts.filter(
             (item) => String(item.post_id) === String(post.id)
           ).length,
-          liked: postLikes.some((item) => item.user_id === user.id),
+          liked: postLikes.some(
+            (item) => item.user_id === user.id
+          ),
           reposted: reposts.some(
             (item) =>
               String(item.post_id) === String(post.id) &&
@@ -197,7 +300,7 @@ export default function HomeScreen({ navigation }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [loadStories]);
 
   useEffect(() => {
     loadHome();
@@ -222,6 +325,11 @@ export default function HomeScreen({ navigation }) {
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'reposts' },
+        () => loadHome()
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'stories' },
         () => loadHome()
       )
       .subscribe();
@@ -255,7 +363,6 @@ export default function HomeScreen({ navigation }) {
     );
   };
 
-  // LIKE / UNLIKE
   const toggleLike = async (post) => {
     if (!currentUserId) return;
 
@@ -263,7 +370,10 @@ export default function HomeScreen({ navigation }) {
 
     updatePost(post.id, {
       liked: !wasLiked,
-      likeCount: Math.max(0, post.likeCount + (wasLiked ? -1 : 1)),
+      likeCount: Math.max(
+        0,
+        post.likeCount + (wasLiked ? -1 : 1)
+      ),
     });
 
     try {
@@ -296,7 +406,6 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  // REPOST / REMOVE REPOST
   const toggleRepost = async (post) => {
     if (!currentUserId) return;
 
@@ -326,7 +435,6 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  // SAVE / UNSAVE
   const toggleSave = async (post) => {
     if (!currentUserId) return;
 
@@ -356,7 +464,6 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  // COMMENTS
   const openComments = async (post) => {
     setSelectedPost(post);
     setCommentModal(true);
@@ -383,7 +490,10 @@ export default function HomeScreen({ navigation }) {
     if (!body || !selectedPost || !currentUserId) return;
 
     if (body.length > 2000) {
-      Alert.alert('Comment too long', 'Comments must be under 2,000 characters.');
+      Alert.alert(
+        'Comment too long',
+        'Comments must be under 2,000 characters.'
+      );
       return;
     }
 
@@ -412,7 +522,6 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  // SHARE
   const sharePost = async (post) => {
     try {
       const body = post.body || post.caption || '';
@@ -426,7 +535,6 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  // COPY LINK
   const copyPostLink = async (post) => {
     try {
       const link = `worldlink://post/${post.id}`;
@@ -439,6 +547,103 @@ export default function HomeScreen({ navigation }) {
     } catch (error) {
       Alert.alert('Copy failed', error.message);
     }
+  };
+
+  // OPEN STORY VIEWER
+  const openStory = (group, story) => {
+    openScreen('Stories', {
+      userId: group.userId,
+      storyId: story?.id,
+    });
+  };
+
+  const openMyStory = () => {
+    if (myStory?.stories?.length) {
+      openStory(myStory, myStory.stories[0]);
+    } else {
+      openScreen('Stories', { create: true });
+    }
+  };
+
+  // INSTAGRAM-STYLE STORY ITEM
+  const renderStoryItem = (group, isMine = false) => {
+    const avatar = isMine ? myAvatar : group?.avatar;
+    const name = isMine ? 'Your Story' : group.name;
+    const story = group?.stories?.[0];
+
+    return (
+      <TouchableOpacity
+        key={isMine ? 'my-story' : group.userId}
+        activeOpacity={0.8}
+        style={styles.storyItem}
+        onPress={() => {
+          if (isMine) {
+            openMyStory();
+          } else {
+            openStory(group, story);
+          }
+        }}
+      >
+        <View style={styles.storyRingOuter}>
+          {isMine && !myStory ? (
+            <View style={styles.addStoryCircle}>
+              {avatar ? (
+                <Image
+                  source={{ uri: avatar }}
+                  style={styles.storyAvatar}
+                />
+              ) : (
+                <Ionicons
+                  name="person"
+                  size={31}
+                  color="#B9A9E9"
+                />
+              )}
+            </View>
+          ) : (
+            <LinearGradient
+              colors={STORY_GRADIENT}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.storyGradientRing}
+            >
+              <View style={styles.storyInner}>
+                {avatar ? (
+                  <Image
+                    source={{ uri: avatar }}
+                    style={styles.storyAvatar}
+                  />
+                ) : (
+                  <View style={styles.storyAvatarFallback}>
+                    <Ionicons
+                      name="person"
+                      size={30}
+                      color="#FFFFFF"
+                    />
+                  </View>
+                )}
+              </View>
+            </LinearGradient>
+          )}
+
+          {isMine && (
+            <View style={styles.addStoryBadge}>
+              <Ionicons name="add" size={17} color="#fff" />
+            </View>
+          )}
+        </View>
+
+        <Text
+          style={[
+            styles.storyName,
+            isMine && styles.myStoryName,
+          ]}
+          numberOfLines={1}
+        >
+          {name}
+        </Text>
+      </TouchableOpacity>
+    );
   };
 
   const features = [
@@ -509,7 +714,9 @@ export default function HomeScreen({ navigation }) {
           )}
 
           <View style={{ flex: 1 }}>
-            <Text style={styles.authorName}>{post.displayAuthor}</Text>
+            <Text style={styles.authorName}>
+              {post.displayAuthor}
+            </Text>
             <Text style={styles.postTime}>
               {timeAgo(post.created_at)}
               {post.location ? ` · ${post.location}` : ''}
@@ -519,8 +726,14 @@ export default function HomeScreen({ navigation }) {
           <TouchableOpacity
             onPress={() =>
               Alert.alert('Post options', 'Choose an action.', [
-                { text: 'Copy link', onPress: () => copyPostLink(post) },
-                { text: 'Share', onPress: () => sharePost(post) },
+                {
+                  text: 'Copy link',
+                  onPress: () => copyPostLink(post),
+                },
+                {
+                  text: 'Share',
+                  onPress: () => sharePost(post),
+                },
                 { text: 'Cancel', style: 'cancel' },
               ])
             }
@@ -533,7 +746,9 @@ export default function HomeScreen({ navigation }) {
           </TouchableOpacity>
         </View>
 
-        {!!body && <Text style={styles.postBody}>{body}</Text>}
+        {!!body && (
+          <Text style={styles.postBody}>{body}</Text>
+        )}
 
         {!!mediaUrl && !isVideo && (
           <Image
@@ -548,7 +763,11 @@ export default function HomeScreen({ navigation }) {
             style={styles.videoPreview}
             onPress={() => openScreen('Reels')}
           >
-            <Ionicons name="play-circle" size={55} color="#fff" />
+            <Ionicons
+              name="play-circle"
+              size={55}
+              color="#fff"
+            />
             <Text style={styles.videoText}>Open video</Text>
           </TouchableOpacity>
         )}
@@ -572,7 +791,12 @@ export default function HomeScreen({ navigation }) {
               size={22}
               color={post.liked ? COLORS.pink : '#C5BEDA'}
             />
-            <Text style={[styles.actionText, post.liked && { color: COLORS.pink }]}>
+            <Text
+              style={[
+                styles.actionText,
+                post.liked && { color: COLORS.pink },
+              ]}
+            >
               Like
             </Text>
           </TouchableOpacity>
@@ -640,7 +864,10 @@ export default function HomeScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#100B2D" />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="#100B2D"
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -662,7 +889,9 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.topBar}>
             <View>
               <Text style={styles.brand}>WORLDLINK</Text>
-              <Text style={styles.tagline}>Your world. Your people.</Text>
+              <Text style={styles.tagline}>
+                Your world. Your people.
+              </Text>
             </View>
 
             <View style={styles.headerActions}>
@@ -677,21 +906,33 @@ export default function HomeScreen({ navigation }) {
                 style={styles.headerIcon}
                 onPress={() => openScreen('Notifications')}
               >
-                <Ionicons name="notifications-outline" size={22} color="#fff" />
+                <Ionicons
+                  name="notifications-outline"
+                  size={22}
+                  color="#fff"
+                />
               </TouchableOpacity>
 
               <TouchableOpacity
                 style={styles.headerIcon}
                 onPress={() => openScreen('Profile')}
               >
-                <Ionicons name="person-circle-outline" size={25} color="#fff" />
+                <Ionicons
+                  name="person-circle-outline"
+                  size={25}
+                  color="#fff"
+                />
               </TouchableOpacity>
             </View>
           </View>
 
           <View style={styles.welcomeArea}>
-            <Text style={styles.welcomeSmall}>WELCOME TO WORLDLINK</Text>
-            <Text style={styles.welcomeTitle}>Hello, {username}!</Text>
+            <Text style={styles.welcomeSmall}>
+              WELCOME TO WORLDLINK
+            </Text>
+            <Text style={styles.welcomeTitle}>
+              Hello, {username}!
+            </Text>
             <Text style={styles.welcomeDescription}>
               Discover people, share your moments and connect with the world.
             </Text>
@@ -706,9 +947,19 @@ export default function HomeScreen({ navigation }) {
                 end={{ x: 1, y: 0 }}
                 style={styles.createButton}
               >
-                <Ionicons name="add-circle" size={22} color="#21123D" />
-                <Text style={styles.createButtonText}>Create a post</Text>
-                <Ionicons name="arrow-forward" size={19} color="#21123D" />
+                <Ionicons
+                  name="add-circle"
+                  size={22}
+                  color="#21123D"
+                />
+                <Text style={styles.createButtonText}>
+                  Create a post
+                </Text>
+                <Ionicons
+                  name="arrow-forward"
+                  size={19}
+                  color="#21123D"
+                />
               </LinearGradient>
             </TouchableOpacity>
           </View>
@@ -717,10 +968,69 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.decorCircleTwo} />
         </LinearGradient>
 
+        {/* INSTAGRAM-STYLE HORIZONTAL STORIES */}
+        <View style={styles.storiesSection}>
+          <View style={styles.storiesHeading}>
+            <View>
+              <Text style={styles.storiesTitle}>Stories</Text>
+              <Text style={styles.storiesSubtitle}>
+                Moments from your world
+              </Text>
+            </View>
+
+            <TouchableOpacity
+              onPress={() => openScreen('Stories')}
+              style={styles.seeAllStories}
+            >
+              <Text style={styles.seeAllText}>See all</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={15}
+                color={COLORS.purple}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {storiesLoading ? (
+            <View style={styles.storiesLoading}>
+              <ActivityIndicator
+                size="small"
+                color={COLORS.purple}
+              />
+              <Text style={styles.storiesLoadingText}>
+                Loading stories...
+              </Text>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.storiesScroll}
+              decelerationRate="fast"
+            >
+              {renderStoryItem(myStory, true)}
+
+              {stories.map((group) =>
+                renderStoryItem(group, false)
+              )}
+
+              {stories.length === 0 && !myStory && (
+                <View style={styles.noStoriesHint}>
+                  <Text style={styles.noStoriesText}>
+                    Be the first to share a moment.
+                  </Text>
+                </View>
+              )}
+            </ScrollView>
+          )}
+        </View>
+
         <View style={styles.section}>
           <View style={styles.sectionHeading}>
             <Text style={styles.sectionTitle}>Your World</Text>
-            <Text style={styles.sectionSubtitle}>Explore WorldLink</Text>
+            <Text style={styles.sectionSubtitle}>
+              Explore WorldLink
+            </Text>
           </View>
 
           <View style={styles.featureGrid}>
@@ -735,9 +1045,17 @@ export default function HomeScreen({ navigation }) {
                   colors={item.colors}
                   style={styles.featureCard}
                 >
-                  <Ionicons name={item.icon} size={30} color="#fff" />
-                  <Text style={styles.featureTitle}>{item.title}</Text>
-                  <Text style={styles.featureSubtitle}>{item.subtitle}</Text>
+                  <Ionicons
+                    name={item.icon}
+                    size={30}
+                    color="#fff"
+                  />
+                  <Text style={styles.featureTitle}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.featureSubtitle}>
+                    {item.subtitle}
+                  </Text>
                 </LinearGradient>
               </TouchableOpacity>
             ))}
@@ -747,14 +1065,20 @@ export default function HomeScreen({ navigation }) {
         <View style={styles.feedSection}>
           <View style={styles.feedHeading}>
             <View>
-              <Text style={styles.sectionTitle}>Community Feed</Text>
+              <Text style={styles.sectionTitle}>
+                Community Feed
+              </Text>
               <Text style={styles.sectionSubtitle}>
                 Posts shared by WorldLink members
               </Text>
             </View>
 
             <TouchableOpacity onPress={loadHome}>
-              <Ionicons name="refresh" size={23} color={COLORS.purple} />
+              <Ionicons
+                name="refresh"
+                size={23}
+                color={COLORS.purple}
+              />
             </TouchableOpacity>
           </View>
 
@@ -766,8 +1090,14 @@ export default function HomeScreen({ navigation }) {
             />
           ) : posts.length === 0 ? (
             <View style={styles.emptyFeed}>
-              <Ionicons name="planet-outline" size={48} color={COLORS.purple} />
-              <Text style={styles.emptyTitle}>Your community starts here</Text>
+              <Ionicons
+                name="planet-outline"
+                size={48}
+                color={COLORS.purple}
+              />
+              <Text style={styles.emptyTitle}>
+                Your community starts here
+              </Text>
               <Text style={styles.emptyDescription}>
                 Share something and let other members see it in their feeds.
               </Text>
@@ -775,7 +1105,9 @@ export default function HomeScreen({ navigation }) {
                 style={styles.emptyButton}
                 onPress={() => openScreen('Create')}
               >
-                <Text style={styles.emptyButtonText}>Create your first post</Text>
+                <Text style={styles.emptyButtonText}>
+                  Create your first post
+                </Text>
               </TouchableOpacity>
             </View>
           ) : (
@@ -789,7 +1121,9 @@ export default function HomeScreen({ navigation }) {
             style={styles.footerLine}
           />
           <Text style={styles.footerBrand}>WORLDLINK</Text>
-          <Text style={styles.footerText}>Bringing your world together.</Text>
+          <Text style={styles.footerText}>
+            Bringing your world together.
+          </Text>
         </View>
       </ScrollView>
 
@@ -806,7 +1140,9 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.commentSheet}>
             <View style={styles.commentHeader}>
               <Text style={styles.commentTitle}>Comments</Text>
-              <TouchableOpacity onPress={() => setCommentModal(false)}>
+              <TouchableOpacity
+                onPress={() => setCommentModal(false)}
+              >
                 <Ionicons name="close" size={25} color="#fff" />
               </TouchableOpacity>
             </View>
@@ -818,17 +1154,27 @@ export default function HomeScreen({ navigation }) {
                 </Text>
               ) : (
                 comments.map((comment) => (
-                  <View key={comment.id} style={styles.commentItem}>
+                  <View
+                    key={comment.id}
+                    style={styles.commentItem}
+                  >
                     <View style={styles.commentAvatar}>
-                      <Ionicons name="person" size={16} color="#fff" />
+                      <Ionicons
+                        name="person"
+                        size={16}
+                        color="#fff"
+                      />
                     </View>
+
                     <View style={{ flex: 1 }}>
                       <Text style={styles.commentAuthor}>
                         {comment.user_id === currentUserId
                           ? 'You'
                           : 'WorldLink member'}
                       </Text>
-                      <Text style={styles.commentBody}>{comment.body}</Text>
+                      <Text style={styles.commentBody}>
+                        {comment.body}
+                      </Text>
                       <Text style={styles.commentTime}>
                         {timeAgo(comment.created_at)}
                       </Text>
@@ -848,15 +1194,22 @@ export default function HomeScreen({ navigation }) {
                 maxLength={2000}
                 multiline
               />
+
               <TouchableOpacity
                 style={styles.sendButton}
                 onPress={sendComment}
-                disabled={commentLoading || !commentText.trim()}
+                disabled={
+                  commentLoading || !commentText.trim()
+                }
               >
                 {commentLoading ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Ionicons name="send" size={20} color="#fff" />
+                  <Ionicons
+                    name="send"
+                    size={20}
+                    color="#fff"
+                  />
                 )}
               </TouchableOpacity>
             </View>
@@ -868,7 +1221,11 @@ export default function HomeScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+
   hero: {
     paddingTop: 20,
     paddingHorizontal: 20,
@@ -877,167 +1234,588 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 30,
     overflow: 'hidden',
   },
+
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  brand: { color: '#fff', fontSize: 22, fontWeight: '900', letterSpacing: 2 },
-  tagline: { color: '#C5B9FF', fontSize: 11, marginTop: 4 },
-  headerActions: { flexDirection: 'row', gap: 9 },
+
+  brand: {
+    color: '#fff',
+    fontSize: 22,
+    fontWeight: '900',
+    letterSpacing: 2,
+  },
+
+  tagline: {
+    color: '#C5B9FF',
+    fontSize: 11,
+    marginTop: 4,
+  },
+
+  headerActions: {
+    flexDirection: 'row',
+    gap: 9,
+  },
+
   headerIcon: {
-    width: 39, height: 39, borderRadius: 20,
+    width: 39,
+    height: 39,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF20',
-    justifyContent: 'center', alignItems: 'center',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  welcomeArea: { marginTop: 42, zIndex: 2 },
+
+  welcomeArea: {
+    marginTop: 42,
+    zIndex: 2,
+  },
+
   welcomeSmall: {
-    color: '#FFD166', fontWeight: 'bold',
-    letterSpacing: 2, fontSize: 11,
+    color: '#FFD166',
+    fontWeight: 'bold',
+    letterSpacing: 2,
+    fontSize: 11,
   },
-  welcomeTitle: { color: '#fff', fontSize: 33, fontWeight: '900', marginTop: 10 },
+
+  welcomeTitle: {
+    color: '#fff',
+    fontSize: 33,
+    fontWeight: '900',
+    marginTop: 10,
+  },
+
   welcomeDescription: {
-    color: '#E0D9FF', fontSize: 14,
-    lineHeight: 23, marginTop: 9, maxWidth: 300,
+    color: '#E0D9FF',
+    fontSize: 14,
+    lineHeight: 23,
+    marginTop: 9,
+    maxWidth: 300,
   },
+
   createButton: {
-    flexDirection: 'row', alignItems: 'center',
-    alignSelf: 'flex-start', gap: 10,
-    paddingHorizontal: 17, paddingVertical: 13,
-    borderRadius: 13, marginTop: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 10,
+    paddingHorizontal: 17,
+    paddingVertical: 13,
+    borderRadius: 13,
+    marginTop: 24,
   },
-  createButtonText: { color: '#21123D', fontWeight: '900', fontSize: 14 },
+
+  createButtonText: {
+    color: '#21123D',
+    fontWeight: '900',
+    fontSize: 14,
+  },
+
   decorCircleOne: {
-    position: 'absolute', width: 190, height: 190,
-    borderRadius: 100, backgroundColor: '#9C6BFF25',
-    right: -70, top: 120,
+    position: 'absolute',
+    width: 190,
+    height: 190,
+    borderRadius: 100,
+    backgroundColor: '#9C6BFF25',
+    right: -70,
+    top: 120,
   },
+
   decorCircleTwo: {
-    position: 'absolute', width: 100, height: 100,
-    borderRadius: 60, backgroundColor: '#FF668820',
-    right: 70, top: 35,
+    position: 'absolute',
+    width: 100,
+    height: 100,
+    borderRadius: 60,
+    backgroundColor: '#FF668820',
+    right: 70,
+    top: 35,
   },
-  section: { paddingHorizontal: 17, paddingTop: 27 },
-  sectionHeading: { marginBottom: 17 },
-  sectionTitle: { color: '#fff', fontSize: 20, fontWeight: '900' },
-  sectionSubtitle: { color: COLORS.muted, fontSize: 12, marginTop: 5 },
+
+  // STORIES DESIGN
+  storiesSection: {
+    paddingTop: 23,
+    paddingBottom: 9,
+  },
+
+  storiesHeading: {
+    paddingHorizontal: 18,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+
+  storiesTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '900',
+  },
+
+  storiesSubtitle: {
+    color: COLORS.muted,
+    fontSize: 11,
+    marginTop: 4,
+  },
+
+  seeAllStories: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+  },
+
+  seeAllText: {
+    color: COLORS.purple,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+  storiesScroll: {
+    paddingHorizontal: 15,
+    alignItems: 'flex-start',
+    paddingBottom: 5,
+  },
+
+  storyItem: {
+    width: 76,
+    alignItems: 'center',
+    marginRight: 8,
+  },
+
+  storyRingOuter: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+
+  storyGradientRing: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 3,
+  },
+
+  storyInner: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    backgroundColor: COLORS.background,
+    padding: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  storyAvatar: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 30,
+    backgroundColor: '#30284B',
+  },
+
+  storyAvatarFallback: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 30,
+    backgroundColor: '#30284B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  addStoryCircle: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    borderWidth: 1.5,
+    borderColor: '#5C5279',
+    backgroundColor: '#211B35',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 3,
+  },
+
+  addStoryBadge: {
+    position: 'absolute',
+    right: -1,
+    bottom: -1,
+    width: 23,
+    height: 23,
+    borderRadius: 12,
+    backgroundColor: '#7653E8',
+    borderWidth: 2,
+    borderColor: COLORS.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  storyName: {
+    color: '#E8E3F5',
+    fontSize: 10,
+    marginTop: 7,
+    maxWidth: 72,
+    textAlign: 'center',
+  },
+
+  myStoryName: {
+    color: '#fff',
+    fontWeight: '700',
+  },
+
+  storiesLoading: {
+    height: 85,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+  },
+
+  storiesLoadingText: {
+    color: COLORS.muted,
+    fontSize: 11,
+  },
+
+  noStoriesHint: {
+    justifyContent: 'center',
+    paddingLeft: 8,
+    height: 65,
+  },
+
+  noStoriesText: {
+    color: COLORS.muted,
+    fontSize: 11,
+  },
+
+  section: {
+    paddingHorizontal: 17,
+    paddingTop: 22,
+  },
+
+  sectionHeading: {
+    marginBottom: 17,
+  },
+
+  sectionTitle: {
+    color: '#fff',
+    fontSize: 20,
+    fontWeight: '900',
+  },
+
+  sectionSubtitle: {
+    color: COLORS.muted,
+    fontSize: 12,
+    marginTop: 5,
+  },
+
   featureGrid: {
-    flexDirection: 'row', flexWrap: 'wrap',
-    justifyContent: 'space-between', gap: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    gap: 12,
   },
-  featureWrapper: { width: '48%' },
+
+  featureWrapper: {
+    width: '48%',
+  },
+
   featureCard: {
-    minHeight: 125, borderRadius: 18,
-    padding: 15, justifyContent: 'center',
+    minHeight: 125,
+    borderRadius: 18,
+    padding: 15,
+    justifyContent: 'center',
   },
-  featureTitle: { color: '#fff', fontSize: 17, fontWeight: '900', marginTop: 10 },
-  featureSubtitle: { color: '#FFFFFFD9', fontSize: 11, marginTop: 3 },
-  feedSection: { paddingHorizontal: 17, paddingTop: 32 },
+
+  featureTitle: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '900',
+    marginTop: 10,
+  },
+
+  featureSubtitle: {
+    color: '#FFFFFFD9',
+    fontSize: 11,
+    marginTop: 3,
+  },
+
+  feedSection: {
+    paddingHorizontal: 17,
+    paddingTop: 32,
+  },
+
   feedHeading: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', marginBottom: 18,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 18,
   },
+
   postCard: {
-    backgroundColor: COLORS.card, borderWidth: 1,
-    borderColor: COLORS.border, borderRadius: 17,
-    padding: 16, marginBottom: 14,
+    backgroundColor: COLORS.card,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 17,
+    padding: 16,
+    marginBottom: 14,
   },
-  postHeader: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+
+  postHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+  },
+
   postAvatar: {
-    width: 43, height: 43, borderRadius: 22,
-    alignItems: 'center', justifyContent: 'center',
+    width: 43,
+    height: 43,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  authorName: { color: '#fff', fontSize: 14, fontWeight: 'bold' },
-  postTime: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
+
+  authorName: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: 'bold',
+  },
+
+  postTime: {
+    color: COLORS.muted,
+    fontSize: 11,
+    marginTop: 4,
+  },
+
   postBody: {
-    color: '#F0EDFA', fontSize: 15,
-    lineHeight: 23, marginTop: 17,
+    color: '#F0EDFA',
+    fontSize: 15,
+    lineHeight: 23,
+    marginTop: 17,
   },
+
   postMedia: {
-    width: '100%', height: 280, borderRadius: 12,
-    marginTop: 15, backgroundColor: '#29233D',
-  },
-  videoPreview: {
-    height: 180, marginTop: 15, borderRadius: 12,
+    width: '100%',
+    height: 280,
+    borderRadius: 12,
+    marginTop: 15,
     backgroundColor: '#29233D',
-    justifyContent: 'center', alignItems: 'center',
   },
-  videoText: { color: '#fff', marginTop: 7, fontWeight: 'bold' },
+
+  videoPreview: {
+    height: 180,
+    marginTop: 15,
+    borderRadius: 12,
+    backgroundColor: '#29233D',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  videoText: {
+    color: '#fff',
+    marginTop: 7,
+    fontWeight: 'bold',
+  },
+
   engagementCounts: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    marginTop: 16, paddingBottom: 12,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 16,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  countText: { color: COLORS.muted, fontSize: 11 },
+
+  countText: {
+    color: COLORS.muted,
+    fontSize: 11,
+  },
+
   postActions: {
-    flexDirection: 'row', alignItems: 'center',
-    justifyContent: 'space-between', paddingTop: 13,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 13,
   },
-  postAction: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  iconAction: { paddingHorizontal: 2, paddingVertical: 4 },
-  actionText: { color: '#C5BEDA', fontSize: 11 },
+
+  postAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+
+  iconAction: {
+    paddingHorizontal: 2,
+    paddingVertical: 4,
+  },
+
+  actionText: {
+    color: '#C5BEDA',
+    fontSize: 11,
+  },
+
   emptyFeed: {
-    backgroundColor: COLORS.card, borderRadius: 18,
-    alignItems: 'center', padding: 28, marginTop: 5,
+    backgroundColor: COLORS.card,
+    borderRadius: 18,
+    alignItems: 'center',
+    padding: 28,
+    marginTop: 5,
   },
-  emptyTitle: { color: '#fff', fontSize: 16, fontWeight: 'bold', marginTop: 14 },
+
+  emptyTitle: {
+    color: '#fff',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginTop: 14,
+  },
+
   emptyDescription: {
-    color: COLORS.muted, textAlign: 'center',
-    fontSize: 12, marginTop: 8, lineHeight: 19,
+    color: COLORS.muted,
+    textAlign: 'center',
+    fontSize: 12,
+    marginTop: 8,
+    lineHeight: 19,
   },
+
   emptyButton: {
-    backgroundColor: '#7653E8', paddingHorizontal: 17,
-    paddingVertical: 11, borderRadius: 9, marginTop: 17,
+    backgroundColor: '#7653E8',
+    paddingHorizontal: 17,
+    paddingVertical: 11,
+    borderRadius: 9,
+    marginTop: 17,
   },
-  emptyButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 12 },
-  footer: { alignItems: 'center', paddingVertical: 35 },
+
+  emptyButtonText: {
+    color: '#fff',
+    fontWeight: 'bold',
+    fontSize: 12,
+  },
+
+  footer: {
+    alignItems: 'center',
+    paddingVertical: 35,
+  },
+
   footerLine: {
-    width: 65, height: 4, borderRadius: 5, marginBottom: 14,
+    width: 65,
+    height: 4,
+    borderRadius: 5,
+    marginBottom: 14,
   },
-  footerBrand: { color: '#fff', fontSize: 17, fontWeight: '900', letterSpacing: 3 },
-  footerText: { color: COLORS.muted, fontSize: 11, marginTop: 6 },
+
+  footerBrand: {
+    color: '#fff',
+    fontSize: 17,
+    fontWeight: '900',
+    letterSpacing: 3,
+  },
+
+  footerText: {
+    color: COLORS.muted,
+    fontSize: 11,
+    marginTop: 6,
+  },
+
   modalBackdrop: {
-    flex: 1, justifyContent: 'flex-end',
+    flex: 1,
+    justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.65)',
   },
+
   commentSheet: {
-    height: '72%', backgroundColor: '#171329',
-    borderTopLeftRadius: 22, borderTopRightRadius: 22,
+    height: '72%',
+    backgroundColor: '#171329',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
     padding: 18,
   },
+
   commentHeader: {
-    flexDirection: 'row', justifyContent: 'space-between',
-    alignItems: 'center', paddingBottom: 15,
-    borderBottomWidth: 1, borderBottomColor: COLORS.border,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
   },
-  commentTitle: { color: '#fff', fontSize: 19, fontWeight: '900' },
-  commentList: { flex: 1, paddingTop: 12 },
-  noComments: { color: COLORS.muted, textAlign: 'center', marginTop: 35 },
+
+  commentTitle: {
+    color: '#fff',
+    fontSize: 19,
+    fontWeight: '900',
+  },
+
+  commentList: {
+    flex: 1,
+    paddingTop: 12,
+  },
+
+  noComments: {
+    color: COLORS.muted,
+    textAlign: 'center',
+    marginTop: 35,
+  },
+
   commentItem: {
-    flexDirection: 'row', gap: 10,
-    paddingVertical: 12, borderBottomWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
     borderBottomColor: '#30284B',
   },
+
   commentAvatar: {
-    width: 32, height: 32, borderRadius: 16,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#7653E8',
-    justifyContent: 'center', alignItems: 'center',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  commentAuthor: { color: '#fff', fontSize: 12, fontWeight: 'bold' },
-  commentBody: { color: '#E8E3F5', fontSize: 14, marginTop: 4 },
-  commentTime: { color: COLORS.muted, fontSize: 10, marginTop: 5 },
+
+  commentAuthor: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: 'bold',
+  },
+
+  commentBody: {
+    color: '#E8E3F5',
+    fontSize: 14,
+    marginTop: 4,
+  },
+
+  commentTime: {
+    color: COLORS.muted,
+    fontSize: 10,
+    marginTop: 5,
+  },
+
   commentInputRow: {
-    flexDirection: 'row', alignItems: 'center',
-    gap: 9, paddingTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    paddingTop: 12,
   },
+
   commentInput: {
-    flex: 1, maxHeight: 90, minHeight: 45,
-    backgroundColor: '#28223D', borderRadius: 12,
-    color: '#fff', paddingHorizontal: 13, paddingVertical: 10,
+    flex: 1,
+    maxHeight: 90,
+    minHeight: 45,
+    backgroundColor: '#28223D',
+    borderRadius: 12,
+    color: '#fff',
+    paddingHorizontal: 13,
+    paddingVertical: 10,
   },
+
   sendButton: {
-    width: 45, height: 45, borderRadius: 13,
+    width: 45,
+    height: 45,
+    borderRadius: 13,
     backgroundColor: '#7653E8',
-    justifyContent: 'center', alignItems: 'center',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
