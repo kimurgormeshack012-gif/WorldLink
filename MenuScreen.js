@@ -85,95 +85,30 @@ const VERIFICATION_TYPES = [
 ];
 
 const TROPHY_LEVELS = [
-  {
-    id: 'first_post',
-    title: 'First Post',
-    description: 'Publish your first post',
-    icon: 'document-text-outline',
-    stat: 'posts',
-    target: 1,
-  },
-  {
-    id: 'active_creator',
-    title: 'Active Creator',
-    description: 'Publish 10 posts',
-    icon: 'create-outline',
-    stat: 'posts',
-    target: 10,
-  },
-  {
-    id: 'content_star',
-    title: 'Content Star',
-    description: 'Publish 50 posts',
-    icon: 'star-outline',
-    stat: 'posts',
-    target: 50,
-  },
-  {
-    id: 'first_likes',
-    title: 'Appreciated',
-    description: 'Receive 10 likes on your posts',
-    icon: 'heart-outline',
-    stat: 'likesReceived',
-    target: 10,
-  },
-  {
-    id: 'popular_creator',
-    title: 'Popular Creator',
-    description: 'Receive 100 likes on your posts',
-    icon: 'heart',
-    stat: 'likesReceived',
-    target: 100,
-  },
-  {
-    id: 'community_favorite',
-    title: 'Community Favorite',
-    description: 'Receive 500 likes on your posts',
-    icon: 'ribbon-outline',
-    stat: 'likesReceived',
-    target: 500,
-  },
-  {
-    id: 'first_followers',
-    title: 'Growing Community',
-    description: 'Reach 10 followers',
-    icon: 'people-outline',
-    stat: 'followers',
-    target: 10,
-  },
-  {
-    id: 'community_builder',
-    title: 'Community Builder',
-    description: 'Reach 100 followers',
-    icon: 'people',
-    stat: 'followers',
-    target: 100,
-  },
-  {
-    id: 'reel_creator',
-    title: 'Reel Creator',
-    description: 'Publish your first reel',
-    icon: 'videocam-outline',
-    stat: 'reels',
-    target: 1,
-  },
-  {
-    id: 'reel_pro',
-    title: 'Reel Pro',
-    description: 'Publish 10 reels',
-    icon: 'film-outline',
-    stat: 'reels',
-    target: 10,
-  },
-  {
-    id: 'story_creator',
-    title: 'Story Creator',
-    description: 'Publish your first story',
-    icon: 'albums-outline',
-    stat: 'stories',
-    target: 1,
-  },
+  { id: 'first_post', title: 'First Post', description: 'Publish your first post', icon: 'document-text-outline', stat: 'posts', target: 1 },
+  { id: 'active_creator', title: 'Active Creator', description: 'Publish 10 posts', icon: 'create-outline', stat: 'posts', target: 10 },
+  { id: 'content_star', title: 'Content Star', description: 'Publish 50 posts', icon: 'star-outline', stat: 'posts', target: 50 },
+  { id: 'first_likes', title: 'Appreciated', description: 'Receive 10 likes on your posts', icon: 'heart-outline', stat: 'likesReceived', target: 10 },
+  { id: 'popular_creator', title: 'Popular Creator', description: 'Receive 100 likes on your posts', icon: 'heart', stat: 'likesReceived', target: 100 },
+  { id: 'community_favorite', title: 'Community Favorite', description: 'Receive 500 likes on your posts', icon: 'ribbon-outline', stat: 'likesReceived', target: 500 },
+  { id: 'first_followers', title: 'Growing Community', description: 'Reach 10 followers', icon: 'people-outline', stat: 'followers', target: 10 },
+  { id: 'community_builder', title: 'Community Builder', description: 'Reach 100 followers', icon: 'people', stat: 'followers', target: 100 },
+  { id: 'reel_creator', title: 'Reel Creator', description: 'Publish your first reel', icon: 'videocam-outline', stat: 'reels', target: 1 },
+  { id: 'reel_pro', title: 'Reel Pro', description: 'Publish 10 reels', icon: 'film-outline', stat: 'reels', target: 10 },
+  { id: 'story_creator', title: 'Story Creator', description: 'Publish your first story', icon: 'albums-outline', stat: 'stories', target: 1 },
 ];
+
+const DEFAULT_SETTINGS = {
+  private_account: false,
+  show_activity_status: true,
+  allow_messages_from: 'everyone',
+  allow_tags_from: 'everyone',
+  push_notifications: true,
+  email_notifications: false,
+  link_ai_enabled: true,
+  link_ai_save_history: true,
+  link_ai_personalization: true,
+};
 
 export default function MenuScreen({
   navigation,
@@ -183,7 +118,6 @@ export default function MenuScreen({
   onLogout,
 }) {
   const [user, setUser] = useState(currentUser || null);
-
   const [activeModal, setActiveModal] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -290,35 +224,22 @@ export default function MenuScreen({
         reelResult,
         storyResult,
       ] = await Promise.all([
-        supabase
-          .from('posts')
-          .select('id', { count: 'exact', head: true })
+        supabase.from('posts').select('id', { count: 'exact', head: true })
           .or(`author_id.eq.${id},user_id.eq.${id}`),
 
-        supabase
-          .from('posts')
-          .select('id')
-          .or(`author_id.eq.${id},user_id.eq.${id}`)
-          .limit(1000),
+        supabase.from('posts').select('id')
+          .or(`author_id.eq.${id},user_id.eq.${id}`).limit(1000),
 
-        supabase
-          .from('follows')
-          .select('id', { count: 'exact', head: true })
+        supabase.from('follows').select('id', { count: 'exact', head: true })
           .eq('following_id', id),
 
-        supabase
-          .from('follows')
-          .select('id', { count: 'exact', head: true })
+        supabase.from('follows').select('id', { count: 'exact', head: true })
           .eq('follower_id', id),
 
-        supabase
-          .from('reels')
-          .select('id', { count: 'exact', head: true })
+        supabase.from('reels').select('id', { count: 'exact', head: true })
           .eq('user_id', id),
 
-        supabase
-          .from('stories')
-          .select('id', { count: 'exact', head: true })
+        supabase.from('stories').select('id', { count: 'exact', head: true })
           .eq('user_id', id),
       ]);
 
@@ -331,12 +252,9 @@ export default function MenuScreen({
         storyResult.error,
       ].filter(Boolean);
 
-      if (errors.length) {
-        throw errors[0];
-      }
+      if (errors.length) throw errors[0];
 
       const postIds = (postIdsResult.data || []).map(post => post.id);
-
       let likesReceived = 0;
 
       if (postIds.length > 0) {
@@ -345,10 +263,7 @@ export default function MenuScreen({
           .select('id', { count: 'exact', head: true })
           .in('post_id', postIds);
 
-        if (likesResult.error) {
-          throw likesResult.error;
-        }
-
+        if (likesResult.error) throw likesResult.error;
         likesReceived = likesResult.count || 0;
       }
 
@@ -391,7 +306,6 @@ export default function MenuScreen({
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-
     const id = user?.id || currentUser?.id;
 
     if (id) {
@@ -412,6 +326,17 @@ export default function MenuScreen({
 
     if (route === 'Badges') {
       setActiveModal('badges');
+      return;
+    }
+
+    if ([
+      'Settings',
+      'AccountsCenter',
+      'Privacy',
+      'CloseFriends',
+      'LinkAISettings',
+    ].includes(route)) {
+      setActiveModal(route);
       return;
     }
 
@@ -448,18 +373,12 @@ export default function MenuScreen({
     }
 
     if (applicationReason.trim().length < 20) {
-      Alert.alert(
-        'More information needed',
-        'Please explain why you are applying in at least 20 characters.'
-      );
+      Alert.alert('More information needed', 'Please explain why you are applying in at least 20 characters.');
       return;
     }
 
     if (verificationRequest?.status === 'pending') {
-      Alert.alert(
-        'Application pending',
-        'You already have a verification application waiting for review.'
-      );
+      Alert.alert('Application pending', 'You already have a verification application waiting for review.');
       return;
     }
 
@@ -470,10 +389,7 @@ export default function MenuScreen({
         user_id: userId,
         request_type: 'creator',
         display_name: applicationName.trim(),
-        profile_username:
-          user?.user_metadata?.username ||
-          user?.username ||
-          null,
+        profile_username: user?.user_metadata?.username || user?.username || null,
         reason: applicationReason.trim(),
         evidence_url: evidenceUrl.trim() || null,
         status: 'pending',
@@ -497,45 +413,37 @@ export default function MenuScreen({
       await loadVerification(userId);
     } catch (error) {
       console.warn('Verification submission error:', error.message);
-
-      Alert.alert(
-        'Could not submit',
-        error.message || 'Please try again later.'
-      );
+      Alert.alert('Could not submit', error.message || 'Please try again later.');
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleLogout = async () => {
-    Alert.alert(
-      'Log out',
-      'Are you sure you want to log out of WorldLink?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log out',
-          style: 'destructive',
-          onPress: async () => {
-            const { error } = await supabase.auth.signOut();
+    Alert.alert('Log out', 'Are you sure you want to log out of WorldLink?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Log out',
+        style: 'destructive',
+        onPress: async () => {
+          const { error } = await supabase.auth.signOut();
 
-            if (error) {
-              Alert.alert('Logout failed', error.message);
-              return;
-            }
+          if (error) {
+            Alert.alert('Logout failed', error.message);
+            return;
+          }
 
-            if (onLogout) {
-              onLogout();
-            } else if (navigation?.reset) {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: 'Login' }],
-              });
-            }
-          },
+          if (onLogout) {
+            onLogout();
+          } else if (navigation?.reset) {
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'Login' }],
+            });
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const trophyList = useMemo(() => {
@@ -590,33 +498,20 @@ export default function MenuScreen({
           <View style={styles.modalHeader}>
             <View>
               <Text style={styles.modalTitle}>WorldLink Verification</Text>
-              <Text style={styles.modalSubtitle}>
-                Official profile verification
-              </Text>
+              <Text style={styles.modalSubtitle}>Official profile verification</Text>
             </View>
-
-            <TouchableOpacity
-              onPress={() => setActiveModal(null)}
-              style={styles.closeButton}
-            >
+            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
               <Ionicons name="close" size={24} color={COLORS.text} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
+          <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {verifiedBadge ? (
               <View style={styles.successCard}>
                 <Ionicons name="checkmark-circle" size={42} color={COLORS.blue} />
                 <Text style={styles.successTitle}>Officially verified</Text>
-                <Text style={styles.mutedText}>
-                  Your WorldLink profile has an official verification badge.
-                </Text>
-                <Text style={styles.badgeTypeText}>
-                  Badge type: {verifiedBadge.badge_type}
-                </Text>
+                <Text style={styles.mutedText}>Your WorldLink profile has an official verification badge.</Text>
+                <Text style={styles.badgeTypeText}>Badge type: {verifiedBadge.badge_type}</Text>
               </View>
             ) : null}
 
@@ -624,9 +519,7 @@ export default function MenuScreen({
               <View style={styles.statusCard}>
                 <Ionicons name="time-outline" size={30} color={COLORS.gold} />
                 <Text style={styles.statusTitle}>Application under review</Text>
-                <Text style={styles.mutedText}>
-                  Your application has been received and is waiting for review.
-                </Text>
+                <Text style={styles.mutedText}>Your application has been received and is waiting for review.</Text>
                 <Text style={styles.statusDate}>
                   Submitted: {new Date(verificationRequest.submitted_at).toLocaleDateString()}
                 </Text>
@@ -638,8 +531,7 @@ export default function MenuScreen({
                 <Ionicons name="alert-circle-outline" size={30} color={COLORS.red} />
                 <Text style={styles.statusTitle}>Application not approved</Text>
                 <Text style={styles.mutedText}>
-                  {verificationRequest.review_note ||
-                    'Your previous application was not approved. You may submit a new creator application.'}
+                  {verificationRequest.review_note || 'Your previous application was not approved. You may submit a new creator application.'}
                 </Text>
               </View>
             ) : null}
@@ -665,10 +557,7 @@ export default function MenuScreen({
                   return (
                     <TouchableOpacity
                       key={type.value}
-                      style={[
-                        styles.typeOption,
-                        selected && styles.typeOptionSelected,
-                      ]}
+                      style={[styles.typeOption, selected && styles.typeOptionSelected]}
                       onPress={() => setSelectedType(type.value)}
                     >
                       <View style={styles.typeOptionLeft}>
@@ -680,12 +569,7 @@ export default function MenuScreen({
                         <Text style={styles.typeOptionText}>{type.label}</Text>
                       </View>
 
-                      <Text
-                        style={[
-                          styles.priceLabel,
-                          type.free ? styles.freeLabel : styles.paidLabel,
-                        ]}
-                      >
+                      <Text style={[styles.priceLabel, type.free ? styles.freeLabel : styles.paidLabel]}>
                         {type.free ? 'FREE' : 'PAID'}
                       </Text>
                     </TouchableOpacity>
@@ -743,19 +627,14 @@ export default function MenuScreen({
                     />
 
                     <TouchableOpacity
-                      style={[
-                        styles.primaryButton,
-                        submitting && styles.disabledButton,
-                      ]}
+                      style={[styles.primaryButton, submitting && styles.disabledButton]}
                       disabled={submitting}
                       onPress={submitVerification}
                     >
                       {submitting ? (
                         <ActivityIndicator color="#FFFFFF" />
                       ) : (
-                        <Text style={styles.primaryButtonText}>
-                          Submit free creator application
-                        </Text>
+                        <Text style={styles.primaryButtonText}>Submit free creator application</Text>
                       )}
                     </TouchableOpacity>
                   </>
@@ -784,15 +663,9 @@ export default function MenuScreen({
           <View style={styles.modalHeader}>
             <View>
               <Text style={styles.modalTitle}>Badges and Trophies</Text>
-              <Text style={styles.modalSubtitle}>
-                Your WorldLink achievements
-              </Text>
+              <Text style={styles.modalSubtitle}>Your WorldLink achievements</Text>
             </View>
-
-            <TouchableOpacity
-              onPress={() => setActiveModal(null)}
-              style={styles.closeButton}
-            >
+            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.closeButton}>
               <Ionicons name="close" size={24} color={COLORS.text} />
             </TouchableOpacity>
           </View>
@@ -800,18 +673,13 @@ export default function MenuScreen({
           <ScrollView
             showsVerticalScrollIndicator={false}
             refreshControl={
-              <RefreshControl
-                refreshing={refreshing}
-                onRefresh={onRefresh}
-                tintColor={COLORS.blue}
-              />
+              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.blue} />
             }
           >
             <View style={styles.achievementSummary}>
               <View style={styles.trophyCircle}>
                 <Ionicons name="trophy" size={30} color={COLORS.gold} />
               </View>
-
               <View style={{ flex: 1 }}>
                 <Text style={styles.summaryTitle}>Your achievements</Text>
                 <Text style={styles.summarySubtitle}>
@@ -825,9 +693,7 @@ export default function MenuScreen({
                 <Ionicons name="checkmark-circle" size={27} color={COLORS.blue} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.officialBadgeTitle}>Official WorldLink badge</Text>
-                  <Text style={styles.mutedText}>
-                    {verifiedBadge.badge_type} verification
-                  </Text>
+                  <Text style={styles.mutedText}>{verifiedBadge.badge_type} verification</Text>
                 </View>
                 <Text style={styles.earnedLabel}>EARNED</Text>
               </View>
@@ -839,9 +705,7 @@ export default function MenuScreen({
                 <Ionicons name="shield-checkmark-outline" size={25} color={COLORS.blue} />
                 <View style={{ flex: 1 }}>
                   <Text style={styles.officialBadgeTitle}>Get an official badge</Text>
-                  <Text style={styles.mutedText}>
-                    Creator verification applications are free.
-                  </Text>
+                  <Text style={styles.mutedText}>Creator verification applications are free.</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
               </TouchableOpacity>
@@ -858,26 +722,16 @@ export default function MenuScreen({
               <StatBox label="Stories" value={stats.stories} icon="albums-outline" />
             </View>
 
-            {statsError ? (
-              <Text style={styles.errorText}>{statsError}</Text>
-            ) : null}
+            {statsError ? <Text style={styles.errorText}>{statsError}</Text> : null}
 
             <Text style={styles.sectionHeading}>Trophy collection</Text>
 
             {trophyList.map(trophy => (
               <View
                 key={trophy.id}
-                style={[
-                  styles.trophyItem,
-                  trophy.unlocked && styles.trophyItemUnlocked,
-                ]}
+                style={[styles.trophyItem, trophy.unlocked && styles.trophyItemUnlocked]}
               >
-                <View
-                  style={[
-                    styles.trophyIcon,
-                    trophy.unlocked && styles.trophyIconUnlocked,
-                  ]}
-                >
+                <View style={[styles.trophyIcon, trophy.unlocked && styles.trophyIconUnlocked]}>
                   <Ionicons
                     name={trophy.icon}
                     size={23}
@@ -896,10 +750,7 @@ export default function MenuScreen({
                       style={[
                         styles.progressFill,
                         {
-                          width: `${Math.min(
-                            100,
-                            (trophy.current / trophy.target) * 100
-                          )}%`,
+                          width: `${Math.min(100, (trophy.current / trophy.target) * 100)}%`,
                         },
                       ]}
                     />
@@ -950,10 +801,7 @@ export default function MenuScreen({
 
         <Text style={styles.headerTitle}>Menu</Text>
 
-        <TouchableOpacity
-          onPress={onRefresh}
-          style={styles.headerBack}
-        >
+        <TouchableOpacity onPress={onRefresh} style={styles.headerBack}>
           <Ionicons name="refresh-outline" size={22} color={COLORS.text} />
         </TouchableOpacity>
       </View>
@@ -961,11 +809,7 @@ export default function MenuScreen({
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={COLORS.blue}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.blue} />
         }
       >
         <TouchableOpacity
@@ -988,11 +832,9 @@ export default function MenuScreen({
                 <Ionicons name="checkmark-circle" size={19} color={COLORS.blue} />
               ) : null}
             </View>
-
             <Text style={styles.profileEmail}>
               {user?.email || currentUser?.email || 'WorldLink account'}
             </Text>
-
             <Text style={styles.viewProfile}>View profile</Text>
           </View>
 
@@ -1008,18 +850,13 @@ export default function MenuScreen({
         {MENU_SECTIONS.map(section => (
           <View key={section.title} style={styles.section}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
-
             <View style={styles.sectionCard}>
               {section.items.map(renderMenuItem)}
             </View>
           </View>
         ))}
 
-        <TouchableOpacity
-          style={styles.logoutButton}
-          onPress={handleLogout}
-          activeOpacity={0.8}
-        >
+        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
           <Ionicons name="log-out-outline" size={21} color={COLORS.red} />
           <Text style={styles.logoutText}>Log out</Text>
         </TouchableOpacity>
@@ -1030,7 +867,476 @@ export default function MenuScreen({
 
       {renderVerificationModal()}
       {renderBadgesModal()}
+
+      <WorldLinkConnectionModal
+        visible={[
+          'Settings',
+          'AccountsCenter',
+          'Privacy',
+          'CloseFriends',
+          'LinkAISettings',
+        ].includes(activeModal)}
+        route={activeModal}
+        userId={userId}
+        onClose={() => setActiveModal(null)}
+      />
     </SafeAreaView>
+  );
+}
+
+function WorldLinkConnectionModal({ visible, route, userId, onClose }) {
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [profile, setProfile] = useState({
+    display_name: '',
+    username: '',
+    bio: '',
+  });
+  const [friends, setFriends] = useState([]);
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  const loadFriends = useCallback(async () => {
+    if (!userId) return;
+
+    const { data, error } = await supabase
+      .from('worldlink_close_friends')
+      .select('friend_id')
+      .eq('user_id', userId);
+
+    if (error) throw error;
+
+    const ids = (data || []).map(item => item.friend_id);
+
+    if (!ids.length) {
+      setFriends([]);
+      return;
+    }
+
+    const { data: profiles, error: profileError } = await supabase
+      .from('profiles')
+      .select('id, username, display_name, avatar_url')
+      .in('id', ids);
+
+    if (profileError) throw profileError;
+    setFriends(profiles || []);
+  }, [userId]);
+
+  const loadData = useCallback(async () => {
+    if (!userId) return;
+
+    setBusy(true);
+
+    try {
+      const { data: settingData, error: settingError } = await supabase
+        .from('worldlink_user_settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+      if (settingError) throw settingError;
+
+      if (settingData) {
+        setSettings({ ...DEFAULT_SETTINGS, ...settingData });
+      } else {
+        const { error } = await supabase
+          .from('worldlink_user_settings')
+          .upsert({ user_id: userId });
+
+        if (error) throw error;
+        setSettings(DEFAULT_SETTINGS);
+      }
+
+      const { data: profileData, error: profileError } = await supabase
+        .from('profiles')
+        .select('display_name, username, bio')
+        .eq('id', userId)
+        .maybeSingle();
+
+      if (profileError) throw profileError;
+
+      if (profileData) {
+        setProfile({
+          display_name: profileData.display_name || '',
+          username: profileData.username || '',
+          bio: profileData.bio || '',
+        });
+      }
+
+      await loadFriends();
+    } catch (error) {
+      Alert.alert('Loading error', error.message || 'Could not load your settings.');
+    } finally {
+      setBusy(false);
+    }
+  }, [userId, loadFriends]);
+
+  useEffect(() => {
+    if (visible) loadData();
+  }, [visible, loadData]);
+
+  const saveSetting = async (key, value) => {
+    if (!userId || saving) return;
+
+    const previous = settings;
+    setSettings(old => ({ ...old, [key]: value }));
+    setSaving(true);
+
+    try {
+      const { error } = await supabase
+        .from('worldlink_user_settings')
+        .upsert({
+          user_id: userId,
+          [key]: value,
+          updated_at: new Date().toISOString(),
+        });
+
+      if (error) throw error;
+    } catch (error) {
+      setSettings(previous);
+      Alert.alert('Save failed', error.message || 'Your setting could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveProfile = async () => {
+    if (!userId || saving) return;
+
+    const cleanUsername = profile.username.trim().replace(/^@/, '').toLowerCase();
+
+    if (!profile.display_name.trim() || !cleanUsername) {
+      Alert.alert('Missing information', 'Display name and username are required.');
+      return;
+    }
+
+    if (!/^[a-z0-9_.]{3,30}$/.test(cleanUsername)) {
+      Alert.alert('Invalid username', 'Use 3–30 characters: letters, numbers, underscores or periods.');
+      return;
+    }
+
+    setSaving(true);
+
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .upsert({
+          id: userId,
+          display_name: profile.display_name.trim(),
+          username: cleanUsername,
+          bio: profile.bio.trim(),
+        }, { onConflict: 'id' });
+
+      if (error) throw error;
+
+      setProfile(old => ({ ...old, username: cleanUsername }));
+      Alert.alert('Saved', 'Your profile information has been updated.');
+    } catch (error) {
+      Alert.alert('Save failed', error.message || 'Could not update your profile.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const searchProfiles = async () => {
+    const term = search.trim();
+
+    if (!userId || term.length < 2) {
+      Alert.alert('Search', 'Enter at least two characters.');
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      const [usernameResult, nameResult] = await Promise.all([
+        supabase.from('profiles')
+          .select('id, username, display_name, avatar_url')
+          .ilike('username', `%${term}%`)
+          .neq('id', userId)
+          .limit(15),
+
+        supabase.from('profiles')
+          .select('id, username, display_name, avatar_url')
+          .ilike('display_name', `%${term}%`)
+          .neq('id', userId)
+          .limit(15),
+      ]);
+
+      if (usernameResult.error) throw usernameResult.error;
+      if (nameResult.error) throw nameResult.error;
+
+      const combined = [
+        ...(usernameResult.data || []),
+        ...(nameResult.data || []),
+      ];
+
+      const unique = Array.from(
+        new Map(combined.map(item => [item.id, item])).values()
+      );
+
+      const existingIds = new Set(friends.map(item => item.id));
+      setResults(unique.filter(item => !existingIds.has(item.id)));
+    } catch (error) {
+      Alert.alert('Search failed', error.message || 'Could not search profiles.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addFriend = async friendId => {
+    if (!userId) return;
+
+    try {
+      const { error } = await supabase
+        .from('worldlink_close_friends')
+        .insert({ user_id: userId, friend_id: friendId });
+
+      if (error) throw error;
+
+      await loadFriends();
+      setResults(old => old.filter(item => item.id !== friendId));
+    } catch (error) {
+      Alert.alert('Could not add friend', error.message || 'Please try again.');
+    }
+  };
+
+  const removeFriend = async friendId => {
+    try {
+      const { error } = await supabase
+        .from('worldlink_close_friends')
+        .delete()
+        .eq('user_id', userId)
+        .eq('friend_id', friendId);
+
+      if (error) throw error;
+
+      await loadFriends();
+    } catch (error) {
+      Alert.alert('Could not remove friend', error.message || 'Please try again.');
+    }
+  };
+
+  const toggle = (label, key) => (
+    <TouchableOpacity
+      key={key}
+      style={styles.settingRow}
+      onPress={() => saveSetting(key, !settings[key])}
+      disabled={saving}
+    >
+      <Text style={styles.settingLabel}>{label}</Text>
+      <Ionicons
+        name={settings[key] ? 'toggle' : 'toggle-outline'}
+        size={30}
+        color={settings[key] ? COLORS.green : COLORS.muted}
+      />
+    </TouchableOpacity>
+  );
+
+  const choice = (label, key, values) => (
+    <View style={{ marginTop: 17 }}>
+      <Text style={styles.settingLabel}>{label}</Text>
+      <View style={styles.choiceRow}>
+        {values.map(value => (
+          <TouchableOpacity
+            key={value}
+            disabled={saving}
+            onPress={() => saveSetting(key, value)}
+            style={[
+              styles.choiceButton,
+              settings[key] === value && styles.choiceButtonSelected,
+            ]}
+          >
+            <Text style={styles.choiceText}>{value}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+
+  const profileInput = (label, key, multiline = false) => (
+    <View style={{ marginTop: 15 }}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <TextInput
+        value={profile[key]}
+        onChangeText={value => setProfile(old => ({ ...old, [key]: value }))}
+        placeholder={label}
+        placeholderTextColor={COLORS.muted}
+        multiline={multiline}
+        maxLength={key === 'bio' ? 250 : 80}
+        style={[
+          styles.textInput,
+          multiline && styles.multilineInput,
+        ]}
+      />
+    </View>
+  );
+
+  if (!visible) return null;
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <View style={styles.modalBackdrop}>
+        <View style={styles.modalContainer}>
+          <View style={styles.modalHeader}>
+            <View>
+              <Text style={styles.modalTitle}>
+                {route === 'AccountsCenter' ? 'Accounts Center' :
+                  route === 'LinkAISettings' ? 'Link AI Settings' :
+                    route === 'CloseFriends' ? 'Close Friends' : route}
+              </Text>
+              <Text style={styles.modalSubtitle}>WorldLink account preferences</Text>
+            </View>
+
+            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+              <Ionicons name="close" size={24} color={COLORS.text} />
+            </TouchableOpacity>
+          </View>
+
+          {busy ? (
+            <ActivityIndicator color={COLORS.blue} style={{ marginBottom: 12 }} />
+          ) : null}
+
+          <ScrollView keyboardShouldPersistTaps="handled">
+            {route === 'Settings' && (
+              <>
+                <Text style={styles.sectionHeading}>Notifications</Text>
+                {toggle('Push notifications preference', 'push_notifications')}
+                {toggle('Email notifications preference', 'email_notifications')}
+                <Text style={styles.disclaimer}>
+                  These preferences are saved to your account. Actual push and email delivery requires a notification delivery service.
+                </Text>
+              </>
+            )}
+
+            {route === 'Privacy' && (
+              <>
+                <Text style={styles.sectionHeading}>Account privacy</Text>
+                {toggle('Private account', 'private_account')}
+                {toggle('Show activity status', 'show_activity_status')}
+                {choice('Who can message you?', 'allow_messages_from', ['everyone', 'followers', 'none'])}
+                {choice('Who can tag you?', 'allow_tags_from', ['everyone', 'followers', 'none'])}
+                <Text style={styles.disclaimer}>
+                  Private-account content visibility and message preferences are enforced by the current database policies. Activity-status and tag preferences still need integration in their respective app features.
+                </Text>
+              </>
+            )}
+
+            {route === 'LinkAISettings' && (
+              <>
+                <Text style={styles.sectionHeading}>Link AI preferences</Text>
+                {toggle('Enable Link AI', 'link_ai_enabled')}
+                {toggle('Save conversation history', 'link_ai_save_history')}
+                {toggle('Personalized responses', 'link_ai_personalization')}
+                <Text style={styles.disclaimer}>
+                  These preferences are read by the Link AI backend. Disabling history prevents new message content from being stored by that backend.
+                </Text>
+              </>
+            )}
+
+            {route === 'AccountsCenter' && (
+              <>
+                <Text style={styles.sectionHeading}>Profile information</Text>
+                {profileInput('Display name', 'display_name')}
+                {profileInput('Username', 'username')}
+                {profileInput('Bio', 'bio', true)}
+
+                <TouchableOpacity
+                  style={[styles.primaryButton, saving && styles.disabledButton]}
+                  onPress={saveProfile}
+                  disabled={saving}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.primaryButtonText}>Save profile information</Text>
+                  )}
+                </TouchableOpacity>
+              </>
+            )}
+
+            {route === 'CloseFriends' && (
+              <>
+                <Text style={styles.sectionHeading}>Find close friends</Text>
+                <Text style={styles.mutedText}>
+                  Search public WorldLink profiles and add people to your close friends list.
+                </Text>
+
+                <TextInput
+                  value={search}
+                  onChangeText={setSearch}
+                  placeholder="Search username or display name"
+                  placeholderTextColor={COLORS.muted}
+                  style={[styles.textInput, { marginTop: 13 }]}
+                />
+
+                <TouchableOpacity
+                  style={styles.primaryButton}
+                  onPress={searchProfiles}
+                  disabled={busy}
+                >
+                  <Text style={styles.primaryButtonText}>Search profiles</Text>
+                </TouchableOpacity>
+
+                {results.length > 0 && (
+                  <>
+                    <Text style={styles.sectionHeading}>Search results</Text>
+                    {results.map(item => (
+                      <TouchableOpacity
+                        key={item.id}
+                        onPress={() => addFriend(item.id)}
+                        style={styles.menuItem}
+                      >
+                        <View style={styles.menuItemText}>
+                          <Text style={styles.menuItemTitle}>
+                            {item.display_name || item.username}
+                          </Text>
+                          <Text style={styles.menuItemSubtitle}>@{item.username}</Text>
+                        </View>
+                        <Ionicons name="person-add-outline" color={COLORS.green} size={22} />
+                      </TouchableOpacity>
+                    ))}
+                  </>
+                )}
+
+                <Text style={styles.sectionHeading}>
+                  Your close friends ({friends.length})
+                </Text>
+
+                {friends.map(item => (
+                  <TouchableOpacity
+                    key={item.id}
+                    onPress={() => removeFriend(item.id)}
+                    style={styles.menuItem}
+                  >
+                    <View style={styles.menuItemText}>
+                      <Text style={styles.menuItemTitle}>
+                        {item.display_name || item.username}
+                      </Text>
+                      <Text style={styles.menuItemSubtitle}>@{item.username}</Text>
+                    </View>
+                    <Ionicons name="person-remove-outline" color={COLORS.red} size={22} />
+                  </TouchableOpacity>
+                ))}
+
+                {friends.length === 0 && (
+                  <Text style={styles.disclaimer}>You have not added any close friends yet.</Text>
+                )}
+                <Text style={styles.disclaimer}>
+                  A story must be published with the close-friends audience setting for this list to control who can see it.
+                </Text>
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -1054,21 +1360,14 @@ function StatBox({ label, value, icon }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  container: { flex: 1, backgroundColor: COLORS.background },
   loadingContainer: {
     flex: 1,
     backgroundColor: COLORS.background,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  loadingText: {
-    color: COLORS.muted,
-    marginTop: 14,
-    fontSize: 14,
-  },
+  loadingText: { color: COLORS.muted, marginTop: 14, fontSize: 14 },
   header: {
     height: 58,
     flexDirection: 'row',
@@ -1078,17 +1377,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  headerBack: {
-    width: 40,
-    height: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    color: COLORS.text,
-    fontSize: 20,
-    fontWeight: '800',
-  },
+  headerBack: { width: 40, height: 40, justifyContent: 'center', alignItems: 'center' },
+  headerTitle: { color: COLORS.text, fontSize: 20, fontWeight: '800' },
   profileCard: {
     marginHorizontal: 16,
     marginTop: 18,
@@ -1100,12 +1390,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  avatar: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
-    backgroundColor: COLORS.cardLight,
-  },
+  avatar: { width: 58, height: 58, borderRadius: 29, backgroundColor: COLORS.cardLight },
   avatarPlaceholder: {
     width: 58,
     height: 58,
@@ -1114,31 +1399,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  profileInfo: {
-    flex: 1,
-    marginLeft: 13,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  profileName: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  profileEmail: {
-    color: COLORS.muted,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  viewProfile: {
-    color: COLORS.blue,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 5,
-  },
+  profileInfo: { flex: 1, marginLeft: 13 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  profileName: { color: COLORS.text, fontSize: 16, fontWeight: '800' },
+  profileEmail: { color: COLORS.muted, fontSize: 12, marginTop: 4 },
+  viewProfile: { color: COLORS.blue, fontSize: 12, fontWeight: '700', marginTop: 5 },
   quickStats: {
     flexDirection: 'row',
     marginHorizontal: 16,
@@ -1150,24 +1415,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  quickStat: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  quickStatValue: {
-    color: COLORS.text,
-    fontSize: 17,
-    fontWeight: '800',
-  },
-  quickStatLabel: {
-    color: COLORS.muted,
-    fontSize: 11,
-    marginTop: 4,
-  },
-  section: {
-    marginTop: 23,
-    marginHorizontal: 16,
-  },
+  quickStat: { flex: 1, alignItems: 'center' },
+  quickStatValue: { color: COLORS.text, fontSize: 17, fontWeight: '800' },
+  quickStatLabel: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
+  section: { marginTop: 23, marginHorizontal: 16 },
   sectionTitle: {
     color: COLORS.muted,
     fontSize: 11,
@@ -1199,20 +1450,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  menuItemText: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  menuItemTitle: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  menuItemSubtitle: {
-    color: COLORS.muted,
-    fontSize: 11,
-    marginTop: 4,
-  },
+  menuItemText: { flex: 1, marginLeft: 12 },
+  menuItemTitle: { color: COLORS.text, fontSize: 14, fontWeight: '700' },
+  menuItemSubtitle: { color: COLORS.muted, fontSize: 11, marginTop: 4 },
   smallCount: {
     backgroundColor: COLORS.blue,
     borderRadius: 10,
@@ -1222,11 +1462,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 8,
   },
-  smallCountText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
-  },
+  smallCountText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
   logoutButton: {
     marginHorizontal: 16,
     marginTop: 28,
@@ -1240,17 +1476,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 9,
   },
-  logoutText: {
-    color: COLORS.red,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  versionText: {
-    color: '#64718D',
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: 18,
-  },
+  logoutText: { color: COLORS.red, fontSize: 14, fontWeight: '800' },
+  versionText: { color: '#64718D', fontSize: 11, textAlign: 'center', marginTop: 18 },
   modalBackdrop: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.78)',
@@ -1274,16 +1501,8 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
     marginBottom: 17,
   },
-  modalTitle: {
-    color: COLORS.text,
-    fontSize: 19,
-    fontWeight: '800',
-  },
-  modalSubtitle: {
-    color: COLORS.muted,
-    fontSize: 12,
-    marginTop: 4,
-  },
+  modalTitle: { color: COLORS.text, fontSize: 19, fontWeight: '800' },
+  modalSubtitle: { color: COLORS.muted, fontSize: 12, marginTop: 4 },
   closeButton: {
     width: 38,
     height: 38,
@@ -1310,30 +1529,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  typeOptionSelected: {
-    borderColor: COLORS.blue,
-    backgroundColor: '#14264A',
-  },
-  typeOptionLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  typeOptionText: {
-    color: COLORS.text,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  priceLabel: {
-    fontSize: 11,
-    fontWeight: '900',
-  },
-  freeLabel: {
-    color: COLORS.green,
-  },
-  paidLabel: {
-    color: COLORS.gold,
-  },
+  typeOptionSelected: { borderColor: COLORS.blue, backgroundColor: '#14264A' },
+  typeOptionLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  typeOptionText: { color: COLORS.text, fontSize: 14, fontWeight: '700' },
+  priceLabel: { fontSize: 11, fontWeight: '900' },
+  freeLabel: { color: COLORS.green },
+  paidLabel: { color: COLORS.gold },
   freeInfo: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1344,12 +1545,7 @@ const styles = StyleSheet.create({
     marginTop: 5,
     marginBottom: 12,
   },
-  freeInfoText: {
-    color: '#B9F1D9',
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-  },
+  freeInfoText: { color: '#B9F1D9', flex: 1, fontSize: 12, lineHeight: 18 },
   paidInfo: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -1360,19 +1556,8 @@ const styles = StyleSheet.create({
     marginTop: 5,
     marginBottom: 14,
   },
-  paidInfoText: {
-    color: '#F6DDAA',
-    flex: 1,
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  inputLabel: {
-    color: COLORS.text,
-    fontSize: 12,
-    fontWeight: '700',
-    marginTop: 13,
-    marginBottom: 7,
-  },
+  paidInfoText: { color: '#F6DDAA', flex: 1, fontSize: 12, lineHeight: 18 },
+  inputLabel: { color: COLORS.text, fontSize: 12, fontWeight: '700', marginTop: 13, marginBottom: 7 },
   textInput: {
     backgroundColor: COLORS.card,
     borderWidth: 1,
@@ -1383,10 +1568,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     fontSize: 13,
   },
-  multilineInput: {
-    height: 110,
-    textAlignVertical: 'top',
-  },
+  multilineInput: { height: 110, textAlignVertical: 'top' },
   primaryButton: {
     height: 50,
     borderRadius: 12,
@@ -1395,21 +1577,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 20,
   },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  disclaimer: {
-    color: COLORS.muted,
-    fontSize: 11,
-    lineHeight: 17,
-    marginTop: 20,
-    marginBottom: 20,
-  },
+  primaryButtonText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  disabledButton: { opacity: 0.6 },
+  disclaimer: { color: COLORS.muted, fontSize: 11, lineHeight: 17, marginTop: 20, marginBottom: 20 },
   successCard: {
     alignItems: 'center',
     backgroundColor: COLORS.card,
@@ -1418,19 +1588,8 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     padding: 22,
   },
-  successTitle: {
-    color: COLORS.text,
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: 10,
-  },
-  badgeTypeText: {
-    color: COLORS.blue,
-    fontWeight: '800',
-    fontSize: 12,
-    marginTop: 10,
-    textTransform: 'capitalize',
-  },
+  successTitle: { color: COLORS.text, fontSize: 18, fontWeight: '800', marginTop: 10 },
+  badgeTypeText: { color: COLORS.blue, fontWeight: '800', fontSize: 12, marginTop: 10, textTransform: 'capitalize' },
   statusCard: {
     alignItems: 'center',
     backgroundColor: COLORS.card,
@@ -1447,24 +1606,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#67303A',
   },
-  statusTitle: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '800',
-    marginTop: 9,
-    marginBottom: 7,
-  },
-  statusDate: {
-    color: COLORS.muted,
-    fontSize: 11,
-    marginTop: 10,
-  },
-  mutedText: {
-    color: COLORS.muted,
-    fontSize: 12,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
+  statusTitle: { color: COLORS.text, fontSize: 16, fontWeight: '800', marginTop: 9, marginBottom: 7 },
+  statusDate: { color: COLORS.muted, fontSize: 11, marginTop: 10 },
+  mutedText: { color: COLORS.muted, fontSize: 12, lineHeight: 18, textAlign: 'center' },
   achievementSummary: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1483,16 +1627,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  summaryTitle: {
-    color: COLORS.text,
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  summarySubtitle: {
-    color: COLORS.muted,
-    fontSize: 12,
-    marginTop: 5,
-  },
+  summaryTitle: { color: COLORS.text, fontSize: 15, fontWeight: '800' },
+  summarySubtitle: { color: COLORS.muted, fontSize: 12, marginTop: 5 },
   officialBadgeCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1504,16 +1640,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  officialBadgeTitle: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  earnedLabel: {
-    color: COLORS.green,
-    fontSize: 10,
-    fontWeight: '900',
-  },
+  officialBadgeTitle: { color: COLORS.text, fontSize: 13, fontWeight: '800' },
+  earnedLabel: { color: COLORS.green, fontSize: 10, fontWeight: '900' },
   verificationPrompt: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1525,11 +1653,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 9,
-  },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   statBox: {
     width: '31.5%',
     minHeight: 91,
@@ -1541,18 +1665,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 9,
   },
-  statValue: {
-    color: COLORS.text,
-    fontSize: 17,
-    fontWeight: '900',
-    marginTop: 5,
-  },
-  statLabel: {
-    color: COLORS.muted,
-    fontSize: 10,
-    marginTop: 3,
-    textAlign: 'center',
-  },
+  statValue: { color: COLORS.text, fontSize: 17, fontWeight: '900', marginTop: 5 },
+  statLabel: { color: COLORS.muted, fontSize: 10, marginTop: 3, textAlign: 'center' },
   trophyItem: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1564,9 +1678,7 @@ const styles = StyleSheet.create({
     marginBottom: 9,
     gap: 11,
   },
-  trophyItemUnlocked: {
-    borderColor: '#65532D',
-  },
+  trophyItemUnlocked: { borderColor: '#65532D' },
   trophyIcon: {
     width: 43,
     height: 43,
@@ -1575,39 +1687,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  trophyIconUnlocked: {
-    backgroundColor: '#3B301B',
+  trophyIconUnlocked: { backgroundColor: '#3B301B' },
+  trophyText: { flex: 1 },
+  trophyTitle: { color: COLORS.text, fontSize: 13, fontWeight: '800', marginBottom: 4 },
+  progressText: { color: COLORS.blue, fontSize: 10, fontWeight: '800', marginTop: 7, marginBottom: 5 },
+  progressTrack: { height: 5, borderRadius: 5, backgroundColor: '#263454', overflow: 'hidden' },
+  progressFill: { height: 5, borderRadius: 5, backgroundColor: COLORS.blue },
+  errorText: { color: COLORS.red, fontSize: 11, marginTop: 10 },
+
+  // New settings styles
+  settingRow: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+    gap: 12,
   },
-  trophyText: {
-    flex: 1,
+  settingLabel: { color: COLORS.text, fontSize: 13, flex: 1 },
+  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
+  choiceButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 9,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.card,
   },
-  trophyTitle: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '800',
-    marginBottom: 4,
-  },
-  progressText: {
-    color: COLORS.blue,
-    fontSize: 10,
-    fontWeight: '800',
-    marginTop: 7,
-    marginBottom: 5,
-  },
-  progressTrack: {
-    height: 5,
-    borderRadius: 5,
-    backgroundColor: '#263454',
-    overflow: 'hidden',
-  },
-  progressFill: {
-    height: 5,
-    borderRadius: 5,
-    backgroundColor: COLORS.blue,
-  },
-  errorText: {
-    color: COLORS.red,
-    fontSize: 11,
-    marginTop: 10,
-  },
+  choiceButtonSelected: { borderColor: COLORS.blue, backgroundColor: '#14264A' },
+  choiceText: { color: COLORS.text, fontSize: 12, textTransform: 'capitalize' },
 });
