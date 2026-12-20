@@ -3,6 +3,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
+  Dimensions,
   ScrollView,
   TouchableOpacity,
   StyleSheet,
@@ -1685,8 +1686,8 @@ const styles = StyleSheet.create({
   },
 
   feedSection: {
-    paddingHorizontal: 17,
-    paddingTop: 32,
+    paddingHorizontal: 10,
+    paddingTop: 24,
   },
 
   feedHeading: {
@@ -1701,7 +1702,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 17,
-    padding: 12,
+    padding: 9,
     marginBottom: 10,
   },
 
@@ -1740,7 +1741,7 @@ const styles = StyleSheet.create({
 
   postMedia: {
     width: '100%',
-    height: 360,
+    height: Math.min(560, Math.round(Dimensions.get('window').height * 0.62)),
     borderRadius: 12,
     marginTop: 13,
     backgroundColor: '#29233D',
@@ -1748,7 +1749,7 @@ const styles = StyleSheet.create({
 
   videoFrame: {
     width: '100%',
-    height: 380,
+    height: Math.min(640, Math.round(Dimensions.get('window').height * 0.72)),
     marginTop: 13,
     borderRadius: 12,
     overflow: 'hidden',
