@@ -104,6 +104,12 @@ export default function HomeScreen({ navigation }) {
   const [comments, setComments] = useState([]);
   const [commentText, setCommentText] = useState('');
   const [commentLoading, setCommentLoading] = useState(false);
+  const [reportModalVisible, setReportModalVisible] = useState(false);
+  const [reportingPost, setReportingPost] = useState(null);
+  const [reportReason, setReportReason] = useState('spam');
+  const [reportDetails, setReportDetails] = useState('');
+  const [reportSubmitting, setReportSubmitting] = useState(false);
+
 
   const openScreen = (screen, params) => {
     navigation?.navigate?.(screen, params);
@@ -587,37 +593,32 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
-  const reportPost = async (post, reason) => {
-    if (!currentUserId) {
-      Alert.alert('Login required', 'Sign in to report content.');
-      return;
-    }
+  const chooseReportReason = (post) => {
+    setReportingPost(post);
+    setReportReason('spam');
+    setReportDetails('');
+    setReportModalVisible(true);
+  };
 
+  const submitPostReport = async () => {
+    if (!currentUserId || !reportingPost || reportSubmitting) return;
+    setReportSubmitting(true);
     try {
       const { error } = await supabase.from('content_reports').insert({
         reporter_id: currentUserId,
-        post_id: post.id,
-        reason,
+        post_id: reportingPost.id,
+        reason: reportReason,
+        details: reportDetails.trim() || null,
       });
       if (error) throw error;
+      setReportModalVisible(false);
+      setReportingPost(null);
       Alert.alert('Report submitted', 'Thank you. WorldLink has received your report for review.');
     } catch (error) {
       Alert.alert('Could not submit report', error.message || 'Please try again later.');
+    } finally {
+      setReportSubmitting(false);
     }
-  };
-
-  const chooseReportReason = (post) => {
-    Alert.alert('Report post', 'Why are you reporting this post?', [
-      { text: 'Spam', onPress: () => reportPost(post, 'spam') },
-      { text: 'Harassment or bullying', onPress: () => reportPost(post, 'harassment') },
-      { text: 'Hate or abuse', onPress: () => reportPost(post, 'hate_or_abuse') },
-      { text: 'Violence or dangerous content', onPress: () => reportPost(post, 'violence_or_dangerous_content') },
-      { text: 'Sexual or exploitative content', onPress: () => reportPost(post, 'sexual_or_exploitative_content') },
-      { text: 'Scam or impersonation', onPress: () => reportPost(post, 'scam_or_impersonation') },
-      { text: 'Privacy violation', onPress: () => reportPost(post, 'privacy_violation') },
-      { text: 'Other', onPress: () => reportPost(post, 'other') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
   };
 
   const copyPostLink = async (post) => {
@@ -1296,6 +1297,68 @@ export default function HomeScreen({ navigation }) {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <Modal
+        visible={reportModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setReportModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.reportSheet}>
+            <View style={styles.commentHeader}>
+              <Text style={styles.commentTitle}>Report post</Text>
+              <TouchableOpacity onPress={() => setReportModalVisible(false)}>
+                <Ionicons name="close" size={25} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.reportPrompt}>Tell us what is wrong with this post.</Text>
+            {[
+              ['spam', 'Spam'],
+              ['harassment', 'Harassment or bullying'],
+              ['hate_or_abuse', 'Hate or abuse'],
+              ['violence_or_dangerous_content', 'Violence or dangerous content'],
+              ['sexual_or_exploitative_content', 'Sexual or exploitative content'],
+              ['scam_or_impersonation', 'Scam or impersonation'],
+              ['privacy_violation', 'Privacy violation'],
+              ['other', 'Other'],
+            ].map(([value, label]) => (
+              <TouchableOpacity
+                key={value}
+                style={styles.reportReasonRow}
+                onPress={() => setReportReason(value)}
+              >
+                <Ionicons
+                  name={reportReason === value ? 'radio-button-on' : 'radio-button-off'}
+                  size={20}
+                  color={reportReason === value ? COLORS.purple : COLORS.muted}
+                />
+                <Text style={styles.reportReasonText}>{label}</Text>
+              </TouchableOpacity>
+            ))}
+            <TextInput
+              style={styles.reportDetails}
+              value={reportDetails}
+              onChangeText={setReportDetails}
+              placeholder="Additional details (optional)"
+              placeholderTextColor={COLORS.muted}
+              multiline
+              maxLength={1000}
+            />
+            <TouchableOpacity
+              style={[styles.reportSubmitButton, reportSubmitting && { opacity: 0.6 }]}
+              onPress={submitPostReport}
+              disabled={reportSubmitting}
+            >
+              {reportSubmitting ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text style={styles.reportSubmitText}>Submit report</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -1824,6 +1887,61 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.65)',
+  },
+
+  reportSheet: {
+    maxHeight: '88%',
+    backgroundColor: '#171329',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    padding: 18,
+  },
+
+  reportPrompt: {
+    color: COLORS.muted,
+    fontSize: 13,
+    marginTop: 14,
+    marginBottom: 8,
+  },
+
+  reportReasonRow: {
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+
+  reportReasonText: {
+    color: '#F0EDFA',
+    fontSize: 13,
+  },
+
+  reportDetails: {
+    minHeight: 70,
+    maxHeight: 100,
+    marginTop: 13,
+    padding: 12,
+    borderRadius: 11,
+    backgroundColor: '#28223D',
+    color: '#fff',
+    textAlignVertical: 'top',
+  },
+
+  reportSubmitButton: {
+    minHeight: 48,
+    marginTop: 14,
+    borderRadius: 12,
+    backgroundColor: '#7653E8',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  reportSubmitText: {
+    color: '#fff',
+    fontSize: 14,
+    fontWeight: '800',
   },
 
   commentSheet: {
