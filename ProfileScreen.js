@@ -47,6 +47,7 @@ export default function ProfileScreen({
   navigation,
 }) {
   const [profile, setProfile] = useState(null);
+  const [verifiedBadge, setVerifiedBadge] = useState(null);
   const [posts, setPosts] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -102,6 +103,19 @@ export default function ProfileScreen({
       };
 
       setProfile(loadedProfile);
+
+      const { data: badgeData, error: badgeError } = await supabase
+        .from('verified_profiles')
+        .select('user_id, badge_type, approved_at')
+        .eq('user_id', currentUserId)
+        .maybeSingle();
+
+      if (badgeError) {
+        console.log('Verification badge loading error:', badgeError.message);
+        setVerifiedBadge(null);
+      } else {
+        setVerifiedBadge(badgeData || null);
+      }
 
       setEditForm({
         full_name: loadedProfile.full_name || '',
@@ -703,9 +717,19 @@ export default function ProfileScreen({
             </View>
           </View>
 
-          <Text style={styles.displayName}>
-            {profile?.full_name || 'Your name'}
-          </Text>
+          <View style={styles.profileNameRow}>
+            <Text style={styles.displayName}>
+              {profile?.full_name || 'Your name'}
+            </Text>
+            {verifiedBadge ? (
+              <Ionicons
+                name="checkmark-circle"
+                size={19}
+                color="#2990FF"
+                accessibilityLabel="WorldLink verified"
+              />
+            ) : null}
+          </View>
 
           {!!profile?.pronouns && (
             <Text style={styles.pronouns}>
@@ -1112,6 +1136,13 @@ const styles = StyleSheet.create({
     color: C.muted,
     fontSize: 12,
     marginTop: 4,
+  },
+
+  profileNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 2,
   },
 
   displayName: {
