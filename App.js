@@ -64,6 +64,11 @@ export default function App() {
 
   const [loading, setLoading] = useState(true);
   const [authLoading, setAuthLoading] = useState(false);
+  const [errorDialog, setErrorDialog] = useState({ visible: false, title: '', message: '' });
+
+  const showError = (title, message) => {
+    setErrorDialog({ visible: true, title, message: String(message || 'Something went wrong. Please try again.') });
+  };
 
   const [authMode, setAuthMode] = useState('login');
 
@@ -103,6 +108,7 @@ export default function App() {
 
         if (mounted) {
           setScreen('Login');
+          showError('Connection problem', error.message || 'WorldLink could not connect. Check your internet connection and try again.');
         }
       } finally {
         if (mounted) setLoading(false);
@@ -134,7 +140,7 @@ export default function App() {
 
   const handleLogin = async () => {
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Missing information', 'Enter your email and password.');
+      showError('Missing information', 'Enter your email address and password to continue.');
       return;
     }
 
@@ -155,7 +161,7 @@ export default function App() {
 
       Alert.alert('Welcome to WorldLink', 'Login successful.');
     } catch (error) {
-      Alert.alert('Login failed', error.message);
+      showError('Login unsuccessful', error.message);
     } finally {
       setAuthLoading(false);
     }
@@ -175,23 +181,17 @@ export default function App() {
       !email.trim() ||
       !password
     ) {
-      Alert.alert('Missing information', 'Complete all registration fields.');
+      showError('Complete your details', 'Fill in all the required fields before creating your account.');
       return;
     }
 
     if (!/^[a-zA-Z0-9_]{3,20}$/.test(cleanUsername)) {
-      Alert.alert(
-        'Invalid username',
-        'Username must contain 3–20 letters, numbers or underscores.'
-      );
+      showError('Invalid username', 'Use 3–20 letters, numbers or underscores.');
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert(
-        'Password error',
-        'Password must contain at least 6 characters.'
-      );
+      showError('Password too short', 'Your password must contain at least 6 characters.');
       return;
     }
 
@@ -226,7 +226,7 @@ export default function App() {
         setAuthMode('login');
       }
     } catch (error) {
-      Alert.alert('Registration failed', error.message);
+      showError('Registration unsuccessful', error.message);
     } finally {
       setAuthLoading(false);
     }
@@ -257,7 +257,7 @@ export default function App() {
               setTab('Home');
               setPassword('');
             } catch (error) {
-              Alert.alert('Logout failed', error.message);
+              showError('Could not log out', error.message);
             }
           },
         },
@@ -691,6 +691,31 @@ export default function App() {
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
+            <Modal
+        visible={errorDialog.visible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setErrorDialog(current => ({ ...current, visible: false }))}
+      >
+        <View style={styles.errorBackdrop}>
+          <View style={styles.errorCard}>
+            <View style={styles.errorIconWrap}>
+              <Ionicons name="alert-circle-outline" size={34} color="#FF7A90" />
+            </View>
+            <Text style={styles.errorEyebrow}>WORLDLINK NOTICE</Text>
+            <Text style={styles.errorTitle}>{errorDialog.title}</Text>
+            <Text style={styles.errorMessage}>{errorDialog.message}</Text>
+            <TouchableOpacity
+              style={styles.errorButton}
+              activeOpacity={0.85}
+              onPress={() => setErrorDialog(current => ({ ...current, visible: false }))}
+            >
+              <Text style={styles.errorButtonText}>Got it</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 
@@ -747,6 +772,31 @@ export default function App() {
         )}
 
       <CreateMenu />
+            <Modal
+        visible={errorDialog.visible}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setErrorDialog(current => ({ ...current, visible: false }))}
+      >
+        <View style={styles.errorBackdrop}>
+          <View style={styles.errorCard}>
+            <View style={styles.errorIconWrap}>
+              <Ionicons name="alert-circle-outline" size={34} color="#FF7A90" />
+            </View>
+            <Text style={styles.errorEyebrow}>WORLDLINK NOTICE</Text>
+            <Text style={styles.errorTitle}>{errorDialog.title}</Text>
+            <Text style={styles.errorMessage}>{errorDialog.message}</Text>
+            <TouchableOpacity
+              style={styles.errorButton}
+              activeOpacity={0.85}
+              onPress={() => setErrorDialog(current => ({ ...current, visible: false }))}
+            >
+              <Text style={styles.errorButtonText}>Got it</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -937,6 +987,83 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: 9,
     marginTop: 20,
+  },
+
+  errorBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(2, 6, 20, 0.82)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 25,
+  },
+
+  errorCard: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#151F3D',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: '#344466',
+    paddingHorizontal: 23,
+    paddingTop: 27,
+    paddingBottom: 22,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.35,
+    shadowRadius: 22,
+    elevation: 18,
+  },
+
+  errorIconWrap: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: 'rgba(255, 122, 144, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 122, 144, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 15,
+  },
+
+  errorEyebrow: {
+    color: '#9BA8C7',
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 2,
+    marginBottom: 8,
+  },
+
+  errorTitle: {
+    color: '#FFFFFF',
+    fontSize: 21,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+
+  errorMessage: {
+    color: '#B7C2DC',
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+    marginTop: 10,
+  },
+
+  errorButton: {
+    width: '100%',
+    marginTop: 22,
+    minHeight: 49,
+    borderRadius: 14,
+    backgroundColor: '#287BFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  errorButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
   },
 
   modalOverlay: {
