@@ -870,7 +870,6 @@ const styles = StyleSheet.create({
   messageList: {
     padding: 12,
     flexGrow: 1,
-    justifyContent: 'flex-end',
   },
   messageRow: {
     flexDirection: 'row',
