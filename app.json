@@ -25,6 +25,7 @@
           "photosPermission": "Allow WorldLink to choose photos to share in messages."
         }
       ]
+    ],
     "android": {
       "package": "com.worldlink.social",
       "versionCode": 1
