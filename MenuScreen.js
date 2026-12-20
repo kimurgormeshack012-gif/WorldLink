@@ -125,6 +125,7 @@ export default function MenuScreen({
 
   const [verifiedBadge, setVerifiedBadge] = useState(null);
   const [verificationRequest, setVerificationRequest] = useState(null);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   const [selectedType, setSelectedType] = useState('creator');
   const [applicationName, setApplicationName] = useState('');
@@ -281,6 +282,19 @@ export default function MenuScreen({
     }
   }, []);
 
+  const loadAdminAccess = useCallback(async () => {
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'verification-admin',
+        { body: { action: 'list' } }
+      );
+      if (error || data?.error) throw error || new Error(data.error);
+      setIsAdmin(Array.isArray(data?.requests));
+    } catch {
+      setIsAdmin(false);
+    }
+  }, []);
+
   const loadEverything = useCallback(async () => {
     setLoading(true);
 
@@ -295,10 +309,11 @@ export default function MenuScreen({
     await Promise.all([
       loadVerification(id),
       loadStats(id),
+      loadAdminAccess(),
     ]);
 
     setLoading(false);
-  }, [loadUser, currentUser, loadVerification, loadStats]);
+  }, [loadUser, currentUser, loadVerification, loadStats, loadAdminAccess]);
 
   useEffect(() => {
     loadEverything();
@@ -312,11 +327,12 @@ export default function MenuScreen({
       await Promise.all([
         loadVerification(id),
         loadStats(id),
+        loadAdminAccess(),
       ]);
     }
 
     setRefreshing(false);
-  }, [user, currentUser, loadVerification, loadStats]);
+  }, [user, currentUser, loadVerification, loadStats, loadAdminAccess]);
 
   const handleNavigation = route => {
     if (route === 'Verification') {
@@ -847,7 +863,12 @@ export default function MenuScreen({
           <QuickStat label="Likes" value={stats.likesReceived} />
         </View>
 
-        {MENU_SECTIONS.map(section => (
+        {[...MENU_SECTIONS, ...(isAdmin ? [{
+          title: 'ADMINISTRATION',
+          items: [
+            { label: 'Verification review', subtitle: 'Review and manage badge applications', icon: 'shield-checkmark-outline', route: 'AdminVerification' },
+          ],
+        }] : [])].map(section => (
           <View key={section.title} style={styles.section}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
             <View style={styles.sectionCard}>
