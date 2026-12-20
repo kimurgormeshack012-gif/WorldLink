@@ -13,6 +13,7 @@ import {
   Platform,
   Alert,
   RefreshControl,
+  Modal,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder } from 'expo-audio';
 import { supabase } from './supabase';
+import CallOverlay from './CallOverlay';
 
 export default function MessagesScreen({ currentUserId }) {
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -31,6 +33,10 @@ export default function MessagesScreen({ currentUserId }) {
   const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
+  const [callSession, setCallSession] = useState(null);
+  const [incomingCall, setIncomingCall] = useState(null);
+  const [callChannelReady, setCallChannelReady] = useState(false);
+  const callChannelRef = useRef(null);
 
   const [search, setSearch] = useState('');
   const [users, setUsers] = useState([]);
@@ -477,6 +483,125 @@ export default function MessagesScreen({ currentUserId }) {
     };
   }, [selectedConversation?.id, loadMessages, loadConversations]);
 
+  // Private, conversation-scoped call signalling.
+  useEffect(() => {
+    if (!currentUserId || !selectedConversation?.id) return;
+
+    setCallChannelReady(false);
+    const channel = supabase.channel(`conversation:${selectedConversation.id}:calls`, {
+      config: { private: true, broadcast: { self: false } },
+    });
+    callChannelRef.current = channel;
+
+    channel
+      .on('broadcast', { event: 'call-invite' }, ({ payload }) => {
+        if (
+          payload?.toUserId === currentUserId &&
+          payload?.fromUserId !== currentUserId &&
+          !callSession
+        ) {
+          setIncomingCall(payload);
+        }
+      })
+      .on('broadcast', { event: 'call-accepted' }, ({ payload }) => {
+        setCallSession(current => current?.callId === payload?.callId
+          ? { ...current, phase: 'active' }
+          : current);
+      })
+      .on('broadcast', { event: 'call-rejected' }, ({ payload }) => {
+        setCallSession(current => {
+          if (current?.callId !== payload?.callId) return current;
+          Alert.alert('Call declined', 'The other person is unavailable right now.');
+          return null;
+        });
+      })
+      .on('broadcast', { event: 'call-ended' }, ({ payload }) => {
+        if (callSession?.callId === payload?.callId) setCallSession(null);
+        setIncomingCall(current => current?.callId === payload?.callId ? null : current);
+      })
+      .subscribe(status => {
+        setCallChannelReady(status === 'SUBSCRIBED');
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn('Call signalling channel unavailable:', status);
+        }
+      });
+
+    return () => {
+      setCallChannelReady(false);
+      callChannelRef.current = null;
+      supabase.removeChannel(channel);
+      setIncomingCall(null);
+    };
+  }, [currentUserId, selectedConversation?.id]);
+
+  const sendCallSignal = async (event, payload) => {
+    const channel = callChannelRef.current;
+    if (!channel || !callChannelReady) {
+      Alert.alert('Calling unavailable', 'The secure call connection is not ready. Please try again.');
+      return false;
+    }
+    const result = await channel.send({ type: 'broadcast', event, payload });
+    if (result !== 'ok') {
+      Alert.alert('Call connection error', 'Could not send the call invitation. Please try again.');
+      return false;
+    }
+    return true;
+  };
+
+  const startCall = async (type) => {
+    if (!selectedConversation?.otherUserId || callSession || incomingCall) return;
+    const callId = `${currentUserId}-${Date.now()}`;
+    const invitation = {
+      callId,
+      conversationId: selectedConversation.id,
+      fromUserId: currentUserId,
+      toUserId: selectedConversation.otherUserId,
+      fromName: selectedConversation.displayName || selectedConversation.username || 'WorldLink member',
+      callType: type,
+    };
+    const sent = await sendCallSignal('call-invite', invitation);
+    if (sent) setCallSession({ ...invitation, peerName: selectedConversation.displayName || selectedConversation.username, phase: 'ringing' });
+  };
+
+  const acceptIncomingCall = async () => {
+    if (!incomingCall) return;
+    const accepted = await sendCallSignal('call-accepted', {
+      callId: incomingCall.callId,
+      fromUserId: currentUserId,
+      toUserId: incomingCall.fromUserId,
+    });
+    if (accepted) {
+      setCallSession({
+        ...incomingCall,
+        peerName: incomingCall.fromName || 'WorldLink member',
+        phase: 'active',
+      });
+      setIncomingCall(null);
+    }
+  };
+
+  const declineIncomingCall = async () => {
+    if (!incomingCall) return;
+    await sendCallSignal('call-rejected', {
+      callId: incomingCall.callId,
+      fromUserId: currentUserId,
+      toUserId: incomingCall.fromUserId,
+    });
+    setIncomingCall(null);
+  };
+
+  const endCall = async () => {
+    if (callSession?.callId) {
+      await sendCallSignal('call-ended', {
+        callId: callSession.callId,
+        fromUserId: currentUserId,
+        toUserId: callSession.toUserId || callSession.fromUserId,
+      });
+    }
+    setCallSession(null);
+    setIncomingCall(null);
+  };
+
   // Live conversation list updates
   useEffect(() => {
     if (!currentUserId) return;
@@ -574,10 +699,10 @@ export default function MessagesScreen({ currentUserId }) {
                 </Text>
               </View>
 
-              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Voice calls', 'Live voice calling still needs a call service and signalling connection.')}>
+              <TouchableOpacity style={styles.headerAction} onPress={() => startCall('audio')}>
                 <Ionicons name="call-outline" size={24} color="#fff" />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Video calls', 'Live video calling still needs a call service and signalling connection.')}>
+              <TouchableOpacity style={styles.headerAction} onPress={() => startCall('video')}>
                 <Ionicons name="videocam-outline" size={26} color="#fff" />
               </TouchableOpacity>
               <TouchableOpacity style={styles.headerAction} onPress={openThemePicker}>
@@ -826,6 +951,58 @@ export default function MessagesScreen({ currentUserId }) {
             />
           </>
         )}
+
+        {callSession?.phase === 'active' && (
+          <CallOverlay
+            conversationId={selectedConversation?.id || callSession.conversationId}
+            callType={callSession.callType}
+            peerName={callSession.peerName || 'WorldLink member'}
+            onEnd={endCall}
+          />
+        )}
+
+        <Modal
+          visible={Boolean(callSession?.phase === 'ringing' || incomingCall)}
+          transparent
+          animationType="fade"
+          onRequestClose={callSession?.phase === 'ringing' ? endCall : declineIncomingCall}
+        >
+          <View style={styles.callModalBackdrop}>
+            <View style={styles.callModalCard}>
+              <View style={styles.callModalIcon}>
+                <Ionicons name={incomingCall?.callType === 'video' || callSession?.callType === 'video' ? 'videocam' : 'call'} size={34} color="#fff" />
+              </View>
+              <Text style={styles.callModalTitle}>
+                {incomingCall ? (incomingCall.callType === 'video' ? 'Incoming video call' : 'Incoming voice call') : 'Calling…'}
+              </Text>
+              <Text style={styles.callModalName}>
+                {incomingCall?.fromName || callSession?.peerName || 'WorldLink member'}
+              </Text>
+              <Text style={styles.callModalHint}>
+                {incomingCall ? 'Accept only if you recognize and want to speak with this person.' : 'Waiting for the other person to answer.'}
+              </Text>
+              <View style={styles.callModalActions}>
+                {incomingCall ? (
+                  <>
+                    <TouchableOpacity style={styles.callDeclineButton} onPress={declineIncomingCall}>
+                      <Ionicons name="close" size={24} color="#fff" />
+                      <Text style={styles.callModalButtonText}>Decline</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.callAcceptButton} onPress={acceptIncomingCall}>
+                      <Ionicons name="call" size={24} color="#fff" />
+                      <Text style={styles.callModalButtonText}>Accept</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <TouchableOpacity style={styles.callDeclineButton} onPress={endCall}>
+                    <Ionicons name="close" size={24} color="#fff" />
+                    <Text style={styles.callModalButtonText}>Cancel call</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
+          </View>
+        </Modal>
       </KeyboardAvoidingView>
     </SafeAreaWrapper>
   );
@@ -854,6 +1031,39 @@ function SafeAreaWrapper({ children }) {
 }
 
 const styles = StyleSheet.create({
+  callModalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  callModalCard: {
+    width: '100%',
+    maxWidth: 360,
+    borderRadius: 24,
+    backgroundColor: '#101827',
+    padding: 25,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#2b3d59',
+  },
+  callModalIcon: {
+    width: 76,
+    height: 76,
+    borderRadius: 38,
+    backgroundColor: '#287bff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 17,
+  },
+  callModalTitle: { color: '#fff', fontSize: 21, fontWeight: '800' },
+  callModalName: { color: '#dbeafe', fontSize: 16, marginTop: 7 },
+  callModalHint: { color: '#aab7ca', fontSize: 12, textAlign: 'center', marginTop: 13, lineHeight: 18 },
+  callModalActions: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 24 },
+  callDeclineButton: { minWidth: 112, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: '#dc3545', paddingVertical: 13, paddingHorizontal: 15, borderRadius: 14 },
+  callAcceptButton: { minWidth: 112, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, backgroundColor: '#159b62', paddingVertical: 13, paddingHorizontal: 15, borderRadius: 14 },
+  callModalButtonText: { color: '#fff', fontWeight: '800', fontSize: 13 },
   safeArea: {
     flex: 1,
     backgroundColor: '#000',
