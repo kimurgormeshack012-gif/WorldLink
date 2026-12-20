@@ -72,6 +72,7 @@ const MENU_SECTIONS = [
     title: 'MORE INFORMATION',
     items: [
       { label: 'Help', subtitle: 'Get help with WorldLink', icon: 'help-circle-outline', route: 'Help' },
+      { label: 'Terms & Conditions', subtitle: 'Read WorldLink rules and terms', icon: 'document-text-outline', route: 'Terms' },
       { label: 'About', subtitle: 'About WorldLink', icon: 'information-circle-outline', route: 'About' },
     ],
   },
