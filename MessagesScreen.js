@@ -418,12 +418,20 @@ export default function MessagesScreen({ currentUserId }) {
     { text: 'Cancel', style: 'cancel' },
   ]);
 
+  const openStickerPicker = () => Alert.alert('Quick stickers', 'Tap an emoji to add it to your message.', [
+    { text: '❤️', onPress: () => setMessageText(value => value + ' ❤️') },
+    { text: '😂', onPress: () => setMessageText(value => value + ' 😂') },
+    { text: '🥰', onPress: () => setMessageText(value => value + ' 🥰') },
+    { text: '🌸', onPress: () => setMessageText(value => value + ' 🌸') },
+    { text: '👍', onPress: () => setMessageText(value => value + ' 👍') },
+    { text: '✨', onPress: () => setMessageText(value => value + ' ✨') },
+  ]);
+
   const openAttachments = () => Alert.alert('Add to message', 'Choose an attachment.', [
     { text: 'Take a photo', onPress: takePhoto },
     { text: 'Gallery', onPress: chooseFromGallery },
     { text: 'Voice message', onPress: toggleVoiceRecording },
     { text: 'Chat theme', onPress: openThemePicker },
-    { text: 'Stickers', onPress: () => Alert.alert('Stickers', 'Sticker packs are not connected yet.') },
     { text: 'Cancel', style: 'cancel' },
   ]);
 
@@ -695,6 +703,12 @@ export default function MessagesScreen({ currentUserId }) {
               </TouchableOpacity>
               <TouchableOpacity style={styles.composerIcon} onPress={toggleVoiceRecording} disabled={uploadingMedia}>
                 <Ionicons name={recording ? 'stop-circle' : 'mic-outline'} size={25} color={recording ? '#ff5b64' : '#fff'} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.composerIcon} onPress={chooseFromGallery} disabled={uploadingMedia}>
+                <Ionicons name="image-outline" size={25} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.composerIcon} onPress={openStickerPicker}>
+                <Ionicons name="happy-outline" size={25} color="#fff" />
               </TouchableOpacity>
               <TouchableOpacity style={styles.composerIcon} onPress={openAttachments} disabled={uploadingMedia}>
                 <Ionicons name="add-circle-outline" size={27} color="#fff" />
