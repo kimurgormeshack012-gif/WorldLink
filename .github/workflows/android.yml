@@ -1,3 +1,4 @@
+
 name: WorldLink Android Build
 
 on:
@@ -27,43 +28,34 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22.13.0
+          node-version: "22.13.0"
+          cache: npm
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
 
       - name: Install Node dependencies
         run: npm install --no-audit --no-fund
 
-      - name: Align Expo SDK package versions
+      - name: Align Expo SDK dependencies
         run: npx expo install --fix
 
       - name: Verify Expo dependencies
         run: npx expo-doctor
 
-      - name: Set up Android SDK 37
-        env:
-          ANDROID_HOME: /usr/local/lib/android/sdk
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses and install packages
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-
-          if [ ! -x "$SDKMANAGER" ]; then
-            echo "Android SDK manager not found"
-            exit 1
-          fi
-
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
-
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
+          set -e
+          yes | sdkmanager --licenses
+          sdkmanager \
             "platform-tools" \
-            "platforms;android-37" \
+            "platforms;android-36" \
             "build-tools;36.0.0"
 
       - name: Generate Android project
@@ -72,37 +64,76 @@ jobs:
       - name: Configure Android signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/worldlink-upload.keystore
+          set -e
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode \
+            > android/app/worldlink-upload.keystore
+
           test -s android/app/worldlink-upload.keystore
 
-          cat >> android/app/build.gradle <<'EOF'
+          cat >> android/gradle.properties <<'EOF'
+          WORLDLINK_UPLOAD_STORE_FILE=worldlink-upload.keystore
+          EOF
 
-          android {
+          cat >> android/gradle.properties <<EOF
+          WORLDLINK_UPLOAD_STORE_PASSWORD=$KEYSTORE_PASSWORD
+          WORLDLINK_UPLOAD_KEY_ALIAS=$KEY_ALIAS
+          WORLDLINK_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD
+          EOF
+
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle")
+          content = path.read_text()
+
+          signing = '''
               signingConfigs {
                   release {
                       storeFile file("worldlink-upload.keystore")
-                      storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                      keyAlias System.getenv("ANDROID_KEY_ALIAS")
-                      keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                      storePassword project.findProperty("WORLDLINK_UPLOAD_STORE_PASSWORD")
+                      keyAlias project.findProperty("WORLDLINK_UPLOAD_KEY_ALIAS")
+                      keyPassword project.findProperty("WORLDLINK_UPLOAD_KEY_PASSWORD")
                   }
               }
-              buildTypes {
-                  release {
-                      signingConfig signingConfigs.release
-                  }
-              }
-          }
-          EOF
+          '''
+
+          if "signingConfigs {" in content:
+              raise SystemExit("Signing config already exists; refusing to duplicate it.")
+
+          marker = "    buildTypes {"
+          if marker not in content:
+              raise SystemExit("Could not find buildTypes block in app/build.gradle.")
+
+          content = content.replace(marker, signing + "\n" + marker, 1)
+
+          release_marker = "        release {"
+          if release_marker not in content:
+              raise SystemExit("Could not find release build type.")
+
+          start = content.index(release_marker)
+          end = content.index("\n        }", start)
+
+          release_block = content[start:end]
+
+          if "signingConfig" not in release_block:
+              content = (
+                  content[:end]
+                  + '\n            signingConfig signingConfigs.release'
+                  + content[end:]
+              )
+
+          path.write_text(content)
+          PY
 
       - name: Make Gradle executable
         run: chmod +x android/gradlew
 
       - name: Build release APK
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           ./gradlew assembleRelease --no-daemon
