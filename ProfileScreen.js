@@ -136,12 +136,15 @@ export default function ProfileScreen({
       const { data, error } = await supabase
         .from('posts')
         .select('*')
-        .or(`user_id.eq.${currentUserId},author_id.eq.${currentUserId}`)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(200);
 
       if (error) throw error;
 
-      setPosts(data || []);
+      setPosts((data || []).filter(post =>
+        String(post.user_id || post.author_id || '') === String(currentUserId) ||
+        String(post.author_id || '') === String(currentUserId)
+      ));
     } catch (error) {
       console.log('Posts loading error:', error.message);
     }
