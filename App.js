@@ -35,6 +35,7 @@ import SecurityScreen from './SecurityScreen';
 import ActivityScreen from './ActivityScreen';
 import AdminVerificationScreen from './AdminVerificationScreen';
 import TermsScreen from './TermsScreen';
+import MusicSearchScreen from './MusicSearchScreen';
 
 const C = {
   background: '#080D20',
@@ -336,6 +337,13 @@ export default function App() {
 
         <TouchableOpacity
           style={styles.headerButton}
+          onPress={() => navigate('Music')}
+        >
+          <Ionicons name="musical-notes-outline" size={23} color="#55A5FF" />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.headerButton}
           onPress={() => navigate('Notifications')}
         >
           <Ionicons name="heart-outline" size={24} color={C.white} />
@@ -500,6 +508,9 @@ export default function App() {
             navigation={navigation}
           />
         );
+
+      case 'Music':
+        return <MusicSearchScreen navigation={navigation} />;
 
       case 'Messages':
         return (
