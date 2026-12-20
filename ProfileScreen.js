@@ -17,8 +17,7 @@ import {
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import * as FileSystem from 'expo-file-system/legacy';
-import { decode } from 'base64-arraybuffer';
+import { uploadWorldLinkMedia } from './MediaStorage';
 
 import { supabase } from './supabase';
 
@@ -32,8 +31,6 @@ const C = {
   white: '#FFFFFF',
   muted: '#9BA8C7',
 };
-
-const AVATAR_BUCKET = 'avatars';
 
 const TABS = [
   { name: 'Posts', icon: 'grid-outline' },
@@ -139,12 +136,15 @@ export default function ProfileScreen({
       const { data, error } = await supabase
         .from('posts')
         .select('*')
-        .eq('user_id', currentUserId)
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(200);
 
       if (error) throw error;
 
-      setPosts(data || []);
+      setPosts((data || []).filter(post =>
+        String(post.user_id || post.author_id || '') === String(currentUserId) ||
+        String(post.author_id || '') === String(currentUserId)
+      ));
     } catch (error) {
       console.log('Posts loading error:', error.message);
     }
@@ -232,37 +232,16 @@ export default function ProfileScreen({
   // ----------------------------------
 
   const uploadAvatar = async (uri) => {
-    if (!uri || uri === profile?.avatar_url) {
-      return uri;
-    }
+    if (!uri || uri === profile?.avatar_url) return uri;
 
-    const extension =
-      uri.split('.').pop()?.split('?')[0] || 'jpg';
+    const result = await uploadWorldLinkMedia({
+      uri,
+      folder: 'avatars',
+      contentType: 'image/jpeg',
+    });
 
-    const path =
-      `${currentUserId}/${Date.now()}.${extension}`;
-
-    const base64 =
-      await FileSystem.readAsStringAsync(uri, {
-        encoding: 'base64',
-      });
-
-    const binary = decode(base64);
-
-    const { data, error } = await supabase.storage
-      .from(AVATAR_BUCKET)
-      .upload(path, binary, {
-        contentType: 'image/jpeg',
-        upsert: false,
-      });
-
-    if (error) throw error;
-
-    const { data: publicData } = supabase.storage
-      .from(AVATAR_BUCKET)
-      .getPublicUrl(data.path);
-
-    return publicData.publicUrl;
+    if (!result.success) throw new Error(result.error);
+    return result.url;
   };
 
   // ----------------------------------
@@ -295,6 +274,7 @@ export default function ProfileScreen({
       const updatedProfile = {
         id: currentUserId,
         full_name: editForm.full_name.trim(),
+        display_name: editForm.full_name.trim(),
         username: cleanUsername,
         bio: editForm.bio.trim(),
         website: editForm.website.trim(),
@@ -704,7 +684,7 @@ export default function ProfileScreen({
           </View>
 
           <Text style={styles.displayName}>
-            {profile?.full_name || 'Your name'}
+            {profile?.display_name || profile?.full_name || 'Your name'}
           </Text>
 
           {!!profile?.pronouns && (
