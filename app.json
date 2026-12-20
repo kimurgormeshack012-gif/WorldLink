@@ -1,23 +1,10 @@
 {
   "expo": {
     "name": "WorldLink",
-    "slug": "worldlink-app",
+    "slug": "worldlink",
     "version": "1.0.0",
-    "cli": {
-  "appVersionSource": "remote"
-    },
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
-    "android": {
-      "package": "com.worldlink.social"
-    },
-    "splash": {
-      "backgroundColor": "#090E2D"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "9503d153-f9eb-4239-a7f0-e8df95b4f721"
-      }
-    }
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true
   }
 }
