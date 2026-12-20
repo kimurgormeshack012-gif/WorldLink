@@ -17,8 +17,14 @@
       "expo-audio",
       "expo-font",
       "expo-asset",
-      "expo-secure-store"
-    ],
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Allow WorldLink to take photos for messages.",
+          "photosPermission": "Allow WorldLink to choose photos to share in messages."
+        }
+      ]
     "android": {
       "package": "com.worldlink.social",
       "versionCode": 1
