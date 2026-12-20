@@ -37,6 +37,8 @@ export default function MessagesScreen({ currentUserId }) {
   const [incomingCall, setIncomingCall] = useState(null);
   const [callChannelReady, setCallChannelReady] = useState(false);
   const callChannelRef = useRef(null);
+  const callSessionRef = useRef(null);
+  callSessionRef.current = callSession;
 
   const [search, setSearch] = useState('');
   const [users, setUsers] = useState([]);
@@ -498,7 +500,7 @@ export default function MessagesScreen({ currentUserId }) {
         if (
           payload?.toUserId === currentUserId &&
           payload?.fromUserId !== currentUserId &&
-          !callSession
+          !callSessionRef.current
         ) {
           setIncomingCall(payload);
         }
@@ -516,7 +518,7 @@ export default function MessagesScreen({ currentUserId }) {
         });
       })
       .on('broadcast', { event: 'call-ended' }, ({ payload }) => {
-        if (callSession?.callId === payload?.callId) setCallSession(null);
+        setCallSession(current => current?.callId === payload?.callId ? null : current);
         setIncomingCall(current => current?.callId === payload?.callId ? null : current);
       })
       .subscribe(status => {
