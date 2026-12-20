@@ -16,9 +16,18 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
+import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder } from 'expo-audio';
 import { supabase } from './supabase';
 
 export default function MessagesScreen({ currentUserId }) {
+  const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const audioPlayer = useAudioPlayer(null);
+  const [recording, setRecording] = useState(false);
+  const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [bubbleTheme, setBubbleTheme] = useState('#6154f5');
   const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
@@ -137,7 +146,7 @@ export default function MessagesScreen({ currentUserId }) {
 
     const { data, error } = await supabase
       .from('messages')
-      .select('id, conversation_id, sender_id, content, created_at')
+      .select('id, conversation_id, sender_id, content, created_at, media_path, media_type, mime_type')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true });
 
@@ -146,7 +155,13 @@ export default function MessagesScreen({ currentUserId }) {
       return;
     }
 
-    setMessages(data || []);
+    const withMediaUrls = await Promise.all((data || []).map(async message => {
+      if (!message.media_path) return message;
+      const { data: signed, error: signedError } = await supabase.storage.from('worldlink-chat').createSignedUrl(message.media_path, 3600);
+      if (signedError) return message;
+      return { ...message, mediaUrl: signed.signedUrl };
+    }));
+    setMessages(withMediaUrls);
 
     setTimeout(() => {
       listRef.current?.scrollToEnd({ animated: true });
@@ -321,6 +336,101 @@ export default function MessagesScreen({ currentUserId }) {
     }
   };
 
+  const uploadAndSendAttachment = async (uri, mediaType, mimeType, extension) => {
+    if (!uri || !selectedConversation || uploadingMedia) return;
+    setUploadingMedia(true);
+    try {
+      const base64 = await FileSystem.readAsStringAsync(uri, { encoding: 'base64' });
+      const binary = decode(base64);
+      const path = `${currentUserId}/${selectedConversation.id}/${Date.now()}.${extension}`;
+      const { data: uploaded, error: uploadError } = await supabase.storage.from('worldlink-chat').upload(path, binary, { contentType: mimeType, upsert: false });
+      if (uploadError) throw uploadError;
+      const { data: message, error: messageError } = await supabase.from('messages').insert({
+        conversation_id: selectedConversation.id,
+        sender_id: currentUserId,
+        content: mediaType === 'audio' ? 'Voice message' : 'Photo',
+        media_path: uploaded.path,
+        media_type: mediaType,
+        mime_type: mimeType,
+      }).select('id, conversation_id, sender_id, content, created_at, media_path, media_type, mime_type').single();
+      if (messageError) throw messageError;
+      const { data: signed } = await supabase.storage.from('worldlink-chat').createSignedUrl(uploaded.path, 3600);
+      setMessages(previous => [...previous, { ...message, mediaUrl: signed?.signedUrl }]);
+      await loadConversations();
+      setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 120);
+    } catch (error) {
+      Alert.alert('Attachment not sent', error.message || 'Please try again.');
+    } finally {
+      setUploadingMedia(false);
+    }
+  };
+
+  const chooseFromGallery = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) return Alert.alert('Gallery permission', 'Allow WorldLink to access your photos.');
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.85 });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const mime = asset.mimeType || 'image/jpeg';
+      await uploadAndSendAttachment(asset.uri, 'image', mime, mime.split('/')[1]?.replace('jpeg','jpg') || 'jpg');
+    } catch (error) { Alert.alert('Gallery error', error.message); }
+  };
+
+  const takePhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) return Alert.alert('Camera permission', 'Allow WorldLink to use your camera.');
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.85 });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const mime = asset.mimeType || 'image/jpeg';
+      await uploadAndSendAttachment(asset.uri, 'image', mime, mime.split('/')[1]?.replace('jpeg','jpg') || 'jpg');
+    } catch (error) { Alert.alert('Camera error', error.message); }
+  };
+
+  const toggleVoiceRecording = async () => {
+    try {
+      if (!recording) {
+        const permission = await AudioModule.requestRecordingPermissionsAsync();
+        if (!permission.granted) return Alert.alert('Microphone permission', 'Allow WorldLink to record a voice message.');
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true });
+        await audioRecorder.prepareToRecordAsync();
+        audioRecorder.record();
+        setRecording(true);
+      } else {
+        await audioRecorder.stop();
+        setRecording(false);
+        if (audioRecorder.uri) await uploadAndSendAttachment(audioRecorder.uri, 'audio', 'audio/mp4', 'm4a');
+        await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
+      }
+    } catch (error) {
+      setRecording(false);
+      Alert.alert('Voice message error', error.message || 'Could not record audio.');
+    }
+  };
+
+  const openThemePicker = () => Alert.alert('Chat theme', 'Choose your message bubble colour.', [
+    { text: 'Purple', onPress: () => setBubbleTheme('#6154f5') },
+    { text: 'Blue', onPress: () => setBubbleTheme('#287bff') },
+    { text: 'Pink', onPress: () => setBubbleTheme('#d63384') },
+    { text: 'Green', onPress: () => setBubbleTheme('#168a68') },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+
+  const openAttachments = () => Alert.alert('Add to message', 'Choose an attachment.', [
+    { text: 'Take a photo', onPress: takePhoto },
+    { text: 'Gallery', onPress: chooseFromGallery },
+    { text: 'Voice message', onPress: toggleVoiceRecording },
+    { text: 'Chat theme', onPress: openThemePicker },
+    { text: 'Stickers', onPress: () => Alert.alert('Stickers', 'Sticker packs are not connected yet.') },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+
+  useEffect(() => {
+    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+  }, []);
+
   // Initial loading
   useEffect(() => {
     if (!currentUserId) {
@@ -456,11 +566,14 @@ export default function MessagesScreen({ currentUserId }) {
                 </Text>
               </View>
 
-              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Voice calls', 'Voice calling will be available in a future WorldLink update.')}>
+              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Voice calls', 'Live voice calling still needs a call service and signalling connection.')}>
                 <Ionicons name="call-outline" size={24} color="#fff" />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Video calls', 'Video calling will be available in a future WorldLink update.')}>
+              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Video calls', 'Live video calling still needs a call service and signalling connection.')}>
                 <Ionicons name="videocam-outline" size={26} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.headerAction} onPress={openThemePicker}>
+                <Ionicons name="color-palette-outline" size={24} color="#fff" />
               </TouchableOpacity>
             </View>
 
@@ -540,12 +653,19 @@ export default function MessagesScreen({ currentUserId }) {
                     <View
                       style={[
                         styles.bubble,
-                        mine ? styles.myBubble : styles.theirBubble,
+                        mine ? [styles.myBubble, { backgroundColor: bubbleTheme }] : styles.theirBubble,
                       ]}
                     >
-                      <Text style={styles.messageText}>
-                        {item.content}
-                      </Text>
+                      {item.media_type === 'image' && item.mediaUrl ? (
+                        <Image source={{ uri: item.mediaUrl }} style={styles.messageImage} resizeMode="cover" />
+                      ) : item.media_type === 'audio' ? (
+                        <TouchableOpacity style={styles.voiceMessage} onPress={() => { audioPlayer.replace(item.mediaUrl); audioPlayer.play(); }}>
+                          <Ionicons name="play-circle" size={27} color="#fff" />
+                          <Text style={styles.messageText}>Play voice message</Text>
+                        </TouchableOpacity>
+                      ) : (
+                        <Text style={styles.messageText}>{item.content}</Text>
+                      )}
 
                       <Text style={styles.timeText}>
                         {formatTime(item.created_at)}
@@ -558,10 +678,8 @@ export default function MessagesScreen({ currentUserId }) {
             />
 
             <View style={styles.inputContainer}>
-              <TouchableOpacity
-                style={styles.composerCamera}
-                onPress={() => Alert.alert('Camera', 'Photo sharing will be available in a future WorldLink update.')}
-              >
+              {uploadingMedia && <ActivityIndicator color="#8b6cff" style={{ marginRight: 6 }} />}
+              <TouchableOpacity style={styles.composerCamera} onPress={takePhoto} disabled={uploadingMedia}>
                 <Ionicons name="camera" size={25} color="#fff" />
               </TouchableOpacity>
               <TextInput
@@ -572,17 +690,14 @@ export default function MessagesScreen({ currentUserId }) {
                 onChangeText={setMessageText}
                 multiline
               />
-              <TouchableOpacity
-                style={styles.composerIcon}
-                onPress={() => Alert.alert('Attachments', 'Image sharing will be available in a future WorldLink update.')}
-              >
+              <TouchableOpacity style={styles.composerIcon} onPress={chooseFromGallery} disabled={uploadingMedia}>
                 <Ionicons name="image-outline" size={25} color="#fff" />
               </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.composerIcon}
-                onPress={() => Alert.alert('Stickers', 'Stickers will be available in a future WorldLink update.')}
-              >
-                <Ionicons name="happy-outline" size={25} color="#fff" />
+              <TouchableOpacity style={styles.composerIcon} onPress={toggleVoiceRecording} disabled={uploadingMedia}>
+                <Ionicons name={recording ? 'stop-circle' : 'mic-outline'} size={25} color={recording ? '#ff5b64' : '#fff'} />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.composerIcon} onPress={openAttachments} disabled={uploadingMedia}>
+                <Ionicons name="add-circle-outline" size={27} color="#fff" />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={sendMessage}
@@ -1048,6 +1163,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     marginLeft: 5,
+  },
+  messageImage: {
+    width: 220,
+    height: 190,
+    borderRadius: 13,
+    marginBottom: 5,
+    backgroundColor: '#303038',
+  },
+  voiceMessage: {
+    minWidth: 165,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 5,
   },
   messageInput: {
     flex: 1,
