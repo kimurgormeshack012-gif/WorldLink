@@ -1,3 +1,4 @@
+cat > package.json <<'EOF'
 {
   "name": "worldlink-social",
   "version": "1.0.0",
@@ -10,19 +11,42 @@
     "build:apk": "eas build --platform android --profile preview"
   },
   "dependencies": {
-    "dotenv": "^16.4.7",
-    "express": "^4.21.2",
-    "expo": "~58.0.0",
-    "react": "19.3.0",
-    "react-native": "0.88.0",
-    "expo-image-picker": "~58.0.10",
-    "@supabase/supabase-js": "^2.57.0",
     "@expo/vector-icons": "^15.0.3",
     "@react-native-async-storage/async-storage": "^2.2.0",
+    "@supabase/supabase-js": "^2.120.1",
+    "base64-arraybuffer": "^1.0.2",
+    "dotenv": "^16.4.7",
+    "expo": "~58.1.4",
+    "expo-asset": "~58.0.21",
+    "expo-audio": "~58.0.12",
+    "expo-clipboard": "~58.0.4",
+    "expo-crypto": "~58.0.9",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
+    "expo-image-picker": "~58.0.10",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-local-authentication": "~58.0.3",
+    "expo-location": "~58.0.24",
+    "expo-media-library": "~58.0.15",
+    "expo-notifications": "~58.1.12",
+    "expo-secure-store": "~58.0.4",
+    "expo-video": "~58.0.14",
+    "express": "^4.21.2",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
     "react-native-url-polyfill": "^2.0.0"
   },
   "devDependencies": {
-    "@types/react": "~19.2.0",
-    "typescript": "~5.9.2"
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "expo": {
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "exclude": ["expo-av"]
+      }
+    }
   }
 }
+EOF
