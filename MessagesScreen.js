@@ -698,9 +698,6 @@ export default function MessagesScreen({ currentUserId }) {
                 onChangeText={setMessageText}
                 multiline
               />
-              <TouchableOpacity style={styles.composerIcon} onPress={chooseFromGallery} disabled={uploadingMedia}>
-                <Ionicons name="image-outline" size={25} color="#fff" />
-              </TouchableOpacity>
               <TouchableOpacity style={styles.composerIcon} onPress={toggleVoiceRecording} disabled={uploadingMedia}>
                 <Ionicons name={recording ? 'stop-circle' : 'mic-outline'} size={25} color={recording ? '#ff5b64' : '#fff'} />
               </TouchableOpacity>
