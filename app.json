@@ -1,7 +1,4 @@
 
-cd ~/WorldLink
-
-cat > app.json <<'EOF'
 {
   "expo": {
     "name": "WorldLink",
@@ -11,4 +8,3 @@ cat > app.json <<'EOF'
     "userInterfaceStyle": "automatic"
   }
 }
-EOF
