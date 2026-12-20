@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "WorldLink",
@@ -12,40 +13,34 @@
       "resizeMode": "contain",
       "backgroundColor": "#061B55"
     },
+    "android": {
+      "package": "com.worldlink.social",
+      "versionCode": 1,
+      "permissions": [
+        "android.permission.INTERNET",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "WorldLink uses the camera for video calls and sharing photos and videos.",
+        "NSMicrophoneUsageDescription": "WorldLink uses the microphone for voice and video calls and voice messages.",
+        "NSPhotoLibraryUsageDescription": "WorldLink needs access to your photo library so you can share images and videos."
+      }
+    },
     "plugins": [
       "expo-video",
       "expo-audio",
       "expo-font",
       "expo-asset",
-      "expo-secure-store",
-      [
-        "expo-image-picker",
-        {
-          "cameraPermission": "Allow WorldLink to take photos for messages.",
-          "photosPermission": "Allow WorldLink to choose photos to share in messages."
-        }
-      ]
-    ],
-    "android": {
-      "package": "com.worldlink.social",
-      "versionCode": 2,
-      "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.BLUETOOTH_CONNECT"
-      ]
-    },
-    "extra": {
-      "eas": {
-        "projectId": "55b67bb5-eddc-43e3-98b6-e76a30f11bec"
-      }
-    },
-    "ios": {
-      "infoPlist": {
-        "NSCameraUsageDescription": "WorldLink uses the camera for video calls and photos you choose to share.",
-        "NSMicrophoneUsageDescription": "WorldLink uses the microphone for voice and video calls and voice messages."
-      }
-    }
+      "expo-secure-store"
+    ]
   }
 }
