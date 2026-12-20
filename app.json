@@ -1,10 +1,32 @@
-
 {
   "expo": {
     "name": "WorldLink",
     "slug": "worldlink",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic"
+    "userInterfaceStyle": "automatic",
+    "scheme": "worldlink",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#061B55"
+    },
+    "plugins": [
+      "expo-video",
+      "expo-audio",
+      "expo-font",
+      "expo-asset",
+      "expo-secure-store"
+    ],
+    "android": {
+      "package": "com.worldlink.social",
+      "versionCode": 1
+    },
+    "extra": {
+      "eas": {
+        "projectId": "55b67bb5-eddc-43e3-98b6-e76a30f11bec"
+      }
+    }
   }
 }
