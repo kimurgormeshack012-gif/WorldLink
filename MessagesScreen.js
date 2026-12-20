@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
+  Image,
   TextInput,
   TouchableOpacity,
   FlatList,
@@ -76,7 +77,7 @@ export default function MessagesScreen({ currentUserId }) {
       if (otherUserIds.length) {
         const { data, error } = await supabase
           .from('profiles')
-          .select('id, username')
+          .select('id, display_name, username, avatar_url, created_at')
           .in('id', otherUserIds);
 
         if (error) throw error;
@@ -110,6 +111,9 @@ export default function MessagesScreen({ currentUserId }) {
           id,
           otherUserId: participant?.user_id,
           username: profile?.username || 'Unknown user',
+          displayName: profile?.display_name || profile?.username || 'WorldLink member',
+          avatarUrl: profile?.avatar_url || null,
+          joinedAt: profile?.created_at || null,
           lastMessage: latestMessage?.content || 'Start a conversation',
           lastMessageTime: latestMessage?.created_at || null,
         };
@@ -165,7 +169,7 @@ export default function MessagesScreen({ currentUserId }) {
     searchTimer.current = setTimeout(async () => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username')
+         .select('id, display_name, username, avatar_url, created_at')
         .ilike('username', `%${value.trim()}%`)
         .neq('id', currentUserId)
         .limit(20);
@@ -221,6 +225,9 @@ export default function MessagesScreen({ currentUserId }) {
         setSelectedConversation({
           id: existingId,
           username: user.username,
+          displayName: user.display_name || user.username,
+          avatarUrl: user.avatar_url || null,
+          joinedAt: user.created_at || null,
           otherUserId: user.id,
         });
 
@@ -255,6 +262,9 @@ export default function MessagesScreen({ currentUserId }) {
         setSelectedConversation({
           id: conversation.id,
           username: user.username,
+          displayName: user.display_name || user.username,
+          avatarUrl: user.avatar_url || null,
+          joinedAt: user.created_at || null,
           otherUserId: user.id,
         });
 
@@ -428,18 +438,30 @@ export default function MessagesScreen({ currentUserId }) {
                 }}
                 style={styles.backButton}
               >
-                <Ionicons name="arrow-back" size={25} color="#fff" />
+                <Ionicons name="arrow-back" size={26} color="#fff" />
               </TouchableOpacity>
 
-              <View style={styles.headerAvatar}>
-                <Text style={styles.avatarText}>
-                  {selectedConversation.username?.[0]?.toUpperCase() || '?'}
+              <Avatar
+                uri={selectedConversation.avatarUrl}
+                label={selectedConversation.displayName || selectedConversation.username}
+                size={42}
+              />
+
+              <View style={styles.chatHeaderText}>
+                <Text style={styles.headerName} numberOfLines={1}>
+                  {selectedConversation.displayName || selectedConversation.username}
+                </Text>
+                <Text style={styles.headerHandle} numberOfLines={1}>
+                  @{selectedConversation.username}
                 </Text>
               </View>
 
-              <Text style={styles.headerName}>
-                {selectedConversation.username}
-              </Text>
+              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Voice calls', 'Voice calling will be available in a future WorldLink update.')}>
+                <Ionicons name="call-outline" size={24} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.headerAction} onPress={() => Alert.alert('Video calls', 'Video calling will be available in a future WorldLink update.')}>
+                <Ionicons name="videocam-outline" size={26} color="#fff" />
+              </TouchableOpacity>
             </View>
 
             <FlatList
@@ -447,10 +469,68 @@ export default function MessagesScreen({ currentUserId }) {
               data={messages}
               keyExtractor={item => item.id}
               contentContainerStyle={styles.messageList}
-              renderItem={({ item }) => {
+              ListHeaderComponent={
+                <View style={styles.profileIntro}>
+                  <Avatar
+                    uri={selectedConversation.avatarUrl}
+                    label={selectedConversation.displayName || selectedConversation.username}
+                    size={124}
+                  />
+                  <Text style={styles.profileDisplayName}>
+                    {selectedConversation.displayName || selectedConversation.username}
+                  </Text>
+                  <Text style={styles.profileUsername}>
+                    @{selectedConversation.username}
+                  </Text>
+                  <Text style={styles.profileJoined}>
+                    {selectedConversation.joinedAt
+                      ? `WorldLink member · Joined ${new Date(selectedConversation.joinedAt).toLocaleDateString([], { month: 'short', year: 'numeric' })}`
+                      : 'WorldLink member'}
+                  </Text>
+                  <View style={styles.profileActions}>
+                    <TouchableOpacity
+                      style={styles.profileAction}
+                      onPress={() => Alert.alert('Profile', 'Profile viewing will be available in a future WorldLink update.')}
+                    >
+                      <Ionicons name="person-outline" size={23} color="#fff" />
+                      <Text style={styles.profileActionText}>Profile</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.profileAction}
+                      onPress={() => Alert.alert('Safety tips', 'Keep personal information private. Never share passwords or verification codes, and report messages that make you uncomfortable.')}
+                    >
+                      <Ionicons name="shield-checkmark-outline" size={23} color="#fff" />
+                      <Text style={styles.profileActionText}>Safety tips</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.profileAction}
+                      onPress={() => Alert.alert('Block account', 'Account blocking is not enabled yet in WorldLink.')}
+                    >
+                      <Ionicons name="ban-outline" size={23} color="#fff" />
+                      <Text style={styles.profileActionText}>Block</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <View style={styles.dayDivider}>
+                    <Text style={styles.dayDividerText}>MESSAGES</Text>
+                  </View>
+                </View>
+              }
+              renderItem={({ item, index }) => {
                 const mine = item.sender_id === currentUserId;
 
+                const previous = messages[index - 1];
+                const showDay = !previous ||
+                  new Date(previous.created_at).toDateString() !== new Date(item.created_at).toDateString();
+
                 return (
+                  <>
+                    {showDay && (
+                      <View style={styles.dayDivider}>
+                        <Text style={styles.dayDividerText}>
+                          {new Date(item.created_at).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase()}
+                        </Text>
+                      </View>
+                    )}
                   <View
                     style={[
                       styles.messageRow,
@@ -472,20 +552,38 @@ export default function MessagesScreen({ currentUserId }) {
                       </Text>
                     </View>
                   </View>
+                  </>
                 );
               }}
             />
 
             <View style={styles.inputContainer}>
+              <TouchableOpacity
+                style={styles.composerCamera}
+                onPress={() => Alert.alert('Camera', 'Photo sharing will be available in a future WorldLink update.')}
+              >
+                <Ionicons name="camera" size={25} color="#fff" />
+              </TouchableOpacity>
               <TextInput
                 style={styles.messageInput}
-                placeholder="Write a message..."
-                placeholderTextColor="#888"
+                placeholder="Message..."
+                placeholderTextColor="#999"
                 value={messageText}
                 onChangeText={setMessageText}
                 multiline
               />
-
+              <TouchableOpacity
+                style={styles.composerIcon}
+                onPress={() => Alert.alert('Attachments', 'Image sharing will be available in a future WorldLink update.')}
+              >
+                <Ionicons name="image-outline" size={25} color="#fff" />
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.composerIcon}
+                onPress={() => Alert.alert('Stickers', 'Stickers will be available in a future WorldLink update.')}
+              >
+                <Ionicons name="happy-outline" size={25} color="#fff" />
+              </TouchableOpacity>
               <TouchableOpacity
                 onPress={sendMessage}
                 disabled={!messageText.trim() || sending}
@@ -497,7 +595,7 @@ export default function MessagesScreen({ currentUserId }) {
                 {sending ? (
                   <ActivityIndicator color="#fff" />
                 ) : (
-                  <Ionicons name="send" size={21} color="#fff" />
+                  <Ionicons name="send" size={20} color="#fff" />
                 )}
               </TouchableOpacity>
             </View>
@@ -532,11 +630,7 @@ export default function MessagesScreen({ currentUserId }) {
                     style={styles.userRow}
                     onPress={() => openUserChat(user)}
                   >
-                    <View style={styles.avatar}>
-                      <Text style={styles.avatarText}>
-                        {user.username?.[0]?.toUpperCase() || '?'}
-                      </Text>
-                    </View>
+                    <Avatar uri={user.avatar_url} label={user.display_name || user.username} size={48} />
 
                     <Text style={styles.username}>
                       {user.username}
@@ -587,11 +681,7 @@ export default function MessagesScreen({ currentUserId }) {
                     loadMessages(item.id);
                   }}
                 >
-                  <View style={styles.avatar}>
-                    <Text style={styles.avatarText}>
-                      {item.username?.[0]?.toUpperCase() || '?'}
-                    </Text>
-                  </View>
+                  <Avatar uri={item.avatarUrl} label={item.displayName || item.username} size={54} />
 
                   <View style={styles.conversationInfo}>
                     <Text style={styles.username}>
@@ -616,6 +706,19 @@ export default function MessagesScreen({ currentUserId }) {
 }
 
 // Keeps content below the Android status bar
+function Avatar({ uri, label, size = 48 }) {
+  const initials = (label || '?').trim().slice(0, 1).toUpperCase();
+  return (
+    <View style={[styles.avatarFrame, { width: size, height: size, borderRadius: size / 2 }]}>
+      {uri ? (
+        <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2 }} />
+      ) : (
+        <Text style={[styles.avatarText, { fontSize: Math.max(16, size * 0.38) }]}>{initials}</Text>
+      )}
+    </View>
+  );
+}
+
 function SafeAreaWrapper({ children }) {
   return (
     <View style={styles.safeArea}>
@@ -832,5 +935,130 @@ const styles = StyleSheet.create({
   },
   disabledButton: {
     opacity: 0.45,
+  },
+  avatarFrame: {
+    backgroundColor: '#2c2c32',
+    borderWidth: 1,
+    borderColor: '#444',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  chatHeader: {
+    height: 66,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#292929',
+    backgroundColor: '#000',
+  },
+  chatHeaderText: {
+    flex: 1,
+    marginLeft: 10,
+  },
+  headerName: {
+    color: '#fff',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  headerHandle: {
+    color: '#aaa',
+    fontSize: 12,
+    marginTop: 2,
+  },
+  headerAction: {
+    width: 38,
+    height: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 5,
+  },
+  profileIntro: {
+    alignItems: 'center',
+    paddingTop: 28,
+    paddingBottom: 16,
+  },
+  profileDisplayName: {
+    color: '#fff',
+    fontSize: 19,
+    fontWeight: '700',
+    marginTop: 16,
+  },
+  profileUsername: {
+    color: '#aaa',
+    fontSize: 14,
+    marginTop: 5,
+  },
+  profileJoined: {
+    color: '#aaa',
+    fontSize: 13,
+    marginTop: 8,
+  },
+  profileActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    width: '100%',
+    marginTop: 22,
+    paddingHorizontal: 12,
+  },
+  profileAction: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 82,
+    paddingVertical: 8,
+  },
+  profileActionText: {
+    color: '#fff',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 7,
+  },
+  dayDivider: {
+    width: '100%',
+    alignItems: 'center',
+    marginVertical: 18,
+  },
+  dayDividerText: {
+    color: '#888',
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderTopWidth: 0.5,
+    borderTopColor: '#282828',
+    backgroundColor: '#080808',
+  },
+  composerCamera: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#6154f5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+  },
+  composerIcon: {
+    width: 31,
+    height: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 5,
+  },
+  messageInput: {
+    flex: 1,
+    maxHeight: 100,
+    minHeight: 43,
+    backgroundColor: '#242424',
+    borderRadius: 24,
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    color: '#fff',
+    fontSize: 15,
   },
 });
