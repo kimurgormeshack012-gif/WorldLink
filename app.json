@@ -1,10 +1,14 @@
+
+cd ~/WorldLink
+
+cat > app.json <<'EOF'
 {
   "expo": {
     "name": "WorldLink",
     "slug": "worldlink",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
-    "newArchEnabled": true
+    "userInterfaceStyle": "automatic"
   }
 }
+EOF
