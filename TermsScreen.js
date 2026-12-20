@@ -17,7 +17,7 @@ import { supabase } from './supabase';
 
 const TERMS_VERSION = '1.0';
 
-export default function TermsScreen({ navigation, onAccepted }) {
+export default function TermsScreen({ navigation, onAccepted, readOnly = false }) {
   const [accepted, setAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [declined, setDeclined] = useState(false);
@@ -260,68 +260,51 @@ export default function TermsScreen({ navigation, onAccepted }) {
           ))}
         </View>
 
-        <TouchableOpacity
-          activeOpacity={0.8}
-          style={styles.checkboxRow}
-          onPress={() => setAccepted(!accepted)}
-        >
-          <View
-            style={[
-              styles.checkbox,
-              accepted && styles.checkboxActive,
-            ]}
+        {readOnly ? (
+          <TouchableOpacity
+            style={styles.acceptButton}
+            onPress={() => navigation?.goBack?.()}
+            activeOpacity={0.85}
           >
-            {accepted && (
-              <Ionicons
-                name="checkmark"
-                size={18}
-                color="#FFFFFF"
-              />
-            )}
-          </View>
-
-          <Text style={styles.checkboxText}>
-            I have read and agree to the WorldLink Terms &
-            Conditions and Community Guidelines.
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.acceptButton,
-            (!accepted || loading) &&
-              styles.acceptButtonDisabled,
-          ]}
-          disabled={!accepted || loading}
-          onPress={saveAcceptance}
-          activeOpacity={0.85}
-        >
-          {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <>
-              <Text style={styles.acceptButtonText}>
-                Accept & Continue
+            <Text style={styles.acceptButtonText}>Done</Text>
+            <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+        ) : (
+          <>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              style={styles.checkboxRow}
+              onPress={() => setAccepted(!accepted)}
+            >
+              <View style={[styles.checkbox, accepted && styles.checkboxActive]}>
+                {accepted && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
+              </View>
+              <Text style={styles.checkboxText}>
+                I have read and agree to the WorldLink Terms & Conditions and Community Guidelines.
               </Text>
+            </TouchableOpacity>
 
-              <Ionicons
-                name="arrow-forward"
-                size={20}
-                color="#FFFFFF"
-              />
-            </>
-          )}
-        </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.acceptButton, (!accepted || loading) && styles.acceptButtonDisabled]}
+              disabled={!accepted || loading}
+              onPress={saveAcceptance}
+              activeOpacity={0.85}
+            >
+              {loading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <>
+                  <Text style={styles.acceptButtonText}>Accept & Continue</Text>
+                  <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+                </>
+              )}
+            </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.declineButton}
-          onPress={refuseTerms}
-          disabled={loading}
-        >
-          <Text style={styles.declineText}>
-            I Do Not Agree
-          </Text>
-        </TouchableOpacity>
+            <TouchableOpacity style={styles.declineButton} onPress={refuseTerms} disabled={loading}>
+              <Text style={styles.declineText}>I Do Not Agree</Text>
+            </TouchableOpacity>
+          </>
+        )}
 
         <Text style={styles.footer}>
           WorldLink • Community Guidelines • Version {TERMS_VERSION}
