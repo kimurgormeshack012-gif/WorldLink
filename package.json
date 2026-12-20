@@ -1,30 +1,43 @@
 {
-  "expo": {
-    "name": "WorldLink",
-    "slug": "worldlink",
-    "version": "1.0.0",
-    "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
-    "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#001B5E"
-    },
-    "plugins": [
-      "expo-video",
-      "expo-audio",
-      "expo-font",
-      "expo-asset",
-      "expo-secure-store"
-    ],
-    "android": {
-      "package": "com.worldlink.social"
-    },
-    "extra": {
-      "eas": {
-        "projectId": "55b67bb5-eddc-43e3-98b6-e76a30f11bec"
-      }
-    }
+  "name": "worldlink",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "prebuild:android": "expo prebuild --platform android",
+    "doctor": "expo-doctor"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "*",
+    "@react-native-async-storage/async-storage": "*",
+    "@supabase/supabase-js": "^2.90.0",
+    "base64-arraybuffer": "^1.0.2",
+    "expo": "~58.0.0",
+    "expo-asset": "*",
+    "expo-audio": "*",
+    "expo-av": "*",
+    "expo-clipboard": "*",
+    "expo-crypto": "*",
+    "expo-document-picker": "*",
+    "expo-file-system": "*",
+    "expo-font": "*",
+    "expo-image-picker": "*",
+    "expo-linear-gradient": "*",
+    "expo-local-authentication": "*",
+    "expo-secure-store": "*",
+    "expo-video": "*",
+    "react": "19.3.0",
+    "react-native": "0.88.0",
+    "react-native-agora": "4.6.4",
+    "react-native-url-polyfill": "^3.0.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "expo-doctor": "^1.19.0"
   }
 }
