@@ -22,6 +22,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from './supabase';
+import { VideoView, useVideoPlayer } from 'expo-video';
 
 const COLORS = {
   background: '#0B0918',
@@ -35,6 +36,57 @@ const COLORS = {
 };
 
 const STORY_GRADIENT = ['#FFB347', '#FF4081', '#9B5CFF'];
+
+function FeedPostVideo({ videoUrl }) {
+  const [muted, setMuted] = useState(true);
+  const [playing, setPlaying] = useState(false);
+  const player = useVideoPlayer({ uri: videoUrl }, instance => {
+    instance.loop = true;
+    instance.muted = true;
+  });
+
+  const togglePlayback = () => {
+    if (playing) {
+      player.pause();
+      setPlaying(false);
+    } else {
+      player.play();
+      setPlaying(true);
+    }
+  };
+
+  const toggleSound = () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    player.muted = nextMuted;
+    if (!playing) {
+      player.play();
+      setPlaying(true);
+    }
+  };
+
+  return (
+    <View style={styles.videoFrame}>
+      <VideoView
+        player={player}
+        style={styles.postVideo}
+        contentFit="cover"
+        nativeControls={false}
+      />
+      <TouchableOpacity style={styles.videoPlaybackOverlay} onPress={togglePlayback} activeOpacity={0.85}>
+        {!playing && <Ionicons name="play-circle" size={58} color="#fff" />}
+      </TouchableOpacity>
+      <TouchableOpacity
+        style={styles.soundToggle}
+        onPress={toggleSound}
+        accessibilityRole="button"
+        accessibilityLabel={muted ? 'Turn video sound on' : 'Mute video'}
+      >
+        <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={21} color="#fff" />
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 export default function HomeScreen({ navigation }) {
   const [posts, setPosts] = useState([]);
@@ -535,6 +587,39 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
+  const reportPost = async (post, reason) => {
+    if (!currentUserId) {
+      Alert.alert('Login required', 'Sign in to report content.');
+      return;
+    }
+
+    try {
+      const { error } = await supabase.from('content_reports').insert({
+        reporter_id: currentUserId,
+        post_id: post.id,
+        reason,
+      });
+      if (error) throw error;
+      Alert.alert('Report submitted', 'Thank you. WorldLink has received your report for review.');
+    } catch (error) {
+      Alert.alert('Could not submit report', error.message || 'Please try again later.');
+    }
+  };
+
+  const chooseReportReason = (post) => {
+    Alert.alert('Report post', 'Why are you reporting this post?', [
+      { text: 'Spam', onPress: () => reportPost(post, 'spam') },
+      { text: 'Harassment or bullying', onPress: () => reportPost(post, 'harassment') },
+      { text: 'Hate or abuse', onPress: () => reportPost(post, 'hate_or_abuse') },
+      { text: 'Violence or dangerous content', onPress: () => reportPost(post, 'violence_or_dangerous_content') },
+      { text: 'Sexual or exploitative content', onPress: () => reportPost(post, 'sexual_or_exploitative_content') },
+      { text: 'Scam or impersonation', onPress: () => reportPost(post, 'scam_or_impersonation') },
+      { text: 'Privacy violation', onPress: () => reportPost(post, 'privacy_violation') },
+      { text: 'Other', onPress: () => reportPost(post, 'other') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
   const copyPostLink = async (post) => {
     try {
       const link = `worldlink://post/${post.id}`;
@@ -734,6 +819,11 @@ export default function HomeScreen({ navigation }) {
                   text: 'Share',
                   onPress: () => sharePost(post),
                 },
+                {
+                  text: 'Report post',
+                  style: 'destructive',
+                  onPress: () => chooseReportReason(post),
+                },
                 { text: 'Cancel', style: 'cancel' },
               ])
             }
@@ -759,17 +849,7 @@ export default function HomeScreen({ navigation }) {
         )}
 
         {!!mediaUrl && isVideo && (
-          <TouchableOpacity
-            style={styles.videoPreview}
-            onPress={() => openScreen('Reels')}
-          >
-            <Ionicons
-              name="play-circle"
-              size={55}
-              color="#fff"
-            />
-            <Text style={styles.videoText}>Open video</Text>
-          </TouchableOpacity>
+          <FeedPostVideo key={post.id} videoUrl={mediaUrl} />
         )}
 
         <View style={styles.engagementCounts}>
@@ -1558,8 +1638,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
     borderRadius: 17,
-    padding: 16,
-    marginBottom: 14,
+    padding: 12,
+    marginBottom: 10,
   },
 
   postHeader: {
@@ -1597,25 +1677,48 @@ const styles = StyleSheet.create({
 
   postMedia: {
     width: '100%',
-    height: 280,
+    height: 360,
     borderRadius: 12,
-    marginTop: 15,
+    marginTop: 13,
     backgroundColor: '#29233D',
   },
 
-  videoPreview: {
-    height: 180,
-    marginTop: 15,
+  videoFrame: {
+    width: '100%',
+    height: 380,
+    marginTop: 13,
     borderRadius: 12,
-    backgroundColor: '#29233D',
-    justifyContent: 'center',
+    overflow: 'hidden',
+    backgroundColor: '#000',
+  },
+
+  postVideo: {
+    width: '100%',
+    height: '100%',
+  },
+
+  videoPlaybackOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     alignItems: 'center',
+    justifyContent: 'center',
   },
 
-  videoText: {
-    color: '#fff',
-    marginTop: 7,
-    fontWeight: 'bold',
+  soundToggle: {
+    position: 'absolute',
+    right: 12,
+    bottom: 12,
+    width: 42,
+    height: 42,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.68)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.25)',
   },
 
   engagementCounts: {
