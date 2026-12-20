@@ -34,6 +34,7 @@ import BuydataScreen from './BuydataScreen';
 import SecurityScreen from './SecurityScreen';
 import ActivityScreen from './ActivityScreen';
 import AdminVerificationScreen from './AdminVerificationScreen';
+import TermsScreen from './TermsScreen';
 
 const C = {
   background: '#080D20',
@@ -544,6 +545,9 @@ export default function App() {
       case 'AdminVerification':
         return <AdminVerificationScreen navigation={navigation} />;
 
+      case 'Terms':
+        return <TermsScreen navigation={navigation} readOnly />;
+
       case 'Activity':
         return (
           <ActivityScreen
@@ -737,7 +741,8 @@ export default function App() {
         tab !== 'Notifications' &&
         tab !== 'Security' &&
         tab !== 'AdminVerification' &&
-        tab !== 'Menu' && (
+        tab !== 'Menu' &&
+        tab !== 'Terms' && (
           <BottomNavigation />
         )}
 
