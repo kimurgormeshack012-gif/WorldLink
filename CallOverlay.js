@@ -61,6 +61,7 @@ export default function CallOverlay({ conversationId, callType = 'video', peerNa
         await engine.initialize({ appId: tokenData.appId });
         engine.setChannelProfile(ChannelProfileType.ChannelProfileCommunication);
         engine.enableAudio();
+        engine.setDefaultAudioRouteToSpeakerphone(true);
 
         if (callType === 'video') {
           engine.enableVideo();
