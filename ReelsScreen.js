@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
+  Dimensions,
   TouchableOpacity,
   TextInput,
   FlatList,
@@ -36,7 +37,7 @@ function ReelVideo({ videoUrl }) {
     <VideoView
       player={player}
       style={styles.video}
-      contentFit="cover"
+      contentFit="contain"
       nativeControls
     />
   );
@@ -391,13 +392,14 @@ const styles = StyleSheet.create({
   },
 
   reelContainer: {
-    backgroundColor: '#111A33',
+    width: '100%',
+    backgroundColor: '#050914',
     marginBottom: 15,
   },
 
   video: {
     width: '100%',
-    height: 480,
+    height: Math.min(760, Math.round(Dimensions.get('window').height * 0.76)),
     backgroundColor: '#000',
   },
 
