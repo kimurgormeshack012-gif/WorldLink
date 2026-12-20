@@ -9,7 +9,7 @@ import { supabase } from './supabase';
 
 function DiscoverVideo({ uri }) {
   const player = useVideoPlayer({ uri }, player => { player.muted = true; player.loop = true; });
-  return <VideoView player={player} style={styles.postMedia} contentFit="cover" nativeControls={false} />;
+  return <VideoView player={player} style={styles.postMedia} contentFit="cover" nativeControls />;
 }
 
 export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }) {
@@ -124,13 +124,13 @@ export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }
           </View>
         )}
 
-        <TouchableOpacity style={styles.postFooter} onPress={() => onOpenPost?.(item)}>
+        <View style={styles.postFooter}>
           <Ionicons name="globe-outline" size={17} color="#4D91FF" />
           <Text style={styles.footerText}>Discover on WorldLink</Text>
           <View style={{ flex: 1 }} />
           <Ionicons name="chatbubble-outline" size={17} color="#929bb5" />
           <Text style={styles.footerText}>Open</Text>
-        </TouchableOpacity>
+        </View>
       </View>
     );
   };
