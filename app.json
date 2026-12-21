@@ -8,11 +8,18 @@
     "userInterfaceStyle": "automatic",
     "scheme": "worldlink",
     "icon": "./assets/icon.png",
+
+    "updates": {
+      "enabled": false,
+      "checkAutomatically": "NEVER"
+    },
+
     "splash": {
       "image": "./assets/splash.png",
       "resizeMode": "contain",
       "backgroundColor": "#061B55"
     },
+
     "android": {
       "package": "com.worldlink.social",
       "versionCode": 1,
@@ -27,6 +34,7 @@
         "android.permission.VIBRATE"
       ]
     },
+
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
@@ -35,6 +43,7 @@
         "NSPhotoLibraryUsageDescription": "WorldLink needs access to your photo library so you can share images and videos."
       }
     },
+
     "plugins": [
       "expo-video",
       "expo-audio",
