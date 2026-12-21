@@ -1,0 +1,85 @@
+{
+  "name": "worldlink",
+  "version": "1.0.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "prebuild:android": "expo prebuild --platform android",
+    "doctor": "expo-doctor"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "dependencies": {
+<<<<<<< Updated upstream
+    "@expo/vector-icons": "*",
+    "@react-native-async-storage/async-storage": "*",
+    "@supabase/supabase-js": "^2.90.0",
+    "base64-arraybuffer": "^1.0.2",
+    "expo": "~58.1.4",
+    "expo-asset": "*",
+    "expo-audio": "*",
+    "expo-av": "*",
+    "expo-clipboard": "*",
+    "expo-crypto": "*",
+    "expo-document-picker": "*",
+    "expo-file-system": "*",
+    "expo-font": "*",
+    "expo-image-picker": "*",
+    "expo-linear-gradient": "*",
+    "expo-local-authentication": "*",
+    "expo-secure-store": "*",
+    "expo-video": "*",
+    "react": "19.3.0",
+    "react-native": "0.88.0",
+    "react-native-agora": "4.6.4",
+    "react-native-url-polyfill": "^3.0.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.0",
+    "expo-doctor": "^1.19.0"
+=======
+    "@expo/vector-icons": "^15.0.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.120.1",
+    "base64-arraybuffer": "^1.0.2",
+    "dotenv": "^16.4.7",
+    "expo": "~58.1.4",
+    "expo-asset": "~58.0.21",
+    "expo-audio": "~58.0.12",
+    "expo-clipboard": "~58.0.4",
+    "expo-crypto": "~58.0.9",
+    "expo-document-picker": "~58.0.5",
+    "expo-file-system": "~58.0.18",
+    "expo-font": "~58.0.12",
+    "expo-image-picker": "~58.0.10",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-local-authentication": "~58.0.3",
+    "expo-location": "~58.0.24",
+    "expo-media-library": "~58.0.15",
+    "expo-notifications": "~58.1.12",
+    "expo-secure-store": "~58.0.4",
+    "expo-video": "~58.0.14",
+    "express": "^4.21.2",
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-url-polyfill": "^4.0.0",
+    "undefined": "/data/data/com.termux/files/home/WorldLink"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3"
+  },
+  "expo": {
+    "doctor": {
+      "reactNativeDirectoryCheck": {
+        "exclude": [
+          "expo-av"
+        ]
+      }
+    }
+>>>>>>> Stashed changes
+  }
+}
