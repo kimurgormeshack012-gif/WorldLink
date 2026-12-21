@@ -49,12 +49,11 @@ export default function TermsScreen({ navigation, onAccepted, readOnly = false }
         'Content that promotes hatred, discrimination or abuse against individuals or groups is prohibited.',
     },
     {
-      title: '6. Privacy and Personal Information',
-      text:
-        'Do not publish another person’s private information, images or personal conversations without appropriate permission. Respect everyone's privacy.',
-    },
-    {
-      title: '7. Fraud and Impersonation',
+  title: '6. Privacy and Personal Information',
+  text: "Do not publish another person's private information, images or personal conversations without appropriate permission. Respect everyone's privacy.",
+},
+{
+  title: '7. Fraud and Impersonation',
       text:
         'Scams, fraudulent transactions, impersonation, misleading identities and attempts to steal another person’s information are prohibited.',
     },
