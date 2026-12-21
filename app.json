@@ -11,11 +11,6 @@
       "enabled": false,
       "checkAutomatically": "NEVER"
     },
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#061B55"
-    },
     "android": {
       "package": "com.worldlink.social",
       "versionCode": 1,
@@ -45,7 +40,15 @@
       "expo-audio",
       "expo-font",
       "expo-asset",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "backgroundColor": "#061B55",
+          "imageWidth": 200
+        }
+      ]
     ],
     "extra": {
       "eas": {
