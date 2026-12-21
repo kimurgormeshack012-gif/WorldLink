@@ -1,9 +1,5 @@
 
-import React, {
-  useEffect,
-  useState,
-  useCallback,
-} from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 
 import {
   View,
@@ -18,9 +14,12 @@ import {
   Alert,
   StatusBar,
   ScrollView,
+  SafeAreaView,
+  Linking,
 } from 'react-native';
 
 import { VideoView, useVideoPlayer } from 'expo-video';
+
 import {
   useAudioPlayer,
   useAudioPlayerStatus,
@@ -34,10 +33,10 @@ import { supabase } from './supabase';
 
 const BUCKET = 'worldlink-stories';
 const AUDIO_BUCKET = 'worldlink-audio';
-
 const STORY_DURATION = 24 * 60 * 60 * 1000;
+const MUSIC_SEARCH_URL = 'https://itunes.apple.com/search';
 
-// Video player
+// VIDEO PLAYER
 function StoryVideo({ uri }) {
   const player = useVideoPlayer(uri, (player) => {
     player.loop = true;
@@ -54,8 +53,8 @@ function StoryVideo({ uri }) {
   );
 }
 
-// Audio player
-function AudioPreview({ uri, onStop }) {
+// AUDIO PLAYER
+function AudioPreview({ uri, title, onStop }) {
   const player = useAudioPlayer(uri);
   const status = useAudioPlayerStatus(player);
 
@@ -67,10 +66,14 @@ function AudioPreview({ uri, onStop }) {
 
   return (
     <View style={styles.audioPreview}>
-      <Ionicons name="musical-notes" size={25} color="#0095f6" />
+      <Ionicons
+        name="musical-notes"
+        size={25}
+        color="#55A5FF"
+      />
 
       <Text style={styles.audioName} numberOfLines={1}>
-        {status.isLoaded ? 'Audio ready' : 'Loading audio...'}
+        {title || 'Audio'}
       </Text>
 
       <TouchableOpacity
@@ -85,42 +88,52 @@ function AudioPreview({ uri, onStop }) {
         <Ionicons
           name={status.playing ? 'pause-circle' : 'play-circle'}
           size={34}
-          color="#0095f6"
+          color="#55A5FF"
         />
       </TouchableOpacity>
 
-      <TouchableOpacity
-        onPress={() => {
-          player.pause();
-          onStop();
-        }}
-      >
-        <Ionicons name="close-circle" size={25} color="#aaa" />
-      </TouchableOpacity>
+      {onStop && (
+        <TouchableOpacity
+          onPress={() => {
+            player.pause();
+            onStop();
+          }}
+        >
+          <Ionicons
+            name="close-circle"
+            size={25}
+            color="#aaa"
+          />
+        </TouchableOpacity>
+      )}
     </View>
   );
 }
 
-// Main Stories screen
-export default function StoriesScreen() {
+// MAIN STORIES SCREEN
+export default function StoriesScreen({ currentUserId, navigation }) {
   const [stories, setStories] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [audioUploading, setAudioUploading] = useState(false);
 
   const [caption, setCaption] = useState('');
+
+  const [audioUri, setAudioUri] = useState(null);
+  const [audioName, setAudioName] = useState('');
+
+  const [musicSearch, setMusicSearch] = useState('');
+  const [musicResults, setMusicResults] = useState([]);
+  const [musicLoading, setMusicLoading] = useState(false);
+  const [musicError, setMusicError] = useState('');
+  const [selectedTrack, setSelectedTrack] = useState(null);
 
   const [viewerVisible, setViewerVisible] = useState(false);
   const [selectedStory, setSelectedStory] = useState(null);
 
-  const [audioUri, setAudioUri] = useState(null);
-  const [audioName, setAudioName] = useState('');
-  const [audioUploading, setAudioUploading] = useState(false);
-
-  const [musicSearch, setMusicSearch] = useState('');
-
-  // Load stories
+  // LOAD STORIES
   const loadStories = useCallback(async () => {
     try {
       const { data: userData, error: userError } =
@@ -146,7 +159,6 @@ export default function StoriesScreen() {
       if (error) throw error;
 
       setStories(data || []);
-
     } catch (error) {
       console.log('Stories loading error:', error.message);
       Alert.alert('Stories', error.message);
@@ -155,7 +167,7 @@ export default function StoriesScreen() {
     }
   }, []);
 
-  // Realtime updates
+  // REALTIME UPDATES
   useEffect(() => {
     loadStories();
 
@@ -168,9 +180,7 @@ export default function StoriesScreen() {
           schema: 'public',
           table: 'stories',
         },
-        () => {
-          loadStories();
-        }
+        () => loadStories()
       )
       .subscribe();
 
@@ -179,106 +189,60 @@ export default function StoriesScreen() {
     };
   }, [loadStories]);
 
-  // Select photo or video
-  const uploadStory = async () => {
-    if (!currentUser) {
-      Alert.alert('Login required', 'Please sign in first.');
+  // SEARCH MUSIC CATALOGUE
+  const searchMusic = async () => {
+    const term = musicSearch.trim();
+
+    if (!term) {
+      Alert.alert('Music', 'Enter a song or artist name.');
       return;
     }
 
+    setMusicLoading(true);
+    setMusicError('');
+    setMusicResults([]);
+
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      const url =
+        MUSIC_SEARCH_URL +
+        '?term=' + encodeURIComponent(term) +
+        '&media=music&entity=song&limit=20&country=KE';
 
-      if (!permission.granted) {
-        Alert.alert(
-          'Permission required',
-          'Allow access to your photos and videos.'
-        );
-        return;
-      }
-
-      const result =
-        await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ['images', 'videos'],
-          allowsEditing: true,
-          quality: 0.8,
-          videoMaxDuration: 60,
-        });
-
-      if (result.canceled || !result.assets?.length) return;
-
-      const asset = result.assets[0];
-
-      setUploading(true);
-
-      const isVideo = asset.type === 'video';
-
-      const extension = isVideo
-        ? (asset.fileName?.split('.').pop() || 'mp4')
-        : (asset.fileName?.split('.').pop() || 'jpg');
-
-      const contentType = asset.mimeType ||
-        (isVideo ? 'video/mp4' : 'image/jpeg');
-
-      const fileName =
-        `${currentUser.id}/${Date.now()}.${extension}`;
-
-      const response = await fetch(asset.uri);
+      const response = await fetch(url);
 
       if (!response.ok) {
-        throw new Error('Could not read selected media.');
+        throw new Error('Music catalogue is unavailable.');
       }
 
-      const fileData = await response.arrayBuffer();
+      const data = await response.json();
 
-      const { error: uploadError } = await supabase.storage
-        .from(BUCKET)
-        .upload(fileName, fileData, {
-          contentType,
-          upsert: false,
-        });
+      const tracks = (data.results || []).filter(
+        item => item.trackId && item.trackName && item.artistName
+      );
 
-      if (uploadError) throw uploadError;
+      setMusicResults(tracks);
 
-      const { data: publicData } = supabase.storage
-        .from(BUCKET)
-        .getPublicUrl(fileName);
-
-      const { error: insertError } = await supabase
-        .from('stories')
-        .insert({
-          user_id: currentUser.id,
-          media_url: publicData.publicUrl,
-          media_type: isVideo ? 'video' : 'photo',
-          caption: caption.trim(),
-          audio_url: null,
-          audio_name: null,
-          expires_at: new Date(
-            Date.now() + STORY_DURATION
-          ).toISOString(),
-        });
-
-      if (insertError) {
-        await supabase.storage.from(BUCKET).remove([fileName]);
-        throw insertError;
+      if (!tracks.length) {
+        setMusicError('No tracks found. Try another search.');
       }
-
-      setCaption('');
-
-      Alert.alert('Success', 'Your story is now live!');
-
-      await loadStories();
-
     } catch (error) {
-      console.log('Story upload error:', error.message);
-      Alert.alert('Upload failed', error.message);
+      setMusicError(error.message);
     } finally {
-      setUploading(false);
+      setMusicLoading(false);
     }
   };
 
-  // Select personal audio
+  // SELECT CATALOGUE TRACK
+  const selectTrack = (track) => {
+    setSelectedTrack(track);
+
+    Alert.alert(
+      'Music selected',
+      `${track.trackName} by ${track.artistName}\n\nYou can listen to the available preview. Catalogue previews cannot be republished as your own uploaded audio.`
+    );
+  };
+
+  // PICK PERSONAL AUDIO
   const pickAudio = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
@@ -293,15 +257,18 @@ export default function StoriesScreen() {
 
       setAudioUri(asset.uri);
       setAudioName(asset.name || 'My original audio');
-
     } catch (error) {
       Alert.alert('Audio selection failed', error.message);
     }
   };
 
-  // Upload audio to Supabase
+  // UPLOAD PERSONAL AUDIO
   const uploadAudio = async () => {
-    if (!currentUser || !audioUri) return;
+    if (!currentUser || !audioUri) return null;
+
+    if (audioUri.startsWith('https://')) {
+      return audioUri;
+    }
 
     try {
       setAudioUploading(true);
@@ -315,7 +282,7 @@ export default function StoriesScreen() {
       const audioData = await response.arrayBuffer();
 
       const extension =
-        audioName.split('.').pop()?.toLowerCase() || 'mp3';
+        audioName.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase() || 'mp3';
 
       const mimeTypes = {
         mp3: 'audio/mpeg',
@@ -325,16 +292,14 @@ export default function StoriesScreen() {
         ogg: 'audio/ogg',
       };
 
-      const contentType =
-        mimeTypes[extension] || 'application/octet-stream';
-
       const fileName =
         `${currentUser.id}/${Date.now()}.${extension}`;
 
       const { error } = await supabase.storage
         .from(AUDIO_BUCKET)
         .upload(fileName, audioData, {
-          contentType,
+          contentType:
+            mimeTypes[extension] || 'application/octet-stream',
           upsert: false,
         });
 
@@ -346,27 +311,158 @@ export default function StoriesScreen() {
 
       setAudioUri(data.publicUrl);
 
-      Alert.alert('Success', 'Your audio is ready to use.');
-
+      return data.publicUrl;
     } catch (error) {
       Alert.alert('Audio upload failed', error.message);
+      throw error;
     } finally {
       setAudioUploading(false);
     }
   };
 
-  // Open story
+  // UPLOAD PHOTO OR VIDEO STORY
+  const uploadStory = async () => {
+    if (!currentUser) {
+      Alert.alert('Login required', 'Please sign in first.');
+      return;
+    }
+
+    if (uploading || audioUploading) return;
+
+    let mediaPath = null;
+    let audioPath = null;
+
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          'Permission required',
+          'Allow access to your photos and videos.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsEditing: true,
+        quality: 0.8,
+        videoMaxDuration: 60,
+      });
+
+      if (result.canceled || !result.assets?.length) return;
+
+      setUploading(true);
+
+      const asset = result.assets[0];
+      const isVideo = asset.type === 'video';
+
+      const extension = (
+        asset.fileName?.split('.').pop() ||
+        (isVideo ? 'mp4' : 'jpg')
+      ).toLowerCase();
+
+      const contentType =
+        asset.mimeType ||
+        (isVideo ? 'video/mp4' : 'image/jpeg');
+
+      mediaPath =
+        `${currentUser.id}/${Date.now()}.${extension}`;
+
+      const response = await fetch(asset.uri);
+
+      if (!response.ok) {
+        throw new Error('Could not read selected media.');
+      }
+
+      const fileData = await response.arrayBuffer();
+
+      const { error: uploadError } = await supabase.storage
+        .from(BUCKET)
+        .upload(mediaPath, fileData, {
+          contentType,
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicData } = supabase.storage
+        .from(BUCKET)
+        .getPublicUrl(mediaPath);
+
+      // Upload personal audio when selected.
+      let finalAudioUrl = null;
+
+      if (audioUri) {
+        finalAudioUrl = await uploadAudio();
+
+        if (finalAudioUrl) {
+          audioPath = finalAudioUrl
+            .split(`/${AUDIO_BUCKET}/`)[1]
+            ?.split('?')[0];
+        }
+      }
+
+      const { error: insertError } = await supabase
+        .from('stories')
+        .insert({
+          user_id: currentUser.id,
+          media_url: publicData.publicUrl,
+          media_type: isVideo ? 'video' : 'photo',
+          caption: caption.trim(),
+          audio_url: finalAudioUrl,
+          audio_name: finalAudioUrl ? audioName : null,
+          expires_at: new Date(
+            Date.now() + STORY_DURATION
+          ).toISOString(),
+        });
+
+      if (insertError) throw insertError;
+
+      setCaption('');
+      setAudioUri(null);
+      setAudioName('');
+      setSelectedTrack(null);
+      setMusicResults([]);
+
+      Alert.alert('Success', 'Your story is now live!');
+
+      await loadStories();
+    } catch (error) {
+      console.log('Story upload error:', error.message);
+
+      if (mediaPath) {
+        await supabase.storage
+          .from(BUCKET)
+          .remove([mediaPath]);
+      }
+
+      if (audioPath) {
+        await supabase.storage
+          .from(AUDIO_BUCKET)
+          .remove([decodeURIComponent(audioPath)]);
+      }
+
+      Alert.alert('Upload failed', error.message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // OPEN STORY
   const openStory = (story) => {
     setSelectedStory(story);
     setViewerVisible(true);
   };
 
+  // CLOSE STORY
   const closeStory = () => {
     setViewerVisible(false);
     setSelectedStory(null);
   };
 
-  // Delete story
+  // DELETE STORY
   const deleteStory = async () => {
     if (
       !selectedStory ||
@@ -377,14 +473,21 @@ export default function StoriesScreen() {
       'Delete story',
       'Are you sure you want to delete this story?',
       [
-        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
             try {
-              const fileName = selectedStory.media_url
+              const mediaPath = selectedStory.media_url
                 .split(`/${BUCKET}/`)[1]
+                ?.split('?')[0];
+
+              const audioPath = selectedStory.audio_url
+                ?.split(`/${AUDIO_BUCKET}/`)[1]
                 ?.split('?')[0];
 
               const { error } = await supabase
@@ -395,15 +498,20 @@ export default function StoriesScreen() {
 
               if (error) throw error;
 
-              if (fileName) {
+              if (mediaPath) {
                 await supabase.storage
                   .from(BUCKET)
-                  .remove([decodeURIComponent(fileName)]);
+                  .remove([decodeURIComponent(mediaPath)]);
+              }
+
+              if (audioPath) {
+                await supabase.storage
+                  .from(AUDIO_BUCKET)
+                  .remove([decodeURIComponent(audioPath)]);
               }
 
               closeStory();
               await loadStories();
-
             } catch (error) {
               Alert.alert('Delete failed', error.message);
             }
@@ -413,7 +521,7 @@ export default function StoriesScreen() {
     );
   };
 
-  // Group stories
+  // GROUP STORIES
   const groupedStories = Object.values(
     stories.reduce((groups, story) => {
       if (!groups[story.user_id]) {
@@ -437,9 +545,9 @@ export default function StoriesScreen() {
     group => group.user_id !== currentUser?.id
   );
 
+  // STORY CIRCLES
   const renderStory = ({ item }) => {
     const latestStory = item.stories[0];
-
     const isMine = item.user_id === currentUser?.id;
 
     return (
@@ -470,16 +578,14 @@ export default function StoriesScreen() {
   if (loading) {
     return (
       <View style={styles.center}>
-        <ActivityIndicator size="large" color="#0095f6" />
-        <Text style={styles.loadingText}>
-          Loading stories...
-        </Text>
+        <ActivityIndicator size="large" color="#55A5FF" />
+        <Text style={styles.loadingText}>Loading stories...</Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <SafeAreaView style={styles.container}>
       <StatusBar barStyle="light-content" />
 
       <View style={styles.header}>
@@ -494,8 +600,7 @@ export default function StoriesScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-
-        {/* Story composer */}
+        {/* STORY COMPOSER */}
         <View style={styles.uploadBox}>
           <Text style={styles.uploadTitle}>
             Share a story
@@ -508,35 +613,136 @@ export default function StoriesScreen() {
             value={caption}
             onChangeText={setCaption}
             maxLength={300}
+            multiline
           />
 
-          {/* Music search interface */}
+          {/* VISUAL MUSIC CAPTION */}
+          <View style={styles.musicCaption}>
+            <Ionicons
+              name="musical-notes"
+              size={22}
+              color="#55A5FF"
+            />
+
+            <Text style={styles.musicCaptionText}>
+              Keep the Music Coming
+            </Text>
+          </View>
+
+          {/* MUSIC CATALOGUE */}
           <View style={styles.musicBox}>
             <View style={styles.musicHeading}>
               <Ionicons
                 name="musical-notes"
                 size={22}
-                color="#0095f6"
+                color="#55A5FF"
               />
 
               <Text style={styles.musicTitle}>
-                Add music
+                Music catalogue
               </Text>
             </View>
 
-            <TextInput
-              style={styles.input}
-              placeholder="Search songs by title or artist..."
-              placeholderTextColor="#888"
-              value={musicSearch}
-              onChangeText={setMusicSearch}
-            />
+            <View style={styles.searchRow}>
+              <TextInput
+                style={styles.musicInput}
+                placeholder="Search songs or artists..."
+                placeholderTextColor="#888"
+                value={musicSearch}
+                onChangeText={setMusicSearch}
+                onSubmitEditing={searchMusic}
+                returnKeyType="search"
+              />
+
+              <TouchableOpacity
+                style={styles.searchButton}
+                onPress={searchMusic}
+                disabled={musicLoading}
+              >
+                <Ionicons
+                  name="search"
+                  size={20}
+                  color="#fff"
+                />
+              </TouchableOpacity>
+            </View>
+
+            {musicLoading && (
+              <ActivityIndicator
+                color="#55A5FF"
+                style={{ margin: 12 }}
+              />
+            )}
+
+            {!!musicError && (
+              <Text style={styles.musicInfo}>
+                {musicError}
+              </Text>
+            )}
+
+            {selectedTrack && (
+              <View style={styles.selectedTrack}>
+                <Ionicons
+                  name="checkmark-circle"
+                  color="#55A5FF"
+                  size={21}
+                />
+
+                <Text style={styles.selectedTrackText}>
+                  {selectedTrack.trackName} — {selectedTrack.artistName}
+                </Text>
+              </View>
+            )}
+
+            {musicResults.map(track => (
+              <View
+                key={String(track.trackId)}
+                style={styles.trackRow}
+              >
+                <Image
+                  source={{ uri: track.artworkUrl100 }}
+                  style={styles.trackArtwork}
+                />
+
+                <View style={styles.trackInfo}>
+                  <Text style={styles.trackName} numberOfLines={1}>
+                    {track.trackName}
+                  </Text>
+
+                  <Text style={styles.trackArtist} numberOfLines={1}>
+                    {track.artistName}
+                  </Text>
+
+                  <View style={styles.trackActions}>
+                    {track.previewUrl && (
+                      <TouchableOpacity
+                        onPress={() => Linking.openURL(track.previewUrl)}
+                      >
+                        <Text style={styles.trackAction}>
+                          <Ionicons name="play" size={13} />
+                          {' '}Preview
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+
+                    <TouchableOpacity
+                      onPress={() => selectTrack(track)}
+                    >
+                      <Text style={styles.trackAction}>
+                        Select
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              </View>
+            ))}
 
             <Text style={styles.musicInfo}>
-              Online music search will be connected to a licensed
-              music catalog.
+              Catalogue previews are for listening. Use audio
+              you own or are licensed to upload in published stories.
             </Text>
 
+            {/* PERSONAL AUDIO */}
             <TouchableOpacity
               style={styles.audioButton}
               onPress={pickAudio}
@@ -561,32 +767,23 @@ export default function StoriesScreen() {
                 <AudioPreview
                   key={audioUri}
                   uri={audioUri}
-                  onStop={() => setAudioUri(null)}
+                  title={audioName}
+                  onStop={() => {
+                    setAudioUri(null);
+                    setAudioName('');
+                  }}
                 />
-
-                <TouchableOpacity
-                  style={styles.audioUploadButton}
-                  onPress={uploadAudio}
-                  disabled={audioUploading}
-                >
-                  {audioUploading ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.buttonText}>
-                      Upload audio
-                    </Text>
-                  )}
-                </TouchableOpacity>
               </>
             )}
           </View>
 
+          {/* PUBLISH STORY */}
           <TouchableOpacity
             style={styles.uploadButton}
             onPress={uploadStory}
-            disabled={uploading}
+            disabled={uploading || audioUploading}
           >
-            {uploading ? (
+            {uploading || audioUploading ? (
               <ActivityIndicator color="#fff" />
             ) : (
               <>
@@ -604,7 +801,7 @@ export default function StoriesScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Story circles */}
+        {/* STORY CIRCLES */}
         <View style={styles.storiesContainer}>
           <FlatList
             horizontal
@@ -672,7 +869,7 @@ export default function StoriesScreen() {
                 <Ionicons
                   name="musical-notes"
                   size={19}
-                  color="#0095f6"
+                  color="#55A5FF"
                 />
               )}
             </TouchableOpacity>
@@ -680,7 +877,7 @@ export default function StoriesScreen() {
         </View>
       </ScrollView>
 
-      {/* Story viewer */}
+      {/* STORY VIEWER */}
       <Modal
         visible={viewerVisible}
         animationType="fade"
@@ -740,17 +937,18 @@ export default function StoriesScreen() {
                 <AudioPreview
                   key={selectedStory.audio_url}
                   uri={selectedStory.audio_url}
-                  onStop={() => {}}
+                  title={selectedStory.audio_name}
                 />
               )}
             </>
           )}
         </View>
       </Modal>
-    </View>
+    </SafeAreaView>
   );
 }
 
+// STYLES
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -802,11 +1000,30 @@ const styles = StyleSheet.create({
     color: '#fff',
     padding: 12,
     marginBottom: 12,
+    minHeight: 48,
+  },
+
+  musicCaption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#172B45',
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+    gap: 9,
+  },
+
+  musicCaptionText: {
+    color: '#55A5FF',
+    fontSize: 15,
+    fontWeight: '800',
+    letterSpacing: 0.5,
   },
 
   uploadButton: {
     backgroundColor: '#0095f6',
-    padding: 12,
+    padding: 13,
     borderRadius: 9,
     flexDirection: 'row',
     justifyContent: 'center',
@@ -840,10 +1057,90 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
   },
 
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#292929',
+    borderRadius: 9,
+    marginBottom: 10,
+  },
+
+  musicInput: {
+    flex: 1,
+    color: '#fff',
+    padding: 12,
+  },
+
+  searchButton: {
+    backgroundColor: '#1769d2',
+    padding: 12,
+    borderRadius: 9,
+    marginRight: 4,
+  },
+
   musicInfo: {
     color: '#aaa',
+    fontSize: 11,
+    lineHeight: 17,
+    marginVertical: 10,
+  },
+
+  selectedTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 10,
+    backgroundColor: '#172B45',
+    borderRadius: 9,
+  },
+
+  selectedTrackText: {
+    flex: 1,
+    color: '#fff',
     fontSize: 12,
-    marginBottom: 12,
+  },
+
+  trackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#333',
+  },
+
+  trackArtwork: {
+    width: 48,
+    height: 48,
+    borderRadius: 7,
+  },
+
+  trackInfo: {
+    flex: 1,
+  },
+
+  trackName: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: 'bold',
+  },
+
+  trackArtist: {
+    color: '#aaa',
+    fontSize: 11,
+    marginTop: 3,
+  },
+
+  trackActions: {
+    flexDirection: 'row',
+    gap: 18,
+    marginTop: 7,
+  },
+
+  trackAction: {
+    color: '#55A5FF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
 
   audioButton: {
@@ -854,14 +1151,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-  },
-
-  audioUploadButton: {
-    backgroundColor: '#0095f6',
-    padding: 11,
-    borderRadius: 9,
-    alignItems: 'center',
-    marginTop: 10,
   },
 
   selectedAudio: {
@@ -887,6 +1176,7 @@ const styles = StyleSheet.create({
 
   storiesContainer: {
     paddingVertical: 15,
+    paddingHorizontal: 12,
   },
 
   storyItem: {
@@ -899,8 +1189,8 @@ const styles = StyleSheet.create({
     width: 66,
     height: 66,
     borderRadius: 33,
-    borderWidth: 2,
-    borderColor: '#e1306c',
+    borderWidth: 3,
+    borderColor: '#55A5FF',
     padding: 3,
   },
 
@@ -912,18 +1202,20 @@ const styles = StyleSheet.create({
 
   addBadge: {
     position: 'absolute',
+    bottom: -3,
     right: -3,
-    bottom: -2,
     backgroundColor: '#0095f6',
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: '#080808',
+    borderRadius: 15,
+    width: 23,
+    height: 23,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 
   storyName: {
     color: '#fff',
     fontSize: 11,
-    marginTop: 6,
+    marginTop: 7,
   },
 
   emptyText: {
@@ -933,8 +1225,10 @@ const styles = StyleSheet.create({
 
   sectionHeader: {
     flexDirection: 'row',
-    padding: 15,
+    justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 25,
+    marginBottom: 12,
   },
 
   sectionTitle: {
@@ -944,33 +1238,37 @@ const styles = StyleSheet.create({
   },
 
   count: {
-    color: '#aaa',
-    marginLeft: 8,
+    color: '#55A5FF',
+    fontWeight: 'bold',
   },
 
   storyRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    padding: 12,
-    borderBottomWidth: 0.5,
-    borderBottomColor: '#292929',
-    gap: 12,
+    backgroundColor: '#181818',
+    padding: 10,
+    borderRadius: 10,
+    marginBottom: 9,
+    gap: 11,
   },
 
   rowImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 49,
+    height: 49,
+    borderRadius: 8,
+    backgroundColor: '#333',
   },
 
   rowName: {
     color: '#fff',
     fontWeight: 'bold',
+    fontSize: 13,
   },
 
   rowCaption: {
-    color: '#999',
-    marginTop: 4,
+    color: '#aaa',
+    fontSize: 11,
+    marginTop: 5,
   },
 
   viewer: {
@@ -982,9 +1280,9 @@ const styles = StyleSheet.create({
   viewerHeader: {
     position: 'absolute',
     top: 45,
-    left: 15,
-    right: 15,
-    zIndex: 5,
+    left: 18,
+    right: 18,
+    zIndex: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -1003,13 +1301,15 @@ const styles = StyleSheet.create({
 
   media: {
     width: '100%',
-    height: '80%',
+    height: '75%',
+    backgroundColor: '#000',
   },
 
   viewerCaption: {
     color: '#fff',
     textAlign: 'center',
-    padding: 15,
     fontSize: 16,
+    fontWeight: '600',
+    padding: 16,
   },
 });
