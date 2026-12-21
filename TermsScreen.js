@@ -1,313 +1,157 @@
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
-  SafeAreaView,
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   StyleSheet,
+  SafeAreaView,
   StatusBar,
-  Alert,
-  ActivityIndicator,
 } from 'react-native';
 
-import { Ionicons } from '@expo/vector-icons';
-import { supabase } from './supabase';
+const termsSections = [
+  {
+    title: '1. Acceptance of Terms',
+    description:
+      'By accessing or using WorldLink, you agree to comply with these Terms and Conditions. If you do not agree, please discontinue using the platform.',
+  },
+  {
+    title: '2. Account Registration',
+    description:
+      'Users must provide accurate information when creating an account. You are responsible for maintaining the security of your account and protecting your login credentials. Do not impersonate another person.',
+  },
+  {
+    title: '3. User Responsibilities',
+    description:
+      'Users must treat others respectfully. Harassment, threats, bullying, discrimination, abusive behavior and unlawful activities are prohibited.',
+  },
+  {
+    title: '4. Privacy and Personal Information',
+    description:
+      'WorldLink respects user privacy. Users should avoid sharing passwords, financial information or other sensitive personal information publicly. Our Privacy Policy explains how personal information is handled.',
+  },
+  {
+    title: '5. Messaging and Communication',
+    description:
+      'WorldLink provides messaging and communication features. Users must not send spam, threats, abusive messages, fraudulent links or unwanted harmful content.',
+  },
+  {
+    title: '6. Calls and Video Calls',
+    description:
+      'Users must use voice and video calling features responsibly. Recording, sharing or distributing another person’s private communications without appropriate permission is prohibited.',
+  },
+  {
+    title: '7. Fraud and Impersonation',
+    description:
+      'Scams, fraudulent transactions, impersonation, misleading identities and attempts to steal another person’s information are prohibited.',
+  },
+  {
+    title: '8. Posts, Stories and Reels',
+    description:
+      'Users are responsible for the content they publish. Uploaded photos, videos, stories and reels must respect other people’s rights. Harmful, abusive, misleading or unlawful content is not permitted.',
+  },
+  {
+    title: '9. Copyright and Intellectual Property',
+    description:
+      'Users must respect copyright, trademarks and intellectual property rights. Do not upload or distribute content that you do not own or have permission to use.',
+  },
+  {
+    title: '10. Music and Media',
+    description:
+      'Music and other media available through WorldLink must be used according to applicable copyright licenses and permissions. Users must not misuse copyrighted material.',
+  },
+  {
+    title: '11. Reporting and Moderation',
+    description:
+      'Users can report inappropriate accounts, messages and content. WorldLink may review reports and take appropriate action, including removing content or restricting accounts.',
+  },
+  {
+    title: '12. Account Suspension and Termination',
+    description:
+      'WorldLink reserves the right to restrict or suspend accounts that violate these Terms, subject to applicable laws and platform policies.',
+  },
+  {
+    title: '13. Service Availability',
+    description:
+      'We aim to provide reliable services, but some features may occasionally be unavailable because of maintenance, technical problems or third-party service interruptions.',
+  },
+  {
+    title: '14. Third-Party Services',
+    description:
+      'WorldLink may integrate third-party services. Their services may be governed by separate terms and privacy policies.',
+  },
+  {
+    title: '15. Changes to These Terms',
+    description:
+      'WorldLink may update these Terms and Conditions when necessary. Updated terms will be published through the platform.',
+  },
+  {
+    title: '16. Contact Us',
+    description:
+      'For questions, concerns or complaints regarding these Terms and Conditions, please contact the WorldLink support team through the official Contact Us page.',
+  },
+];
 
-const TERMS_VERSION = '1.0';
-
-export default function TermsScreen({ navigation, onAccepted, readOnly = false }) {
-  const [accepted, setAccepted] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [declined, setDeclined] = useState(false);
-
-  const sections = [
-    {
-      title: '1. Respectful Community',
-      text:
-        'WorldLink is designed to provide a safe and respectful environment. Every user must treat other people with dignity, kindness and respect.',
-    },
-    {
-      title: '2. Prohibited Sexual Content',
-      text:
-        'Sexual exploitation, sexually explicit content, sexual harassment, grooming and inappropriate sexual interactions are strictly prohibited. Content involving the sexual exploitation of minors is never allowed.',
-    },
-    {
-      title: '3. Harassment and Bullying',
-      text:
-        'Threatening, bullying, stalking, intimidating, humiliating or repeatedly targeting another person is prohibited.',
-    },
-    {
-      title: '4. Violence and Dangerous Activities',
-      text:
-        'Threats, encouragement of violence, promotion of dangerous activities and content intended to cause harm to others are not permitted.',
-    },
-    {
-      title: '5. Hate and Discrimination',
-      text:
-        'Content that promotes hatred, discrimination or abuse against individuals or groups is prohibited.',
-    },
-    {
-  title: '6. Privacy and Personal Information',
-  text: "Do not publish another person's private information, images or personal conversations without appropriate permission. Respect everyone's privacy.",
-},
-{
-  title: '7. Fraud and Impersonation',
-      text:
-        'Scams, fraudulent transactions, impersonation, misleading identities and attempts to steal another person’s information are prohibited.',
-    },
-    {
-      title: '8. Posts, Stories and Reels',
-      text:
-        'All posts, Stories, Reels, comments and messages must follow these rules. Upload only content that you have the right to share.',
-    },
-    {
-      title: '9. Spam and Harmful Links',
-      text:
-        'Do not distribute spam, malicious links, deceptive advertisements or content intended to compromise another user’s account or device.',
-    },
-    {
-      title: '10. Reporting and Moderation',
-      text:
-        'Users may report content or accounts that violate these rules. WorldLink may review reports, remove violating content, restrict features or suspend accounts when appropriate.',
-    },
-    {
-      title: '11. Account Responsibility',
-      text:
-        'You are responsible for activity carried out through your account. Keep your login credentials secure and notify the platform if you suspect unauthorized access.',
-    },
-    {
-      title: '12. Agreement',
-      text:
-        'By accepting these Terms and Conditions, you confirm that you have read and agree to follow the WorldLink community rules. These rules may be updated when necessary.',
-    },
-  ];
-
-  const saveAcceptance = async () => {
-    if (!accepted) {
-      Alert.alert(
-        'Acceptance Required',
-        'Please read the terms and tick the acceptance box before continuing.'
-      );
-      return;
-    }
-
-    try {
-      setLoading(true);
-
-      const {
-        data: { user },
-        error: authError,
-      } = await supabase.auth.getUser();
-
-      if (authError) throw authError;
-
-      if (!user) {
-        throw new Error(
-          'No signed-in user was found. Please sign in again.'
-        );
-      }
-
-      const { error } = await supabase
-        .from('terms_acceptances')
-        .upsert(
-          {
-            user_id: user.id,
-            terms_version: TERMS_VERSION,
-            accepted: true,
-            accepted_at: new Date().toISOString(),
-          },
-          {
-            onConflict: 'user_id,terms_version',
-          }
-        );
-
-      if (error) throw error;
-
-      Alert.alert(
-        'Welcome to WorldLink!',
-        'Your acceptance has been saved successfully.',
-        [
-          {
-            text: 'Continue',
-            onPress: () => {
-              if (onAccepted) {
-                onAccepted();
-              } else if (navigation?.replace) {
-                navigation.replace('Home');
-              } else {
-                navigation?.navigate?.('Home');
-              }
-            },
-          },
-        ]
-      );
-    } catch (error) {
-      Alert.alert(
-        'Unable to Save',
-        error.message ||
-          'Your acceptance could not be saved. Please try again.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const refuseTerms = () => {
-    Alert.alert(
-      'Terms Not Accepted',
-      'You cannot use WorldLink without agreeing to its Terms and Conditions. You may leave this screen or sign out.',
-      [
-        {
-          text: 'Go Back',
-          style: 'cancel',
-        },
-        {
-          text: 'Sign Out',
-          style: 'destructive',
-          onPress: async () => {
-            await supabase.auth.signOut();
-            setDeclined(true);
-          },
-        },
-      ]
-    );
-  };
-
+export default function TermsScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar
+        backgroundColor="#0756B5"
         barStyle="light-content"
-        backgroundColor="#080D1C"
       />
 
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.logoContainer}>
-          <View style={styles.logoCircle}>
-            <Ionicons
-              name="globe-outline"
-              size={38}
-              color="#FFFFFF"
-            />
-          </View>
-
-          <Text style={styles.brand}>WORLDLINK</Text>
-          <Text style={styles.tagline}>
-            Connect. Share. Respect.
-          </Text>
-        </View>
-
-        <View style={styles.headingContainer}>
-          <View style={styles.headingIcon}>
-            <Ionicons
-              name="shield-checkmark"
-              size={27}
-              color="#35A7FF"
-            />
-          </View>
-
-          <Text style={styles.heading}>
-            Terms & Conditions
-          </Text>
-
-          <Text style={styles.subtitle}>
-            Please read our community rules carefully before
-            continuing to WorldLink.
-          </Text>
-        </View>
-
-        <View style={styles.notice}>
-          <Ionicons
-            name="information-circle"
-            size={23}
-            color="#35A7FF"
-          />
-
-          <Text style={styles.noticeText}>
-            WorldLink is committed to a safe, respectful and
-            responsible online community. Harmful and abusive
-            activities are not tolerated.
-          </Text>
-        </View>
-
-        <View style={styles.rulesContainer}>
-          {sections.map((section, index) => (
-            <View
-              key={index}
-              style={styles.rule}
-            >
-              <View style={styles.ruleNumber}>
-                <Text style={styles.ruleNumberText}>
-                  {index + 1}
-                </Text>
-              </View>
-
-              <View style={styles.ruleContent}>
-                <Text style={styles.ruleTitle}>
-                  {section.title}
-                </Text>
-
-                <Text style={styles.ruleText}>
-                  {section.text}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {readOnly ? (
-          <TouchableOpacity
-            style={styles.acceptButton}
-            onPress={() => navigation?.goBack?.()}
-            activeOpacity={0.85}
-          >
-            <Text style={styles.acceptButtonText}>Done</Text>
-            <Ionicons name="checkmark" size={20} color="#FFFFFF" />
-          </TouchableOpacity>
-        ) : (
-          <>
-            <TouchableOpacity
-              activeOpacity={0.8}
-              style={styles.checkboxRow}
-              onPress={() => setAccepted(!accepted)}
-            >
-              <View style={[styles.checkbox, accepted && styles.checkboxActive]}>
-                {accepted && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
-              </View>
-              <Text style={styles.checkboxText}>
-                I have read and agree to the WorldLink Terms & Conditions and Community Guidelines.
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.acceptButton, (!accepted || loading) && styles.acceptButtonDisabled]}
-              disabled={!accepted || loading}
-              onPress={saveAcceptance}
-              activeOpacity={0.85}
-            >
-              {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <>
-                  <Text style={styles.acceptButtonText}>Accept & Continue</Text>
-                  <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
-                </>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity style={styles.declineButton} onPress={refuseTerms} disabled={loading}>
-              <Text style={styles.declineText}>I Do Not Agree</Text>
-            </TouchableOpacity>
-          </>
-        )}
-
-        <Text style={styles.footer}>
-          WorldLink • Community Guidelines • Version {TERMS_VERSION}
+      <View style={styles.header}>
+        <Text style={styles.headerTitle}>
+          Terms & Conditions
         </Text>
+        <Text style={styles.headerSubtitle}>
+          WorldLink User Agreement
+        </Text>
+      </View>
+
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.introCard}>
+          <Text style={styles.introTitle}>
+            Welcome to WorldLink
+          </Text>
+          <Text style={styles.introText}>
+            These Terms and Conditions explain the rules
+            and responsibilities that apply when using
+            WorldLink and its services.
+          </Text>
+        </View>
+
+        {termsSections.map((section, index) => (
+          <View
+            key={index}
+            style={styles.section}
+          >
+            <Text style={styles.sectionTitle}>
+              {section.title}
+            </Text>
+
+            <Text style={styles.sectionDescription}>
+              {section.description}
+            </Text>
+          </View>
+        ))}
+
+        <View style={styles.footer}>
+          <Text style={styles.footerTitle}>
+            Thank you for using WorldLink
+          </Text>
+          <Text style={styles.footerText}>
+            Connect. Communicate. Share.
+          </Text>
+          <Text style={styles.copyright}>
+            © {new Date().getFullYear()} WorldLink.
+            All rights reserved.
+          </Text>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -316,206 +160,101 @@ export default function TermsScreen({ navigation, onAccepted, readOnly = false }
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#080D1C',
+    backgroundColor: '#F5F8FC',
   },
 
-  scrollContent: {
+  header: {
+    backgroundColor: '#0756B5',
     paddingHorizontal: 22,
-    paddingTop: 30,
-    paddingBottom: 45,
+    paddingVertical: 25,
   },
 
-  logoContainer: {
-    alignItems: 'center',
-    marginBottom: 35,
-  },
-
-  logoCircle: {
-    width: 76,
-    height: 76,
-    borderRadius: 24,
-    backgroundColor: '#1769D2',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-
-  brand: {
+  headerTitle: {
     color: '#FFFFFF',
-    fontSize: 25,
-    fontWeight: '900',
-    letterSpacing: 3,
+    fontSize: 23,
+    fontWeight: 'bold',
   },
 
-  tagline: {
-    color: '#91A0BA',
-    fontSize: 13,
-    marginTop: 5,
-  },
-
-  headingContainer: {
-    alignItems: 'center',
-    marginBottom: 23,
-  },
-
-  headingIcon: {
-    width: 55,
-    height: 55,
-    borderRadius: 18,
-    backgroundColor: '#122747',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-
-  heading: {
-    color: '#FFFFFF',
-    fontSize: 25,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-
-  subtitle: {
-    color: '#A6B1C5',
+  headerSubtitle: {
+    color: '#DCEBFF',
     fontSize: 14,
-    lineHeight: 22,
-    textAlign: 'center',
-    marginTop: 10,
+    marginTop: 6,
   },
 
-  notice: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: '#10213B',
-    borderWidth: 1,
-    borderColor: '#1D4775',
-    borderRadius: 15,
-    padding: 15,
-    marginBottom: 25,
-  },
-
-  noticeText: {
-    flex: 1,
-    color: '#C6D9F3',
-    fontSize: 13,
-    lineHeight: 21,
-    marginLeft: 11,
-  },
-
-  rulesContainer: {
-    backgroundColor: '#10182A',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#202B42',
-  },
-
-  rule: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 23,
-  },
-
-  ruleNumber: {
-    width: 29,
-    height: 29,
-    borderRadius: 10,
-    backgroundColor: '#193D6D',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  ruleNumberText: {
-    color: '#65B7FF',
-    fontWeight: '800',
-    fontSize: 13,
-  },
-
-  ruleContent: {
+  scrollView: {
     flex: 1,
   },
 
-  ruleTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-    marginBottom: 7,
+  content: {
+    padding: 18,
+    paddingBottom: 35,
   },
 
-  ruleText: {
-    color: '#AAB6CB',
-    fontSize: 13,
-    lineHeight: 21,
-  },
-
-  checkboxRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginTop: 25,
-    marginBottom: 22,
-  },
-
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: '#60708D',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-
-  checkboxActive: {
-    backgroundColor: '#1877F2',
-    borderColor: '#1877F2',
-  },
-
-  checkboxText: {
-    flex: 1,
-    color: '#DCE4F2',
-    fontSize: 13,
-    lineHeight: 21,
-  },
-
-  acceptButton: {
-    height: 55,
-    backgroundColor: '#1877F2',
+  introCard: {
+    backgroundColor: '#FFFFFF',
+    padding: 18,
     borderRadius: 14,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 10,
+    marginBottom: 18,
+    borderLeftWidth: 4,
+    borderLeftColor: '#0756B5',
   },
 
-  acceptButtonDisabled: {
-    backgroundColor: '#34445E',
-    opacity: 0.65,
+  introTitle: {
+    fontSize: 19,
+    fontWeight: 'bold',
+    color: '#0756B5',
+    marginBottom: 9,
   },
 
-  acceptButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '800',
-  },
-
-  declineButton: {
-    alignItems: 'center',
-    padding: 17,
-    marginTop: 5,
-  },
-
-  declineText: {
-    color: '#FF7777',
+  introText: {
     fontSize: 14,
-    fontWeight: '700',
+    lineHeight: 23,
+    color: '#475569',
+  },
+
+  section: {
+    backgroundColor: '#FFFFFF',
+    padding: 17,
+    borderRadius: 12,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E5EAF2',
+  },
+
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#123B70',
+    marginBottom: 9,
+  },
+
+  sectionDescription: {
+    fontSize: 14,
+    lineHeight: 23,
+    color: '#475569',
   },
 
   footer: {
-    color: '#68758D',
-    fontSize: 11,
-    textAlign: 'center',
+    alignItems: 'center',
+    paddingVertical: 25,
+  },
+
+  footerTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#0756B5',
+  },
+
+  footerText: {
+    fontSize: 14,
+    color: '#64748B',
+    marginTop: 7,
+  },
+
+  copyright: {
+    fontSize: 12,
+    color: '#94A3B8',
     marginTop: 15,
+    textAlign: 'center',
   },
 });
