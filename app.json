@@ -1,4 +1,3 @@
-{
   "expo": {
     "name": "WorldLink",
     "slug": "worldlink",
@@ -10,6 +9,11 @@
     "updates": {
       "enabled": false,
       "checkAutomatically": "NEVER"
+    },
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#061B55"
     },
     "android": {
       "package": "com.worldlink.social",
@@ -48,4 +52,3 @@
       }
     }
   }
-}
