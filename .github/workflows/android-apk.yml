@@ -20,7 +20,7 @@ jobs:
           cache: npm
 
       - name: Setup Expo and EAS
-        uses: expo/expo-github-action@v9.0.2
+        uses: expo/expo-github-action@v8
         with:
           eas-version: latest
           eas-cache: false
