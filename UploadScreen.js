@@ -12,7 +12,7 @@ import {
   Image,
 } from 'react-native';
 
-import { Video, ResizeMode } from 'expo-av';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
@@ -27,6 +27,10 @@ export default function UploadScreen({ navigation, route }) {
   const [caption, setCaption] = useState('');
   const [audioUrl, setAudioUrl] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const videoPlayer = useVideoPlayer(
+    asset?.type === 'video' ? asset.uri : null
+  );
 
   const pickMedia = async () => {
     try {
@@ -251,11 +255,11 @@ export default function UploadScreen({ navigation, route }) {
       <TouchableOpacity style={styles.mediaBox} onPress={pickMedia}>
         {asset?.uri ? (
           asset.type === 'video' ? (
-            <Video
-              source={{ uri: asset.uri }}
+            <VideoView
+              player={videoPlayer}
               style={styles.preview}
-              resizeMode={ResizeMode.CONTAIN}
-              useNativeControls
+              contentFit="contain"
+              nativeControls
             />
           ) : (
             <Image source={{ uri: asset.uri }} style={styles.preview} />
