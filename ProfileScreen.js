@@ -42,6 +42,143 @@ const TABS = [
   { name: 'Tagged', icon: 'person-outline' },
 ];
 
+function EditProfileModal({ editVisible, setEditVisible, saving, saveProfile, editForm, avatar, selectAvatar, updateField }) {
+  return (
+    <Modal
+      visible={editVisible}
+      animationType="slide"
+      onRequestClose={() => setEditVisible(false)}
+    >
+      <View style={styles.editScreen}>
+        <View style={styles.editHeader}>
+          <TouchableOpacity
+            onPress={() => setEditVisible(false)}
+          >
+            <Ionicons name="close" size={27} color={C.white} />
+          </TouchableOpacity>
+
+          <Text style={styles.editTitle}>
+            Edit profile
+          </Text>
+
+          <TouchableOpacity
+            onPress={saveProfile}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator color={C.blue} />
+            ) : (
+              <Text style={styles.saveText}>Save</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.editContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.photoEditor}>
+            <TouchableOpacity onPress={selectAvatar}>
+              {avatar ? (
+                <Image
+                  source={{ uri: avatar }}
+                  style={styles.editAvatar}
+                />
+              ) : (
+                <View style={styles.editAvatarPlaceholder}>
+                  <Ionicons
+                    name="person"
+                    size={45}
+                    color={C.muted}
+                  />
+                </View>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={selectAvatar}>
+              <Text style={styles.changePhoto}>
+                Edit picture or avatar
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <Text style={styles.inputLabel}>Name</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.full_name}
+            onChangeText={(v) => updateField('full_name', v)}
+            placeholder="Your name"
+            placeholderTextColor={C.muted}
+          />
+
+          <Text style={styles.inputLabel}>Username</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.username}
+            onChangeText={(v) => updateField('username', v)}
+            placeholder="username"
+            placeholderTextColor={C.muted}
+            autoCapitalize="none"
+          />
+
+          <Text style={styles.inputLabel}>Bio</Text>
+          <TextInput
+            style={[styles.editInput, styles.bioInput]}
+            value={editForm.bio}
+            onChangeText={(v) => updateField('bio', v)}
+            placeholder="Write something about yourself"
+            placeholderTextColor={C.muted}
+            multiline
+            maxLength={150}
+          />
+
+          <Text style={styles.inputLabel}>Website</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.website}
+            onChangeText={(v) => updateField('website', v)}
+            placeholder="https://yourwebsite.com"
+            placeholderTextColor={C.muted}
+            autoCapitalize="none"
+          />
+
+          <Text style={styles.inputLabel}>Pronouns</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.pronouns}
+            onChangeText={(v) => updateField('pronouns', v)}
+            placeholder="Optional"
+            placeholderTextColor={C.muted}
+          />
+
+          <Text style={styles.inputLabel}>Gender</Text>
+          <TextInput
+            style={styles.editInput}
+            value={editForm.gender}
+            onChangeText={(v) => updateField('gender', v)}
+            placeholder="Optional"
+            placeholderTextColor={C.muted}
+          />
+
+          <TouchableOpacity
+            style={styles.saveButton}
+            onPress={saveProfile}
+            disabled={saving}
+          >
+            {saving ? (
+              <ActivityIndicator color={C.white} />
+            ) : (
+              <Text style={styles.saveButtonText}>
+                Save changes
+              </Text>
+            )}
+          </TouchableOpacity>
+        </ScrollView>
+      </View>
+    </Modal>
+  );
+}
+
 export default function ProfileScreen({
   currentUserId,
   navigation,
@@ -391,140 +528,7 @@ export default function ProfileScreen({
   // EDIT PROFILE SCREEN
   // ----------------------------------
 
-  {editVisible && (
-    <Modal
-      visible={editVisible}
-      animationType="slide"
-      onRequestClose={() => setEditVisible(false)}
-    >
-      <View style={styles.editScreen}>
-        <View style={styles.editHeader}>
-          <TouchableOpacity
-            onPress={() => setEditVisible(false)}
-          >
-            <Ionicons name="close" size={27} color={C.white} />
-          </TouchableOpacity>
 
-          <Text style={styles.editTitle}>
-            Edit profile
-          </Text>
-
-          <TouchableOpacity
-            onPress={saveProfile}
-            disabled={saving}
-          >
-            {saving ? (
-              <ActivityIndicator color={C.blue} />
-            ) : (
-              <Text style={styles.saveText}>Save</Text>
-            )}
-          </TouchableOpacity>
-        </View>
-
-        <ScrollView
-          contentContainerStyle={styles.editContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.photoEditor}>
-            <TouchableOpacity onPress={selectAvatar}>
-              {avatar ? (
-                <Image
-                  source={{ uri: avatar }}
-                  style={styles.editAvatar}
-                />
-              ) : (
-                <View style={styles.editAvatarPlaceholder}>
-                  <Ionicons
-                    name="person"
-                    size={45}
-                    color={C.muted}
-                  />
-                </View>
-              )}
-            </TouchableOpacity>
-
-            <TouchableOpacity onPress={selectAvatar}>
-              <Text style={styles.changePhoto}>
-                Edit picture or avatar
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <Text style={styles.inputLabel}>Name</Text>
-          <TextInput
-            style={styles.editInput}
-            value={editForm.full_name}
-            onChangeText={(v) => updateField('full_name', v)}
-            placeholder="Your name"
-            placeholderTextColor={C.muted}
-          />
-
-          <Text style={styles.inputLabel}>Username</Text>
-          <TextInput
-            style={styles.editInput}
-            value={editForm.username}
-            onChangeText={(v) => updateField('username', v)}
-            placeholder="username"
-            placeholderTextColor={C.muted}
-            autoCapitalize="none"
-          />
-
-          <Text style={styles.inputLabel}>Bio</Text>
-          <TextInput
-            style={[styles.editInput, styles.bioInput]}
-            value={editForm.bio}
-            onChangeText={(v) => updateField('bio', v)}
-            placeholder="Write something about yourself"
-            placeholderTextColor={C.muted}
-            multiline
-            maxLength={150}
-          />
-
-          <Text style={styles.inputLabel}>Website</Text>
-          <TextInput
-            style={styles.editInput}
-            value={editForm.website}
-            onChangeText={(v) => updateField('website', v)}
-            placeholder="https://yourwebsite.com"
-            placeholderTextColor={C.muted}
-            autoCapitalize="none"
-          />
-
-          <Text style={styles.inputLabel}>Pronouns</Text>
-          <TextInput
-            style={styles.editInput}
-            value={editForm.pronouns}
-            onChangeText={(v) => updateField('pronouns', v)}
-            placeholder="Optional"
-            placeholderTextColor={C.muted}
-          />
-
-          <Text style={styles.inputLabel}>Gender</Text>
-          <TextInput
-            style={styles.editInput}
-            value={editForm.gender}
-            onChangeText={(v) => updateField('gender', v)}
-            placeholder="Optional"
-            placeholderTextColor={C.muted}
-          />
-
-          <TouchableOpacity
-            style={styles.saveButton}
-            onPress={saveProfile}
-            disabled={saving}
-          >
-            {saving ? (
-              <ActivityIndicator color={C.white} />
-            ) : (
-              <Text style={styles.saveButtonText}>
-                Save changes
-              </Text>
-            )}
-          </TouchableOpacity>
-        </ScrollView>
-      </View>
-    </Modal>
-  )}
 
   // ----------------------------------
   // PROFILE MENU
@@ -983,6 +987,16 @@ export default function ProfileScreen({
         )}
       </ScrollView>
 
+      <EditProfileModal
+        editVisible={editVisible}
+        setEditVisible={setEditVisible}
+        saving={saving}
+        saveProfile={saveProfile}
+        editForm={editForm}
+        avatar={avatar}
+        selectAvatar={selectAvatar}
+        updateField={updateField}
+      />
       <ProfileMenu />
 
       {/* ACCOUNT SWITCHER */}
