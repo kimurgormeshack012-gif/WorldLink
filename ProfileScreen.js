@@ -391,7 +391,7 @@ export default function ProfileScreen({
   // EDIT PROFILE SCREEN
   // ----------------------------------
 
-  const EditProfile = () => (
+  {editVisible && (
     <Modal
       visible={editVisible}
       animationType="slide"
@@ -524,7 +524,7 @@ export default function ProfileScreen({
         </ScrollView>
       </View>
     </Modal>
-  );
+  )}
 
   // ----------------------------------
   // PROFILE MENU
@@ -983,7 +983,6 @@ export default function ProfileScreen({
         )}
       </ScrollView>
 
-      <EditProfile />
       <ProfileMenu />
 
       {/* ACCOUNT SWITCHER */}
