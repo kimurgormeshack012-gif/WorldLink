@@ -26,20 +26,42 @@ const BUCKET = 'reels';
 
 // Individual video player
 function ReelVideo({ videoUrl }) {
+  const [muted, setMuted] = useState(true);
   const player = useVideoPlayer(
     { uri: videoUrl },
     player => {
       player.loop = true;
+      player.muted = true;
     }
   );
 
+  const toggleSound = () => {
+    const nextMuted = !muted;
+    setMuted(nextMuted);
+    player.muted = nextMuted;
+  };
+
   return (
-    <VideoView
-      player={player}
-      style={styles.video}
-      contentFit="contain"
-      nativeControls
-    />
+    <View style={styles.videoFrame}>
+      <VideoView
+        player={player}
+        style={styles.video}
+        contentFit="contain"
+        nativeControls
+      />
+      <TouchableOpacity
+        style={styles.reelSoundButton}
+        onPress={toggleSound}
+        accessibilityRole="button"
+        accessibilityLabel={muted ? 'Turn reel sound on' : 'Mute reel'}
+      >
+        <Ionicons
+          name={muted ? 'volume-mute' : 'volume-high'}
+          size={22}
+          color="#fff"
+        />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -395,6 +417,23 @@ const styles = StyleSheet.create({
     width: '100%',
     backgroundColor: '#050914',
     marginBottom: 15,
+  },
+
+  videoFrame: {
+    position: 'relative',
+  },
+
+  reelSoundButton: {
+    position: 'absolute',
+    right: 14,
+    bottom: 14,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#0009',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 5,
   },
 
   video: {

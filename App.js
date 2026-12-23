@@ -311,6 +311,14 @@ export default function App() {
   const Header = () => (
     <View style={styles.header}>
       <TouchableOpacity
+        style={styles.headerCreateButton}
+        onPress={() => setCreateMenuVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel="Create a post, reel or story"
+      >
+        <Ionicons name="add" size={25} color={C.white} />
+      </TouchableOpacity>
+      <TouchableOpacity
         style={styles.brandContainer}
         onPress={() => navigate('Home')}
       >
@@ -444,12 +452,6 @@ export default function App() {
         );
       })}
 
-      <TouchableOpacity
-        style={styles.navItem}
-        onPress={() => navigate('Create')}
-      >
-        <Ionicons name="add-circle-outline" size={27} color={C.white} />
-      </TouchableOpacity>
     </View>
   );
 
@@ -831,6 +833,16 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
     borderBottomWidth: 1,
     borderBottomColor: C.border,
+  },
+
+  headerCreateButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#26345B',
+    marginRight: 7,
   },
 
   brandContainer: {
