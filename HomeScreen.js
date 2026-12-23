@@ -1686,7 +1686,7 @@ const styles = StyleSheet.create({
   },
 
   feedSection: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 4,
     paddingTop: 24,
   },
 
@@ -1701,8 +1701,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.card,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 17,
-    padding: 9,
+    borderRadius: 15,
+    padding: 8,
     marginBottom: 10,
   },
 
