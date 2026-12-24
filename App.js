@@ -769,7 +769,7 @@ export default function App() {
         backgroundColor={C.background}
       />
 
-      <Header />
+      {tab !== 'Home' && tab !== 'Messages' && <Header />}
 
       <View style={styles.screenContainer}>
         {renderScreen()}
@@ -884,8 +884,8 @@ const styles = StyleSheet.create({
 
   screenContainer: {
     flex: 1,
-    paddingHorizontal: 12,
-    paddingTop: 12,
+    paddingHorizontal: 0,
+    paddingTop: 0,
   },
 
   bottomNav: {
