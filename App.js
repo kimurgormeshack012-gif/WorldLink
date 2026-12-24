@@ -78,6 +78,7 @@ export default function App() {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const [createMenuVisible, setCreateMenuVisible] = useState(false);
   const [createType, setCreateType] = useState('Post');
@@ -662,14 +663,30 @@ export default function App() {
               onChangeText={setEmail}
             />
 
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              placeholderTextColor={C.muted}
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-            />
+            <View style={styles.passwordInputWrap}>
+              <TextInput
+                style={styles.passwordInput}
+                placeholder="Password"
+                placeholderTextColor={C.muted}
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                value={password}
+                onChangeText={setPassword}
+              />
+              <TouchableOpacity
+                style={styles.passwordEyeButton}
+                onPress={() => setShowPassword(current => !current)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <Ionicons
+                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                  size={22}
+                  color={C.muted}
+                />
+              </TouchableOpacity>
+            </View>
 
             <TouchableOpacity
               style={[styles.authButton, authLoading && { opacity: 0.6 }]}
@@ -687,9 +704,10 @@ export default function App() {
 
             <TouchableOpacity
               style={styles.switchAuth}
-              onPress={() =>
-                setAuthMode(authMode === 'login' ? 'register' : 'login')
-              }
+              onPress={() => {
+                setShowPassword(false);
+                setAuthMode(authMode === 'login' ? 'register' : 'login');
+              }}
             >
               <Text style={styles.switchAuthText}>
                 {authMode === 'login'
@@ -978,6 +996,32 @@ const styles = StyleSheet.create({
     color: C.white,
     marginBottom: 13,
     fontSize: 14,
+  },
+
+  passwordInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: C.surface,
+    borderColor: C.border,
+    borderWidth: 1,
+    borderRadius: 13,
+    marginBottom: 13,
+  },
+
+  passwordInput: {
+    flex: 1,
+    paddingVertical: 15,
+    paddingLeft: 15,
+    paddingRight: 8,
+    color: C.white,
+    fontSize: 14,
+  },
+
+  passwordEyeButton: {
+    minWidth: 48,
+    height: 50,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   authButton: {
