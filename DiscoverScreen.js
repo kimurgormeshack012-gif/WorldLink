@@ -1,285 +1,259 @@
-
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
-
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   FlatList,
+  ScrollView,
   StyleSheet,
   ActivityIndicator,
   RefreshControl,
   StatusBar,
+  Image,
+  Dimensions,
 } from 'react-native';
-
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
-export default function DiscoverScreen({
-  navigation,
-  onOpenProfile,
-  onOpenPost,
-}) {
+const SCREEN_WIDTH = Dimensions.get('window').width;
+const TILE_GAP = 2;
+const TILE_SIZE = (SCREEN_WIDTH - TILE_GAP * 2) / 3;
+const TOPICS = ['For you', 'Premier League', 'Cristiano Ronaldo', 'Music', 'News', 'Funny'];
+
+export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }) {
   const [posts, setPosts] = useState([]);
   const [search, setSearch] = useState('');
+  const [topic, setTopic] = useState('For you');
+  const [savedOnly, setSavedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  // Load real posts
   const loadPosts = useCallback(async (isRefresh = false) => {
-    if (isRefresh) {
-      setRefreshing(true);
-    }
-
+    if (isRefresh) setRefreshing(true);
     try {
       setError('');
-
-      const { data, error } = await supabase
+      const { data: authData } = await supabase.auth.getUser();
+      const userId = authData?.user?.id || null;
+      const { data: rows, error: postsError } = await supabase
         .from('posts')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(100);
+        .limit(150);
+      if (postsError) throw postsError;
 
-      if (error) throw error;
+      const list = rows || [];
+      const ids = list.map((post) => post.id);
+      const authorIds = [...new Set(list.map((post) => post.author_id || post.user_id).filter(Boolean))];
 
-      setPosts(data || []);
+      const [profilesResult, likesResult, savedResult] = await Promise.all([
+        authorIds.length
+          ? supabase.from('profiles').select('id,display_name,username,avatar_url').in('id', authorIds)
+          : Promise.resolve({ data: [], error: null }),
+        ids.length
+          ? supabase.from('likes').select('post_id').in('post_id', ids)
+          : Promise.resolve({ data: [], error: null }),
+        userId && ids.length
+          ? supabase.from('saved_posts').select('post_id').eq('user_id', userId).in('post_id', ids)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      const queryError = profilesResult.error || likesResult.error || savedResult.error;
+      if (queryError) throw queryError;
 
+      const profiles = {};
+      (profilesResult.data || []).forEach((profile) => { profiles[profile.id] = profile; });
+      const likeCounts = {};
+      (likesResult.data || []).forEach((like) => {
+        const key = String(like.post_id);
+        likeCounts[key] = (likeCounts[key] || 0) + 1;
+      });
+      const savedIds = new Set((savedResult.data || []).map((item) => String(item.post_id)));
+
+      setPosts(list.map((post) => {
+        const author = profiles[post.author_id || post.user_id];
+        return {
+          ...post,
+          displayAuthor: author?.display_name || author?.username || post.author_name || 'WorldLink Member',
+          avatarUrl: author?.avatar_url || null,
+          likeCount: likeCounts[String(post.id)] || 0,
+          saved: savedIds.has(String(post.id)),
+        };
+      }));
     } catch (err) {
       console.log('Discover error:', err.message);
-      setError(err.message);
+      setError(err.message || 'Could not load posts.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, []);
 
-  // Initial load and live updates
   useEffect(() => {
     loadPosts();
-
     const channel = supabase
       .channel('worldlink-discover-posts')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'posts',
-        },
-        () => {
-          loadPosts();
-        }
-      )
-      .subscribe((status) => {
-        console.log('Discover realtime:', status);
-      });
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'posts' }, () => loadPosts())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
   }, [loadPosts]);
 
-  // Search real posts
   const filteredPosts = useMemo(() => {
     const query = search.trim().toLowerCase();
-
-    if (!query) return posts;
-
-    return posts.filter(post =>
-      (post.author_name || '').toLowerCase().includes(query) ||
-      (post.body || '').toLowerCase().includes(query)
-    );
-  }, [posts, search]);
+    let result = posts;
+    if (savedOnly) result = result.filter((post) => post.saved);
+    if (topic !== 'For you') {
+      const topicQuery = topic.toLowerCase();
+      result = result.filter((post) =>
+        `${post.body || ''} ${post.caption || ''} ${post.displayAuthor || ''}`.toLowerCase().includes(topicQuery)
+      );
+    }
+    if (query) {
+      result = result.filter((post) =>
+        `${post.displayAuthor || ''} ${post.body || ''} ${post.caption || ''}`.toLowerCase().includes(query)
+      );
+    }
+    return result;
+  }, [posts, search, topic, savedOnly]);
 
   const openProfile = (post) => {
-    if (onOpenProfile) {
-      onOpenProfile(post.author_id);
-    } else if (navigation?.navigate) {
-      navigation.navigate('Profile', {
-        userId: post.author_id,
-      });
+    const userId = post.author_id || post.user_id;
+    if (onOpenProfile) onOpenProfile(userId);
+    else if (navigation?.navigate) navigation.navigate('Profile', { userId });
+  };
+
+  const toggleSaved = async (post) => {
+    const { data: authData } = await supabase.auth.getUser();
+    const userId = authData?.user?.id;
+    if (!userId) {
+      navigation?.navigate?.('Login');
+      return;
+    }
+    try {
+      if (post.saved) {
+        const { error: deleteError } = await supabase.from('saved_posts')
+          .delete().eq('post_id', post.id).eq('user_id', userId);
+        if (deleteError) throw deleteError;
+      } else {
+        const { error: insertError } = await supabase.from('saved_posts')
+          .insert({ post_id: post.id, user_id: userId });
+        if (insertError) throw insertError;
+      }
+      setPosts((previous) => previous.map((item) =>
+        String(item.id) === String(post.id) ? { ...item, saved: !post.saved } : item
+      ));
+    } catch (err) {
+      console.log('Save post error:', err.message);
     }
   };
 
-  const renderPost = ({ item }) => (
-    <TouchableOpacity
-      style={styles.postCard}
-      activeOpacity={0.85}
-      onPress={() => onOpenPost?.(item)}
-    >
+  const renderPost = ({ item, index }) => {
+    const mediaUrl = item.media_url || item.image_url || null;
+    const isVideo = item.media_type === 'video';
+    const views = item.views_count ?? item.view_count ?? null;
+    const text = item.body || item.caption || '';
+    return (
       <TouchableOpacity
-        style={styles.authorRow}
-        onPress={() => openProfile(item)}
+        style={[styles.tile, { marginRight: index % 3 === 2 ? 0 : TILE_GAP }]}
+        activeOpacity={0.88}
+        onPress={() => onOpenPost?.(item)}
+        onLongPress={() => openProfile(item)}
       >
-        <View style={styles.avatar}>
-          <Ionicons
-            name="person"
-            size={22}
-            color="#fff"
-          />
+        {mediaUrl && !isVideo ? (
+          <Image source={{ uri: mediaUrl }} style={styles.tileImage} resizeMode="cover" />
+        ) : (
+          <View style={[styles.textTile, isVideo && styles.videoTile]}>
+            <Text style={styles.tileText} numberOfLines={6}>{text || 'Discover on WorldLink'}</Text>
+            {isVideo && <Ionicons name="play-circle" size={27} color="#fff" style={styles.videoMark} />}
+          </View>
+        )}
+        {isVideo && mediaUrl && (
+          <View style={styles.videoBadge}><Ionicons name="play" size={14} color="#fff" /></View>
+        )}
+        <TouchableOpacity style={styles.saveButton} onPress={() => toggleSaved(item)}>
+          <Ionicons name={item.saved ? 'bookmark' : 'bookmark-outline'} size={17} color="#fff" />
+        </TouchableOpacity>
+        <View style={styles.tileMeta}>
+          <Ionicons name="eye" size={13} color="#fff" />
+          <Text style={styles.tileMetaText}>{views != null ? String(views) : String(item.likeCount || 0)}</Text>
         </View>
-
-        <View style={styles.authorDetails}>
-          <Text style={styles.authorName}>
-            {item.author_name || 'WorldLink user'}
-          </Text>
-
-          <Text style={styles.postDate}>
-            {item.created_at
-              ? new Date(item.created_at).toLocaleDateString()
-              : ''}
-          </Text>
-        </View>
-
-        <Ionicons
-          name="ellipsis-horizontal"
-          size={22}
-          color="#aaa"
-        />
       </TouchableOpacity>
-
-      <Text style={styles.postBody}>
-        {item.body || ''}
-      </Text>
-
-      <View style={styles.postFooter}>
-        <Ionicons
-          name="globe-outline"
-          size={17}
-          color="#4D91FF"
-        />
-
-        <Text style={styles.footerText}>
-          Discover on WorldLink
-        </Text>
-      </View>
-    </TouchableOpacity>
-  );
+    );
+  };
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-
-      {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.title}>Discover</Text>
-
-        <TouchableOpacity
-          onPress={() => loadPosts(true)}
-        >
-          <Ionicons
-            name="refresh-outline"
-            size={25}
-            color="#fff"
+      <StatusBar barStyle="light-content" backgroundColor="#090D1B" />
+      <View style={styles.searchRow}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={21} color="#E5E7EB" />
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search"
+            placeholderTextColor="#9CA3AF"
+            value={search}
+            onChangeText={setSearch}
+            returnKeyType="search"
           />
+          {!!search && (
+            <TouchableOpacity onPress={() => setSearch('')}>
+              <Ionicons name="close-circle" size={19} color="#9CA3AF" />
+            </TouchableOpacity>
+          )}
+        </View>
+        <TouchableOpacity style={styles.bookmarkTop} onPress={() => setSavedOnly((value) => !value)}>
+          <Ionicons name={savedOnly ? 'bookmark' : 'bookmark-outline'} size={26} color="#fff" />
         </TouchableOpacity>
       </View>
 
-      {/* Search */}
-      <View style={styles.searchContainer}>
-        <Ionicons
-          name="search"
-          size={21}
-          color="#999"
-        />
-
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search people and posts..."
-          placeholderTextColor="#888"
-          value={search}
-          onChangeText={setSearch}
-          returnKeyType="search"
-        />
-
-        {search.length > 0 && (
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.topicRow}
+      >
+        <TouchableOpacity style={styles.filterButton} onPress={() => { setTopic('For you'); setSavedOnly(false); }}>
+          <Ionicons name="options-outline" size={21} color="#fff" />
+        </TouchableOpacity>
+        {TOPICS.map((item) => (
           <TouchableOpacity
-            onPress={() => setSearch('')}
+            key={item}
+            style={[styles.topicChip, topic === item && !savedOnly && styles.topicChipActive]}
+            onPress={() => { setTopic(item); setSavedOnly(false); }}
           >
-            <Ionicons
-              name="close-circle"
-              size={20}
-              color="#999"
-            />
+            <Text style={[styles.topicText, topic === item && !savedOnly && styles.topicTextActive]}>{item}</Text>
           </TouchableOpacity>
-        )}
-      </View>
+        ))}
+      </ScrollView>
 
-      {/* Feed title */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>
-          Explore posts
-        </Text>
-
-        <Text style={styles.count}>
-          {filteredPosts.length} posts
-        </Text>
-      </View>
-
+      {savedOnly && <Text style={styles.sectionTitle}>Saved posts</Text>}
       {loading ? (
-        <ActivityIndicator
-          size="large"
-          color="#287BFF"
-          style={styles.loader}
-        />
+        <ActivityIndicator size="large" color="#4D91FF" style={styles.loader} />
       ) : error ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons
-            name="cloud-offline-outline"
-            size={45}
-            color="#888"
-          />
-
-          <Text style={styles.emptyTitle}>
-            Could not load posts
-          </Text>
-
-          <Text style={styles.emptyText}>
-            {error}
-          </Text>
-
-          <TouchableOpacity
-            style={styles.retryButton}
-            onPress={() => loadPosts()}
-          >
-            <Text style={styles.retryText}>
-              Try again
-            </Text>
+        <View style={styles.emptyState}>
+          <Ionicons name="cloud-offline-outline" size={42} color="#9CA3AF" />
+          <Text style={styles.emptyTitle}>Could not load posts</Text>
+          <Text style={styles.emptyText}>{error}</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={() => loadPosts()}>
+            <Text style={styles.retryText}>Try again</Text>
           </TouchableOpacity>
         </View>
       ) : (
         <FlatList
+          key="discover-grid"
           data={filteredPosts}
           renderItem={renderPost}
-          keyExtractor={item => String(item.id)}
-          contentContainerStyle={styles.feed}
+          keyExtractor={(item) => String(item.id)}
+          numColumns={3}
+          extraData={savedOnly}
+          contentContainerStyle={styles.grid}
+          columnWrapperStyle={styles.gridRow}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => loadPosts(true)}
-              tintColor="#287BFF"
-            />
-          }
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadPosts(true)} tintColor="#4D91FF" />}
           ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Ionicons
-                name="compass-outline"
-                size={55}
-                color="#777"
-              />
-
-              <Text style={styles.emptyTitle}>
-                Nothing to discover yet
-              </Text>
-
-              <Text style={styles.emptyText}>
-                {search
-                  ? 'No posts match your search.'
-                  : 'Posts from the WorldLink community will appear here.'}
-              </Text>
+            <View style={styles.emptyState}>
+              <Ionicons name="compass-outline" size={48} color="#8992A8" />
+              <Text style={styles.emptyTitle}>Nothing to discover yet</Text>
+              <Text style={styles.emptyText}>{search ? 'No posts match your search.' : 'New WorldLink posts will appear here.'}</Text>
             </View>
           }
         />
@@ -289,160 +263,62 @@ export default function DiscoverScreen({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#080D20',
+  container: { flex: 1, backgroundColor: '#090D1B' },
+  searchRow: {
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14,
+    paddingTop: 12, paddingBottom: 10, gap: 12,
   },
-
-  header: {
-    height: 60,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  searchBox: {
+    flex: 1, height: 50, borderRadius: 17, backgroundColor: '#20232C',
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14,
   },
-
-  title: {
-    color: '#fff',
-    fontSize: 24,
-    fontWeight: 'bold',
+  searchInput: { flex: 1, color: '#fff', fontSize: 15, marginLeft: 12, paddingVertical: 0 },
+  bookmarkTop: { width: 34, alignItems: 'center', justifyContent: 'center' },
+  topicRow: { alignItems: 'center', paddingHorizontal: 14, paddingBottom: 12, gap: 9 },
+  filterButton: {
+    width: 45, height: 42, borderRadius: 22, borderWidth: 1,
+    borderColor: '#343944', alignItems: 'center', justifyContent: 'center',
   },
-
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#151F3D',
-    marginHorizontal: 15,
-    marginVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    height: 48,
+  topicChip: {
+    height: 42, paddingHorizontal: 17, borderRadius: 22, borderWidth: 1,
+    borderColor: '#343944', justifyContent: 'center', backgroundColor: '#11151F',
   },
-
-  searchInput: {
-    flex: 1,
-    color: '#fff',
-    marginLeft: 10,
-    fontSize: 14,
+  topicChipActive: { backgroundColor: '#292D38', borderColor: '#292D38' },
+  topicText: { color: '#F3F4F6', fontSize: 13, fontWeight: '700' },
+  topicTextActive: { color: '#fff' },
+  sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '800', paddingHorizontal: 16, paddingVertical: 8 },
+  grid: { paddingBottom: 24 },
+  gridRow: { gap: TILE_GAP },
+  tile: {
+    width: TILE_SIZE, height: TILE_SIZE, backgroundColor: '#171D2B',
+    marginBottom: TILE_GAP, overflow: 'hidden', position: 'relative',
   },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    marginVertical: 12,
+  tileImage: { width: '100%', height: '100%' },
+  textTile: {
+    flex: 1, backgroundColor: '#18243D', alignItems: 'center',
+    justifyContent: 'center', padding: 9,
   },
-
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: 'bold',
+  videoTile: { backgroundColor: '#172033' },
+  tileText: { color: '#F3F4F6', fontSize: 11, lineHeight: 15, textAlign: 'center', fontWeight: '600' },
+  videoMark: { position: 'absolute', alignSelf: 'center', bottom: 9 },
+  videoBadge: {
+    position: 'absolute', top: 7, right: 7, backgroundColor: '#0009',
+    width: 25, height: 25, borderRadius: 13, alignItems: 'center', justifyContent: 'center',
   },
-
-  count: {
-    color: '#929bb5',
-    fontSize: 12,
+  saveButton: {
+    position: 'absolute', top: 6, left: 6, width: 28, height: 28,
+    borderRadius: 14, backgroundColor: '#0008', alignItems: 'center', justifyContent: 'center',
   },
-
-  feed: {
-    paddingHorizontal: 12,
-    paddingBottom: 30,
+  tileMeta: {
+    position: 'absolute', bottom: 6, left: 7, flexDirection: 'row',
+    alignItems: 'center', gap: 4, backgroundColor: '#0008', paddingHorizontal: 6,
+    paddingVertical: 3, borderRadius: 10,
   },
-
-  postCard: {
-    backgroundColor: '#111A33',
-    borderRadius: 14,
-    padding: 15,
-    marginBottom: 12,
-  },
-
-  authorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-
-  avatar: {
-    width: 42,
-    height: 42,
-    borderRadius: 22,
-    backgroundColor: '#287BFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  authorDetails: {
-    flex: 1,
-    marginLeft: 11,
-  },
-
-  authorName: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-
-  postDate: {
-    color: '#929bb5',
-    fontSize: 11,
-    marginTop: 4,
-  },
-
-  postBody: {
-    color: '#fff',
-    fontSize: 15,
-    lineHeight: 23,
-    marginTop: 16,
-  },
-
-  postFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 15,
-    borderTopWidth: 1,
-    borderTopColor: '#26314D',
-    paddingTop: 12,
-  },
-
-  footerText: {
-    color: '#929bb5',
-    fontSize: 12,
-    marginLeft: 7,
-  },
-
-  loader: {
-    marginTop: 50,
-  },
-
-  emptyContainer: {
-    alignItems: 'center',
-    paddingHorizontal: 25,
-    marginTop: 75,
-  },
-
-  emptyTitle: {
-    color: '#fff',
-    fontSize: 17,
-    fontWeight: 'bold',
-    marginTop: 15,
-  },
-
-  emptyText: {
-    color: '#929bb5',
-    textAlign: 'center',
-    marginTop: 9,
-    lineHeight: 21,
-  },
-
-  retryButton: {
-    backgroundColor: '#287BFF',
-    paddingHorizontal: 25,
-    paddingVertical: 11,
-    borderRadius: 9,
-    marginTop: 18,
-  },
-
-  retryText: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
+  tileMetaText: { color: '#fff', fontSize: 10, fontWeight: '700' },
+  loader: { marginTop: 50 },
+  emptyState: { alignItems: 'center', paddingHorizontal: 25, marginTop: 70 },
+  emptyTitle: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 14 },
+  emptyText: { color: '#9CA3AF', textAlign: 'center', marginTop: 8, lineHeight: 20 },
+  retryButton: { backgroundColor: '#287BFF', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 9, marginTop: 16 },
+  retryText: { color: '#fff', fontWeight: '700' },
 });
