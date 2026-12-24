@@ -47,6 +47,10 @@ export default function MessagesScreen({ currentUserId }) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [viewingProfile, setViewingProfile] = useState(false);
+  const [publicProfile, setPublicProfile] = useState(null);
+  const [publicPosts, setPublicPosts] = useState([]);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   const listRef = useRef(null);
   const searchTimer = useRef(null);
@@ -299,6 +303,30 @@ export default function MessagesScreen({ currentUserId }) {
       await loadConversations();
     } catch (error) {
       Alert.alert('Could not open chat', error.message);
+    }
+  };
+
+  const openPublicProfile = async () => {
+    const userId = selectedConversation?.otherUserId;
+    if (!userId) return;
+    setViewingProfile(true);
+    setProfileLoading(true);
+    setPublicProfile(null);
+    setPublicPosts([]);
+    try {
+      const [{ data: profile, error: profileError }, { data: posts, error: postsError }] = await Promise.all([
+        supabase.from('profiles').select('id, display_name, username, avatar_url, bio, created_at').eq('id', userId).maybeSingle(),
+        supabase.from('posts').select('id, caption, body, media_url, media_type, created_at').eq('user_id', userId).order('created_at', { ascending: false }).limit(24),
+      ]);
+      if (profileError) throw profileError;
+      if (postsError) throw postsError;
+      setPublicProfile(profile);
+      setPublicPosts(posts || []);
+    } catch (error) {
+      Alert.alert('Profile unavailable', error.message || 'Could not load this profile.');
+      setViewingProfile(false);
+    } finally {
+      setProfileLoading(false);
     }
   };
 
@@ -686,16 +714,20 @@ export default function MessagesScreen({ currentUserId }) {
                 <Ionicons name="arrow-back" size={26} color="#fff" />
               </TouchableOpacity>
 
-              <Avatar
-                uri={selectedConversation.avatarUrl}
-                label={selectedConversation.displayName || selectedConversation.username}
-                size={42}
-              />
+              <TouchableOpacity onPress={openPublicProfile} activeOpacity={0.8}>
+                <Avatar
+                  uri={selectedConversation.avatarUrl}
+                  label={selectedConversation.displayName || selectedConversation.username}
+                  size={42}
+                />
+              </TouchableOpacity>
 
               <View style={styles.chatHeaderText}>
-                <Text style={styles.headerName} numberOfLines={1}>
-                  {selectedConversation.displayName || selectedConversation.username}
-                </Text>
+                <TouchableOpacity onPress={openPublicProfile}>
+                  <Text style={styles.headerName} numberOfLines={1}>
+                    {selectedConversation.displayName || selectedConversation.username}
+                  </Text>
+                </TouchableOpacity>
                 <Text style={styles.headerHandle} numberOfLines={1}>
                   @{selectedConversation.username}
                 </Text>
@@ -738,7 +770,7 @@ export default function MessagesScreen({ currentUserId }) {
                   <View style={styles.profileActions}>
                     <TouchableOpacity
                       style={styles.profileAction}
-                      onPress={() => Alert.alert('Profile', 'Profile viewing will be available in a future WorldLink update.')}
+                      onPress={openPublicProfile}
                     >
                       <Ionicons name="person-outline" size={23} color="#fff" />
                       <Text style={styles.profileActionText}>Profile</Text>
@@ -962,6 +994,52 @@ export default function MessagesScreen({ currentUserId }) {
             onEnd={endCall}
           />
         )}
+
+        <Modal visible={viewingProfile} animationType="slide" onRequestClose={() => setViewingProfile(false)}>
+          <View style={styles.publicProfileScreen}>
+            <View style={styles.publicProfileHeader}>
+              <TouchableOpacity onPress={() => setViewingProfile(false)}>
+                <Ionicons name="arrow-back" size={26} color="#fff" />
+              </TouchableOpacity>
+              <Text style={styles.publicProfileTitle}>Profile</Text>
+              <View style={{ width: 26 }} />
+            </View>
+            {profileLoading ? (
+              <ActivityIndicator color="#3797F0" size="large" style={{ marginTop: 40 }} />
+            ) : publicProfile ? (
+              <FlatList
+                data={publicPosts}
+                keyExtractor={item => String(item.id)}
+                numColumns={3}
+                contentContainerStyle={{ paddingBottom: 30 }}
+                ListHeaderComponent={
+                  <View style={styles.publicProfileIntro}>
+                    <Avatar uri={publicProfile.avatar_url} label={publicProfile.display_name || publicProfile.username} size={104} />
+                    <Text style={styles.publicProfileName}>{publicProfile.display_name || publicProfile.username || 'WorldLink member'}</Text>
+                    <Text style={styles.publicProfileHandle}>@{publicProfile.username || 'member'}</Text>
+                    {!!publicProfile.bio && <Text style={styles.publicProfileBio}>{publicProfile.bio}</Text>}
+                    <Text style={styles.publicProfileJoined}>
+                      Joined WorldLink {publicProfile.created_at ? new Date(publicProfile.created_at).toLocaleDateString([], { month: 'long', year: 'numeric' }) : 'date unavailable'}
+                    </Text>
+                    <Text style={styles.publicProfilePostsLabel}>POSTS</Text>
+                  </View>
+                }
+                renderItem={({ item }) => (
+                  <View style={styles.publicPostTile}>
+                    {item.media_url ? (
+                      <Image source={{ uri: item.media_url }} style={styles.publicPostImage} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.publicPostTextTile}><Text style={styles.publicPostCaption} numberOfLines={5}>{item.caption || item.body || 'Post'}</Text></View>
+                    )}
+                  </View>
+                )}
+                ListEmptyComponent={<Text style={styles.publicProfileEmpty}>No public posts yet.</Text>}
+              />
+            ) : (
+              <Text style={styles.publicProfileEmpty}>Profile not available.</Text>
+            )}
+          </View>
+        </Modal>
 
         <Modal
           visible={Boolean(callSession?.phase === 'ringing' || incomingCall)}
@@ -1189,6 +1267,20 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginTop: 15,
   },
+  publicProfileScreen: { flex: 1, backgroundColor: '#000', paddingTop: Platform.OS === 'android' ? 28 : 48 },
+  publicProfileHeader: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: 0.5, borderBottomColor: '#292929' },
+  publicProfileTitle: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  publicProfileIntro: { alignItems: 'center', paddingVertical: 25, paddingHorizontal: 18 },
+  publicProfileName: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 12 },
+  publicProfileHandle: { color: '#aaa', fontSize: 14, marginTop: 4 },
+  publicProfileBio: { color: '#eee', textAlign: 'center', marginTop: 12, lineHeight: 20 },
+  publicProfileJoined: { color: '#999', fontSize: 12, marginTop: 10 },
+  publicProfilePostsLabel: { color: '#fff', fontWeight: '800', marginTop: 22, alignSelf: 'flex-start' },
+  publicProfileEmpty: { color: '#999', textAlign: 'center', padding: 28, width: '100%' },
+  publicPostTile: { width: '33.333%', aspectRatio: 1, padding: 1 },
+  publicPostImage: { width: '100%', height: '100%', backgroundColor: '#222' },
+  publicPostTextTile: { flex: 1, backgroundColor: '#171717', padding: 7, justifyContent: 'center' },
+  publicPostCaption: { color: '#eee', fontSize: 10 },
   chatHeader: {
     height: 62,
     flexDirection: 'row',
