@@ -154,7 +154,7 @@ export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }
     const text = item.body || item.caption || '';
     return (
       <TouchableOpacity
-        style={[styles.tile, { marginRight: index % 3 === 2 ? 0 : TILE_GAP }]}
+        style={styles.tile}
         activeOpacity={0.88}
         onPress={() => onOpenPost?.(item)}
         onLongPress={() => openProfile(item)}
@@ -174,7 +174,7 @@ export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }
           <Ionicons name={item.saved ? 'bookmark' : 'bookmark-outline'} size={17} color="#fff" />
         </TouchableOpacity>
         <View style={styles.tileMeta}>
-          <Ionicons name="eye" size={13} color="#fff" />
+          <Ionicons name={views != null ? "eye" : "heart"} size={13} color="#fff" />
           <Text style={styles.tileMetaText}>{views != null ? String(views) : String(item.likeCount || 0)}</Text>
         </View>
       </TouchableOpacity>
