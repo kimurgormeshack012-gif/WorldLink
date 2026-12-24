@@ -106,7 +106,24 @@ export default function ReelsScreen({ currentUserId }) {
 
       if (error) throw error;
 
-      setReels(data || []);
+      const rows = data || [];
+      const authorIds = [...new Set(rows.map(item => item.user_id).filter(Boolean))];
+      let profileMap = {};
+
+      if (authorIds.length) {
+        const { data: profiles, error: profileError } = await supabase
+          .from('profiles')
+          .select('id, display_name, username, avatar_url, created_at')
+          .in('id', authorIds);
+
+        if (profileError) throw profileError;
+        profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
+      }
+
+      setReels(rows.map(item => ({
+        ...item,
+        author: profileMap[item.user_id] || null,
+      })));
     } catch (error) {
       console.log('Reels loading error:', error.message);
     } finally {
@@ -245,7 +262,7 @@ export default function ReelsScreen({ currentUserId }) {
 
       <View style={styles.reelInfo}>
         <Text style={styles.username}>
-          WorldLink user
+          {item.author?.display_name || (item.author?.username ? '@' + item.author.username : 'WorldLink member')}
         </Text>
 
         {!!item.caption && (
