@@ -636,6 +636,38 @@ export default function HomeScreen({ navigation }) {
     }
   };
 
+  const deletePost = (post) => {
+    const ownerId = post.author_id || post.user_id;
+    if (!currentUserId || ownerId !== currentUserId) {
+      Alert.alert('Not allowed', 'You can only delete your own posts.');
+      return;
+    }
+
+    Alert.alert(
+      'Delete post?',
+      'This post will be removed from WorldLink. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              let request = supabase.from('posts').delete().eq('id', post.id);
+              request = request.eq(post.author_id ? 'author_id' : 'user_id', currentUserId);
+              const { error } = await request;
+              if (error) throw error;
+              setPosts((previous) => previous.filter((item) => String(item.id) !== String(post.id)));
+              Alert.alert('Post deleted', 'Your post has been deleted.');
+            } catch (error) {
+              Alert.alert('Delete failed', error.message || 'Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   // OPEN STORY VIEWER
   const openStory = (group, story) => {
     openScreen('Stories', {
@@ -811,30 +843,30 @@ export default function HomeScreen({ navigation }) {
           </View>
 
           <TouchableOpacity
-            onPress={() =>
-              Alert.alert('Post options', 'Choose an action.', [
-                {
-                  text: 'Copy link',
-                  onPress: () => copyPostLink(post),
-                },
-                {
-                  text: 'Share',
-                  onPress: () => sharePost(post),
-                },
-                {
+            accessibilityRole="button"
+            accessibilityLabel="Post menu"
+            onPress={() => {
+              const isOwner = (post.author_id || post.user_id) === currentUserId;
+              const actions = [
+                { text: 'Copy link', onPress: () => copyPostLink(post) },
+                { text: 'Share', onPress: () => sharePost(post) },
+                ...(!isOwner ? [{
                   text: 'Report post',
                   style: 'destructive',
                   onPress: () => chooseReportReason(post),
-                },
+                }] : []),
+                ...(isOwner ? [{
+                  text: 'Delete post',
+                  style: 'destructive',
+                  onPress: () => deletePost(post),
+                }] : []),
                 { text: 'Cancel', style: 'cancel' },
-              ])
-            }
+              ];
+              Alert.alert('Post options', 'Choose an action.', actions);
+            }}
+            style={{ padding: 6 }}
           >
-            <Ionicons
-              name="ellipsis-horizontal"
-              size={23}
-              color="#aaa"
-            />
+            <Ionicons name="menu" size={27} color="#aaa" />
           </TouchableOpacity>
         </View>
 
