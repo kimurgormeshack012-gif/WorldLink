@@ -964,115 +964,23 @@ export default function HomeScreen({ navigation }) {
           />
         }
       >
-        <LinearGradient
-          colors={['#100B2D', '#25206C', '#472A91']}
-          style={styles.hero}
-        >
-          <View style={styles.topBar}>
-            <View>
-              <Text style={styles.brand}>WORLDLINK</Text>
-              <Text style={styles.tagline}>
-                Your world. Your people.
-              </Text>
-            </View>
-
-            <View style={styles.headerActions}>
-              <TouchableOpacity
-                style={styles.headerIcon}
-                onPress={() => openScreen('Discover')}
-              >
-                <Ionicons name="search" size={22} color="#fff" />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.headerIcon}
-                onPress={() => openScreen('Notifications')}
-              >
-                <Ionicons
-                  name="notifications-outline"
-                  size={22}
-                  color="#fff"
-                />
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.headerIcon}
-                onPress={() => openScreen('Profile')}
-              >
-                <Ionicons
-                  name="person-circle-outline"
-                  size={25}
-                  color="#fff"
-                />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View style={styles.welcomeArea}>
-            <Text style={styles.welcomeSmall}>
-              WELCOME TO WORLDLINK
-            </Text>
-            <Text style={styles.welcomeTitle}>
-              Hello, {username}!
-            </Text>
-            <Text style={styles.welcomeDescription}>
-              Discover people, share your moments and connect with the world.
-            </Text>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => openScreen('Create')}
-            >
-              <LinearGradient
-                colors={['#FF6A88', '#FF9A44', '#FFD166']}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.createButton}
-              >
-                <Ionicons
-                  name="add-circle"
-                  size={22}
-                  color="#21123D"
-                />
-                <Text style={styles.createButtonText}>
-                  Create a post
-                </Text>
-                <Ionicons
-                  name="arrow-forward"
-                  size={19}
-                  color="#21123D"
-                />
-              </LinearGradient>
+        <View style={styles.instagramTopBar}>
+          <Text style={styles.instagramWordmark}>WorldLink</Text>
+          <View style={styles.instagramTopActions}>
+            <TouchableOpacity onPress={() => openScreen('Create')} accessibilityLabel="Create post">
+              <Ionicons name="add-circle-outline" size={27} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => openScreen('Notifications')} accessibilityLabel="Notifications">
+              <Ionicons name="heart-outline" size={26} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => openScreen('Messages')} accessibilityLabel="Messages">
+              <Ionicons name="paper-plane-outline" size={25} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-
-          <View style={styles.decorCircleOne} />
-          <View style={styles.decorCircleTwo} />
-        </LinearGradient>
+        </View>
 
         {/* INSTAGRAM-STYLE HORIZONTAL STORIES */}
         <View style={styles.storiesSection}>
-          <View style={styles.storiesHeading}>
-            <View>
-              <Text style={styles.storiesTitle}>Stories</Text>
-              <Text style={styles.storiesSubtitle}>
-                Moments from your world
-              </Text>
-            </View>
-
-            <TouchableOpacity
-              onPress={() => openScreen('Stories')}
-              style={styles.seeAllStories}
-            >
-              <Text style={styles.seeAllText}>See all</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={15}
-                color={COLORS.purple}
-              />
-            </TouchableOpacity>
-          </View>
-
           {storiesLoading ? (
             <View style={styles.storiesLoading}>
               <ActivityIndicator
@@ -1105,43 +1013,6 @@ export default function HomeScreen({ navigation }) {
               )}
             </ScrollView>
           )}
-        </View>
-
-        <View style={styles.section}>
-          <View style={styles.sectionHeading}>
-            <Text style={styles.sectionTitle}>Your World</Text>
-            <Text style={styles.sectionSubtitle}>
-              Explore WorldLink
-            </Text>
-          </View>
-
-          <View style={styles.featureGrid}>
-            {features.map((item) => (
-              <TouchableOpacity
-                key={item.title}
-                activeOpacity={0.85}
-                style={styles.featureWrapper}
-                onPress={() => openScreen(item.screen)}
-              >
-                <LinearGradient
-                  colors={item.colors}
-                  style={styles.featureCard}
-                >
-                  <Ionicons
-                    name={item.icon}
-                    size={30}
-                    color="#fff"
-                  />
-                  <Text style={styles.featureTitle}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.featureSubtitle}>
-                    {item.subtitle}
-                  </Text>
-                </LinearGradient>
-              </TouchableOpacity>
-            ))}
-          </View>
         </View>
 
         <View style={styles.feedSection}>
@@ -1367,7 +1238,31 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: '#000000',
+  },
+
+  instagramTopBar: {
+    minHeight: 54,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#000000',
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#242424',
+  },
+
+  instagramWordmark: {
+    color: '#FFFFFF',
+    fontSize: 25,
+    fontWeight: '900',
+    letterSpacing: -0.8,
+  },
+
+  instagramTopActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 19,
   },
 
   hero: {
@@ -1478,8 +1373,9 @@ const styles = StyleSheet.create({
 
   // STORIES DESIGN
   storiesSection: {
-    paddingTop: 23,
-    paddingBottom: 9,
+    paddingTop: 12,
+    paddingBottom: 8,
+    backgroundColor: '#000000',
   },
 
   storiesHeading: {
@@ -1515,9 +1411,9 @@ const styles = StyleSheet.create({
   },
 
   storiesScroll: {
-    paddingHorizontal: 15,
+    paddingHorizontal: 12,
     alignItems: 'flex-start',
-    paddingBottom: 5,
+    paddingBottom: 7,
   },
 
   storyItem: {
@@ -1698,18 +1594,19 @@ const styles = StyleSheet.create({
   },
 
   postCard: {
-    backgroundColor: COLORS.card,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 15,
-    padding: 8,
-    marginBottom: 10,
+    backgroundColor: '#000000',
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 0,
+    marginBottom: 16,
   },
 
   postHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
   },
 
   postAvatar: {
@@ -1734,24 +1631,24 @@ const styles = StyleSheet.create({
 
   postBody: {
     color: '#F0EDFA',
-    fontSize: 15,
-    lineHeight: 23,
-    marginTop: 17,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 2,
+    marginBottom: 8,
+    paddingHorizontal: 12,
   },
 
   postMedia: {
     width: '100%',
-    height: Math.min(560, Math.round(Dimensions.get('window').height * 0.62)),
-    borderRadius: 12,
-    marginTop: 13,
-    backgroundColor: '#29233D',
+    aspectRatio: 1,
+    marginTop: 2,
+    backgroundColor: '#171717',
   },
 
   videoFrame: {
     width: '100%',
-    height: Math.min(640, Math.round(Dimensions.get('window').height * 0.72)),
-    marginTop: 13,
-    borderRadius: 12,
+    aspectRatio: 1,
+    marginTop: 2,
     overflow: 'hidden',
     backgroundColor: '#000',
   },
@@ -1788,10 +1685,10 @@ const styles = StyleSheet.create({
   engagementCounts: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 16,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    borderBottomWidth: 0,
   },
 
   countText: {
@@ -1803,7 +1700,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingTop: 13,
+    paddingHorizontal: 12,
+    paddingTop: 5,
   },
 
   postAction: {
