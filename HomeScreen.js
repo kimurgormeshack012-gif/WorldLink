@@ -860,7 +860,7 @@ export default function HomeScreen({ navigation }) {
                   style: 'destructive',
                   onPress: () => deletePost(post),
                 }] : []),
-                { text: 'Cancel', style: 'cancel' },
+                { text: 'Back', style: 'cancel' },
               ];
               Alert.alert('Post options', 'Choose an action.', actions);
             }}
@@ -997,11 +997,18 @@ export default function HomeScreen({ navigation }) {
         }
       >
         <View style={styles.instagramTopBar}>
-          <Text style={styles.instagramWordmark}>WorldLink</Text>
-          <View style={styles.instagramTopActions}>
-            <TouchableOpacity onPress={() => openScreen('Create')} accessibilityLabel="Create post">
-              <Ionicons name="add-circle-outline" size={27} color="#FFFFFF" />
+          <View style={styles.instagramBrandGroup}>
+            <TouchableOpacity
+              onPress={() => openScreen('Create')}
+              accessibilityRole="button"
+              accessibilityLabel="Create post"
+              style={styles.instagramCreateButton}
+            >
+              <Ionicons name="add" size={27} color="#FFFFFF" />
             </TouchableOpacity>
+            <Text style={styles.instagramWordmark}>WorldLink</Text>
+          </View>
+          <View style={styles.instagramTopActions}>
             <TouchableOpacity onPress={() => openScreen('Notifications')} accessibilityLabel="Notifications">
               <Ionicons name="heart-outline" size={26} color="#FFFFFF" />
             </TouchableOpacity>
@@ -1282,6 +1289,21 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
     borderBottomWidth: 0.5,
     borderBottomColor: '#242424',
+  },
+
+  instagramBrandGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+
+  instagramCreateButton: {
+    width: 39,
+    height: 39,
+    borderRadius: 20,
+    backgroundColor: '#18213A',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
   instagramWordmark: {
