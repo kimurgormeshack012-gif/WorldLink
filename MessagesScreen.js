@@ -513,6 +513,45 @@ export default function MessagesScreen({ currentUserId }) {
     };
   }, [selectedConversation?.id, loadMessages, loadConversations]);
 
+  // Listen for incoming calls across all of the user's conversations, even when
+  // they are on the conversations list rather than inside a particular chat.
+  useEffect(() => {
+    if (!currentUserId || !conversations.length) return;
+
+    const channels = conversations
+      .filter(conversation => conversation.id && conversation.id !== selectedConversation?.id)
+      .map(conversation => {
+        const channel = supabase.channel(`conversation:${conversation.id}:calls`, {
+          config: { private: true, broadcast: { self: false } },
+        });
+
+        channel
+          .on('broadcast', { event: 'call-invite' }, ({ payload }) => {
+            if (
+              payload?.conversationId === conversation.id &&
+              payload?.toUserId === currentUserId &&
+              payload?.fromUserId !== currentUserId &&
+              !callSessionRef.current
+            ) {
+              callChannelRef.current = channel;
+              setCallChannelReady(true);
+              setIncomingCall(payload);
+            }
+          })
+          .subscribe(status => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              console.warn('Incoming call listener unavailable:', status);
+            }
+          });
+
+        return channel;
+      });
+
+    return () => {
+      channels.forEach(channel => supabase.removeChannel(channel));
+    };
+  }, [currentUserId, conversations, selectedConversation?.id]);
+
   // Private, conversation-scoped call signalling.
   useEffect(() => {
     if (!currentUserId || !selectedConversation?.id) return;
