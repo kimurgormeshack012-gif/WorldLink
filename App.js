@@ -594,11 +594,16 @@ export default function App() {
 
       <KeyboardAvoidingView
         style={styles.authContainer}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
       >
         <ScrollView
-          keyboardShouldPersistTaps="handled"
+          style={styles.authScroll}
           contentContainerStyle={styles.authContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          showsVerticalScrollIndicator
         >
           <Text style={styles.authLogo}>🌍</Text>
 
@@ -940,10 +945,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  authScroll: {
+    flex: 1,
+  },
+
   authContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 22,
+    paddingHorizontal: 22,
+    paddingTop: 22,
+    paddingBottom: 36,
   },
 
   authLogo: {
