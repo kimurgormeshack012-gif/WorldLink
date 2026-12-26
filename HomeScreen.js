@@ -933,7 +933,10 @@ export default function HomeScreen({ navigation }) {
             }}
             style={{ padding: 6 }}
           >
-            <Ionicons name="ellipsis-horizontal" size={25} color="#FFFFFF" />
+            <View style={styles.postMenuTwoLines}>
+              <View style={styles.postMenuLine} />
+              <View style={[styles.postMenuLine, styles.postMenuLineShort]} />
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -1289,48 +1292,68 @@ export default function HomeScreen({ navigation }) {
         >
           <TouchableOpacity activeOpacity={1} style={styles.postMenuSheet} onPress={() => {}}>
             <View style={styles.postMenuHandle} />
-            <View style={styles.postMenuHeader}>
-              <Text style={styles.postMenuTitle}>Post options</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel="Close post options"
-                onPress={() => setPostMenuVisible(false)}
-                hitSlop={10}
-              >
-                <Ionicons name="close" size={24} color="#FFFFFF" />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.postMenuSubtitle}>Choose what you would like to do.</Text>
             {!!menuPost && (
               <>
-                <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); toggleRepost(p); }}>
-                  <Ionicons name="repeat-outline" size={22} color={COLORS.teal} />
-                  <Text style={styles.postMenuRowText}>{menuPost.reposted ? 'Undo repost' : 'Repost'}</Text>
+                <TouchableOpacity
+                  style={styles.postMenuRow}
+                  onPress={() => {
+                    const p = menuPost;
+                    setPostMenuVisible(false);
+                    Alert.alert(
+                      'Why you’re seeing this',
+                      'This post appears in your WorldLink feed because it was shared by a member or account you may discover through the community feed.'
+                    );
+                  }}
+                >
+                  <Ionicons name="information-circle-outline" size={27} color="#FFFFFF" />
+                  <Text style={styles.postMenuRowText}>Why you’re seeing this</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); copyPostLink(p); }}>
-                  <Ionicons name="link-outline" size={21} color="#FFFFFF" />
-                  <Text style={styles.postMenuRowText}>Copy link</Text>
+                <TouchableOpacity
+                  style={styles.postMenuRow}
+                  onPress={() => {
+                    const id = menuPost.id;
+                    setPosts((previous) => previous.map((item) =>
+                      String(item.id) === String(id) ? { ...item, interested: true } : item
+                    ));
+                    setPostMenuVisible(false);
+                    Alert.alert('Thanks for your feedback', 'We’ll use this choice to improve your feed during this session.');
+                  }}
+                >
+                  <Ionicons name="checkmark-circle-outline" size={27} color="#FFFFFF" />
+                  <Text style={styles.postMenuRowText}>
+                    {menuPost.interested ? 'Interested' : 'Interested'}
+                  </Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); sharePost(p); }}>
-                  <Ionicons name="share-outline" size={21} color="#FFFFFF" />
-                  <Text style={styles.postMenuRowText}>Share post</Text>
+                <TouchableOpacity
+                  style={styles.postMenuRow}
+                  onPress={() => {
+                    const id = menuPost.id;
+                    setPosts((previous) => previous.filter((item) => String(item.id) !== String(id)));
+                    setPostMenuVisible(false);
+                  }}
+                >
+                  <Ionicons name="close-circle-outline" size={27} color="#FFFFFF" />
+                  <Text style={styles.postMenuRowText}>Not interested</Text>
                 </TouchableOpacity>
                 {((menuPost.author_id || menuPost.user_id) === currentUserId) ? (
-                  <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); deletePost(p); }}>
-                    <Ionicons name="trash-outline" size={21} color="#FF6B78" />
-                    <Text style={[styles.postMenuRowText, { color: '#FF6B78' }]}>Delete post</Text>
+                  <TouchableOpacity
+                    style={styles.postMenuRow}
+                    onPress={() => { const p = menuPost; setPostMenuVisible(false); deletePost(p); }}
+                  >
+                    <Ionicons name="trash-outline" size={25} color="#F07891" />
+                    <Text style={[styles.postMenuRowText, { color: '#F07891' }]}>Delete post</Text>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); chooseReportReason(p); }}>
-                    <Ionicons name="flag-outline" size={21} color="#FF6B78" />
-                    <Text style={[styles.postMenuRowText, { color: '#FF6B78' }]}>Report post</Text>
+                  <TouchableOpacity
+                    style={styles.postMenuRow}
+                    onPress={() => { const p = menuPost; setPostMenuVisible(false); chooseReportReason(p); }}
+                  >
+                    <Ionicons name="alert-circle-outline" size={27} color="#F07891" />
+                    <Text style={[styles.postMenuRowText, { color: '#F07891' }]}>Report</Text>
                   </TouchableOpacity>
                 )}
               </>
             )}
-            <TouchableOpacity style={styles.postMenuCancel} onPress={() => setPostMenuVisible(false)}>
-              <Text style={styles.postMenuCancelText}>Cancel</Text>
-            </TouchableOpacity>
           </TouchableOpacity>
         </TouchableOpacity>
       </Modal>
@@ -1995,21 +2018,41 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.65)',
   },
 
+  postMenuTwoLines: {
+    width: 25,
+    height: 22,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 6,
+  },
+
+  postMenuLine: {
+    width: 23,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: '#FFFFFF',
+  },
+
+  postMenuLineShort: {
+    width: 17,
+  },
+
   postMenuBackdrop: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.62)',
+    backgroundColor: 'rgba(0,0,0,0.58)',
   },
 
   postMenuSheet: {
-    backgroundColor: '#171717',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    paddingHorizontal: 20,
+    backgroundColor: '#181B1E',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 30 : 22,
+    paddingBottom: Platform.OS === 'ios' ? 30 : 24,
     borderTopWidth: 1,
-    borderColor: '#303030',
+    borderColor: '#292D31',
+    minHeight: 390,
   },
 
   postMenuHandle: {
@@ -2017,8 +2060,8 @@ const styles = StyleSheet.create({
     width: 38,
     height: 4,
     borderRadius: 3,
-    backgroundColor: '#777777',
-    marginBottom: 18,
+    backgroundColor: '#A4A8AD',
+    marginBottom: 22,
   },
 
   postMenuHeader: {
@@ -2041,17 +2084,17 @@ const styles = StyleSheet.create({
   },
 
   postMenuRow: {
-    minHeight: 52,
+    minHeight: 78,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#333333',
+    gap: 24,
+    borderBottomWidth: 0,
+    borderBottomColor: 'transparent',
   },
 
   postMenuRowText: {
     color: '#F4F4F4',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
   },
 
