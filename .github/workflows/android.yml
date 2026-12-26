@@ -79,7 +79,7 @@ jobs:
           lines = [line for line in content.splitlines()
                    if not any(line.startswith(key + "=") for key in settings)]
           lines.extend(f"{key}={value}" for key, value in settings.items())
-          path.write_text("\\n".join(lines) + "\\n")
+          path.write_text("\n".join(lines) + "\n")
           PY
 
       - name: Configure Android signing
