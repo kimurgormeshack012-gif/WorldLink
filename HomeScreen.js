@@ -24,6 +24,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from './supabase';
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 
 const COLORS = {
   background: '#0B0918',
@@ -37,6 +38,27 @@ const COLORS = {
 };
 
 const STORY_GRADIENT = ['#FFB347', '#FF4081', '#9B5CFF'];
+
+function FeedPostAudio({ audioUrl, audioName }) {
+  const player = useAudioPlayer(audioUrl);
+  const status = useAudioPlayerStatus(player);
+  useEffect(() => () => { player.pause(); }, [player]);
+
+  return (
+    <View style={{ marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: '#19152B', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Ionicons name="musical-notes" size={22} color="#55A5FF" />
+      <Text numberOfLines={1} style={{ color: '#FFFFFF', flex: 1, fontSize: 13, fontWeight: '600' }}>{audioName || 'Original audio'}</Text>
+      <TouchableOpacity
+        onPress={() => status.playing ? player.pause() : player.play()}
+        accessibilityRole="button"
+        accessibilityLabel={status.playing ? 'Pause attached audio' : 'Play attached audio'}
+        style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#287BFF', alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Ionicons name={status.playing ? 'pause' : 'play'} size={19} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 function FeedPostVideo({ videoUrl }) {
   const [muted, setMuted] = useState(true);
@@ -956,6 +978,14 @@ export default function HomeScreen({ navigation }) {
           <FeedPostVideo key={post.id} videoUrl={mediaUrl} />
         )}
 
+        {!!post.audio_url && (
+          <FeedPostAudio
+            key={`post-audio-${post.id}-${post.audio_url}`}
+            audioUrl={post.audio_url}
+            audioName={post.audio_name}
+          />
+        )}
+
         <View style={styles.engagementCounts}>
           <Text style={styles.countText}>
             {post.likeCount} likes
@@ -1282,7 +1312,7 @@ export default function HomeScreen({ navigation }) {
       <Modal
         visible={postMenuVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setPostMenuVisible(false)}
       >
         <TouchableOpacity

@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import { VideoView, useVideoPlayer } from 'expo-video';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
@@ -23,6 +24,25 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
 const BUCKET = 'reels';
+
+function ReelAudioTrack({ audioUrl, audioName }) {
+  const player = useAudioPlayer(audioUrl);
+  const status = useAudioPlayerStatus(player);
+  useEffect(() => () => { player.pause(); }, [player]);
+
+  return (
+    <TouchableOpacity
+      onPress={() => status.playing ? player.pause() : player.play()}
+      accessibilityRole="button"
+      accessibilityLabel={status.playing ? 'Pause reel audio' : 'Play reel audio'}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)' }}
+    >
+      <Ionicons name="musical-notes" size={19} color="#FFFFFF" />
+      <Text numberOfLines={1} style={{ color: '#FFFFFF', flex: 1, fontSize: 12 }}>{audioName || 'Original audio'}</Text>
+      <Ionicons name={status.playing ? 'pause-circle' : 'play-circle'} size={25} color="#FFFFFF" />
+    </TouchableOpacity>
+  );
+}
 
 // Individual video player
 function ReelVideo({ videoUrl }) {
@@ -269,6 +289,14 @@ export default function ReelsScreen({ currentUserId }) {
           <Text style={styles.caption}>
             {item.caption}
           </Text>
+        )}
+
+        {!!item.audio_url && (
+          <ReelAudioTrack
+            key={`reel-audio-${item.id}-${item.audio_url}`}
+            audioUrl={item.audio_url}
+            audioName={item.audio_name}
+          />
         )}
 
         <Text style={styles.date}>
