@@ -269,6 +269,7 @@ export default function HomeScreen({ navigation }) {
         repostsResult,
         savedResult,
         profilesResult,
+        followingResult,
       ] = await Promise.all([
         supabase.from('likes')
           .select('post_id,user_id')
@@ -292,6 +293,11 @@ export default function HomeScreen({ navigation }) {
               .select('id,display_name,username,avatar_url')
               .in('id', authorIds)
           : Promise.resolve({ data: [], error: null }),
+
+        supabase.from('follows')
+          .select('following_id')
+          .eq('follower_id', user.id)
+          .in('following_id', authorIds),
       ]);
 
       const errors = [
@@ -300,6 +306,7 @@ export default function HomeScreen({ navigation }) {
         repostsResult.error,
         savedResult.error,
         profilesResult.error,
+        followingResult.error,
       ].filter(Boolean);
 
       if (errors.length) throw errors[0];
@@ -309,6 +316,9 @@ export default function HomeScreen({ navigation }) {
       const reposts = repostsResult.data || [];
       const saved = savedResult.data || [];
       const profiles = profilesResult.data || [];
+      const followingIds = new Set(
+        (followingResult.data || []).map((item) => item.following_id)
+      );
 
       const profileMap = {};
 
@@ -332,6 +342,7 @@ export default function HomeScreen({ navigation }) {
             post.author_name ||
             'WorldLink Member',
           avatarUrl: author?.avatar_url || null,
+          isFollowing: followingIds.has(authorId),
           likeCount: postLikes.length,
           commentCount: commentRows.filter(
             (item) => String(item.post_id) === String(post.id)
@@ -422,6 +433,50 @@ export default function HomeScreen({ navigation }) {
           : post
       )
     );
+  };
+
+  const toggleFollow = async (post) => {
+    const targetUserId = post.author_id || post.user_id;
+    if (!currentUserId || !targetUserId || targetUserId === currentUserId) return;
+
+    const wasFollowing = !!post.isFollowing;
+    setPosts((previous) => previous.map((item) =>
+      (item.author_id || item.user_id) === targetUserId
+        ? { ...item, isFollowing: !wasFollowing, followBusy: true }
+        : item
+    ));
+
+    try {
+      if (wasFollowing) {
+        const { error } = await supabase
+          .from('follows')
+          .delete()
+          .eq('follower_id', currentUserId)
+          .eq('following_id', targetUserId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase
+          .from('follows')
+          .insert({
+            follower_id: currentUserId,
+            following_id: targetUserId,
+          });
+        if (error) throw error;
+      }
+
+      setPosts((previous) => previous.map((item) =>
+        (item.author_id || item.user_id) === targetUserId
+          ? { ...item, followBusy: false }
+          : item
+      ));
+    } catch (error) {
+      setPosts((previous) => previous.map((item) =>
+        (item.author_id || item.user_id) === targetUserId
+          ? { ...item, isFollowing: wasFollowing, followBusy: false }
+          : item
+      ));
+      Alert.alert('Follow failed', error.message || 'Please try again.');
+    }
   };
 
   const toggleLike = async (post) => {
@@ -843,6 +898,31 @@ export default function HomeScreen({ navigation }) {
               {post.location ? ` · ${post.location}` : ''}
             </Text>
           </View>
+
+          {(post.author_id || post.user_id) !== currentUserId && (
+            <TouchableOpacity
+              accessibilityRole="button"
+              accessibilityLabel={post.isFollowing ? 'Unfollow user' : 'Follow user'}
+              disabled={!!post.followBusy}
+              onPress={() => toggleFollow(post)}
+              style={[
+                styles.followButton,
+                post.isFollowing && styles.followingButton,
+                post.followBusy && { opacity: 0.6 },
+              ]}
+            >
+              {post.followBusy ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={[
+                  styles.followButtonText,
+                  post.isFollowing && styles.followingButtonText,
+                ]}>
+                  {post.isFollowing ? 'Following' : 'Follow'}
+                </Text>
+              )}
+            </TouchableOpacity>
+          )}
 
           <TouchableOpacity
             accessibilityRole="button"
@@ -1721,6 +1801,33 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 14,
     fontWeight: 'bold',
+  },
+
+  followButton: {
+    minWidth: 78,
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 9,
+    backgroundColor: '#28313A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 2,
+  },
+
+  followButtonText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+
+  followingButton: {
+    backgroundColor: '#202328',
+    borderWidth: 1,
+    borderColor: '#454B52',
+  },
+
+  followingButtonText: {
+    color: '#D4D7DA',
   },
 
   postTime: {
