@@ -110,6 +110,8 @@ export default function HomeScreen({ navigation }) {
   const [reportReason, setReportReason] = useState('spam');
   const [reportDetails, setReportDetails] = useState('');
   const [reportSubmitting, setReportSubmitting] = useState(false);
+  const [postMenuVisible, setPostMenuVisible] = useState(false);
+  const [menuPost, setMenuPost] = useState(null);
 
 
   const openScreen = (screen, params) => {
@@ -844,29 +846,14 @@ export default function HomeScreen({ navigation }) {
 
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="Post menu"
+            accessibilityLabel="Post options"
             onPress={() => {
-              const isOwner = (post.author_id || post.user_id) === currentUserId;
-              const actions = [
-                { text: 'Copy link', onPress: () => copyPostLink(post) },
-                { text: 'Share', onPress: () => sharePost(post) },
-                ...(!isOwner ? [{
-                  text: 'Report post',
-                  style: 'destructive',
-                  onPress: () => chooseReportReason(post),
-                }] : []),
-                ...(isOwner ? [{
-                  text: 'Delete post',
-                  style: 'destructive',
-                  onPress: () => deletePost(post),
-                }] : []),
-                { text: 'Back', style: 'cancel' },
-              ];
-              Alert.alert('Post options', 'Choose an action.', actions);
+              setMenuPost(post);
+              setPostMenuVisible(true);
             }}
             style={{ padding: 6 }}
           >
-            <Ionicons name="menu" size={27} color="#aaa" />
+            <Ionicons name="ellipsis-horizontal" size={25} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
 
@@ -1207,6 +1194,65 @@ export default function HomeScreen({ navigation }) {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        visible={postMenuVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPostMenuVisible(false)}
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.postMenuBackdrop}
+          onPress={() => setPostMenuVisible(false)}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.postMenuSheet} onPress={() => {}}>
+            <View style={styles.postMenuHandle} />
+            <View style={styles.postMenuHeader}>
+              <Text style={styles.postMenuTitle}>Post options</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel="Close post options"
+                onPress={() => setPostMenuVisible(false)}
+                hitSlop={10}
+              >
+                <Ionicons name="close" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.postMenuSubtitle}>Choose what you would like to do.</Text>
+            {!!menuPost && (
+              <>
+                <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); toggleRepost(p); }}>
+                  <Ionicons name="repeat-outline" size={22} color={COLORS.teal} />
+                  <Text style={styles.postMenuRowText}>{menuPost.reposted ? 'Undo repost' : 'Repost'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); copyPostLink(p); }}>
+                  <Ionicons name="link-outline" size={21} color="#FFFFFF" />
+                  <Text style={styles.postMenuRowText}>Copy link</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); sharePost(p); }}>
+                  <Ionicons name="share-outline" size={21} color="#FFFFFF" />
+                  <Text style={styles.postMenuRowText}>Share post</Text>
+                </TouchableOpacity>
+                {((menuPost.author_id || menuPost.user_id) === currentUserId) ? (
+                  <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); deletePost(p); }}>
+                    <Ionicons name="trash-outline" size={21} color="#FF6B78" />
+                    <Text style={[styles.postMenuRowText, { color: '#FF6B78' }]}>Delete post</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity style={styles.postMenuRow} onPress={() => { const p = menuPost; setPostMenuVisible(false); chooseReportReason(p); }}>
+                    <Ionicons name="flag-outline" size={21} color="#FF6B78" />
+                    <Text style={[styles.postMenuRowText, { color: '#FF6B78' }]}>Report post</Text>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
+            <TouchableOpacity style={styles.postMenuCancel} onPress={() => setPostMenuVisible(false)}>
+              <Text style={styles.postMenuCancelText}>Cancel</Text>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
 
       <Modal
@@ -1694,14 +1740,14 @@ const styles = StyleSheet.create({
 
   postMedia: {
     width: '100%',
-    aspectRatio: 1,
+    aspectRatio: 0.8,
     marginTop: 2,
     backgroundColor: '#171717',
   },
 
   videoFrame: {
     width: '100%',
-    aspectRatio: 1,
+    aspectRatio: 0.8,
     marginTop: 2,
     overflow: 'hidden',
     backgroundColor: '#000',
@@ -1840,6 +1886,81 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     backgroundColor: 'rgba(0,0,0,0.65)',
+  },
+
+  postMenuBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
+
+  postMenuSheet: {
+    backgroundColor: '#171717',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 30 : 22,
+    borderTopWidth: 1,
+    borderColor: '#303030',
+  },
+
+  postMenuHandle: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 3,
+    backgroundColor: '#777777',
+    marginBottom: 18,
+  },
+
+  postMenuHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  postMenuTitle: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '800',
+  },
+
+  postMenuSubtitle: {
+    color: '#A7A7A7',
+    fontSize: 13,
+    marginTop: 5,
+    marginBottom: 12,
+  },
+
+  postMenuRow: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#333333',
+  },
+
+  postMenuRowText: {
+    color: '#F4F4F4',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  postMenuCancel: {
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+    borderRadius: 12,
+    backgroundColor: '#292929',
+  },
+
+  postMenuCancelText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
 
   reportSheet: {
