@@ -1,0 +1,137 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { supabase } from './supabase';
+
+const COLORS = { bg: '#080D20', card: '#111A33', border: '#263455', blue: '#287BFF', white: '#FFFFFF', muted: '#9BA8C7' };
+
+export default function NotesScreen({ currentUserId, navigation }) {
+  const [notes, setNotes] = useState([]);
+  const [content, setContent] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  const loadNotes = useCallback(async () => {
+    if (!currentUserId) { setLoading(false); return; }
+    const { data, error } = await supabase
+      .from('notes')
+      .select('id, content, created_at, expires_at')
+      .eq('user_id', currentUserId)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false });
+    if (error) Alert.alert('Notes unavailable', error.message);
+    else setNotes(data || []);
+    setLoading(false);
+  }, [currentUserId]);
+
+  useEffect(() => { loadNotes(); }, [loadNotes]);
+
+  const saveNote = async () => {
+    const text = content.trim();
+    if (!text || saving || !currentUserId) return;
+    if (text.length > 120) {
+      Alert.alert('Note too long', 'Keep your note to 120 characters or fewer.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const { error } = await supabase.from('notes').insert({
+        user_id: currentUserId,
+        content: text,
+        expires_at: expiresAt,
+      });
+      if (error) throw error;
+      setContent('');
+      await loadNotes();
+    } catch (error) {
+      Alert.alert('Could not save note', error.message || 'Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const deleteNote = id => Alert.alert('Delete note?', 'This note will be removed.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: async () => {
+      const { error } = await supabase.from('notes').delete().eq('id', id).eq('user_id', currentUserId);
+      if (error) Alert.alert('Could not delete note', error.message);
+      else setNotes(items => items.filter(item => item.id !== id));
+    } },
+  ]);
+
+  const timeLeft = expiresAt => {
+    const hours = Math.max(0, Math.ceil((new Date(expiresAt).getTime() - Date.now()) / 3600000));
+    return hours ? 'Expires in about ' + hours + 'h' : 'Expiring soon';
+  };
+
+  return (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation?.goBack?.()} style={styles.back}>
+          <Ionicons name="arrow-back" size={23} color={COLORS.white} />
+        </TouchableOpacity>
+        <Text style={styles.title}>Your Notes</Text>
+        <View style={{ width: 40 }} />
+      </View>
+      <View style={styles.editor}>
+        <Text style={styles.label}>Share a short note</Text>
+        <TextInput
+          value={content}
+          onChangeText={setContent}
+          placeholder="What’s on your mind?"
+          placeholderTextColor={COLORS.muted}
+          maxLength={120}
+          multiline
+          style={styles.input}
+        />
+        <View style={styles.editorFooter}>
+          <Text style={styles.counter}>{content.length}/120 · Notes expire after 24 hours</Text>
+          <TouchableOpacity onPress={saveNote} disabled={!content.trim() || saving} style={[styles.save, (!content.trim() || saving) && { opacity: 0.5 }]}>
+            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Post note</Text>}
+          </TouchableOpacity>
+        </View>
+      </View>
+      <FlatList
+        data={notes}
+        keyExtractor={item => item.id}
+        contentContainerStyle={styles.list}
+        refreshing={loading}
+        onRefresh={loadNotes}
+        ListEmptyComponent={<Text style={styles.empty}>{loading ? 'Loading notes…' : 'No active notes yet. Add your first note above.'}</Text>}
+        renderItem={({ item }) => (
+          <View style={styles.note}>
+            <View style={styles.noteTop}>
+              <Text style={styles.noteTime}>{timeLeft(item.expires_at)}</Text>
+              <TouchableOpacity onPress={() => deleteNote(item.id)} accessibilityLabel="Delete note">
+                <Ionicons name="trash-outline" size={19} color="#F28A8A" />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.noteText}>{item.content}</Text>
+          </View>
+        )}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+  header: { height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  back: { width: 40, height: 40, justifyContent: 'center' },
+  title: { color: COLORS.white, fontSize: 19, fontWeight: '800' },
+  editor: { margin: 16, padding: 16, borderRadius: 18, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
+  label: { color: COLORS.white, fontSize: 15, fontWeight: '700', marginBottom: 10 },
+  input: { minHeight: 76, color: COLORS.white, fontSize: 15, textAlignVertical: 'top' },
+  editorFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 8 },
+  counter: { color: COLORS.muted, fontSize: 10, flex: 1 },
+  save: { backgroundColor: COLORS.blue, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, minWidth: 90, alignItems: 'center' },
+  saveText: { color: '#fff', fontWeight: '800' },
+  list: { paddingHorizontal: 16, paddingBottom: 28, flexGrow: 1 },
+  empty: { color: COLORS.muted, textAlign: 'center', marginTop: 28, lineHeight: 22 },
+  note: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 16, padding: 15, marginBottom: 12 },
+  noteTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
+  noteTime: { color: COLORS.muted, fontSize: 11 },
+  noteText: { color: COLORS.white, fontSize: 16, lineHeight: 23 },
+});
