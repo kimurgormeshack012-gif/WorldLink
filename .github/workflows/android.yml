@@ -138,25 +138,21 @@ jobs:
           path = Path("android/app/build.gradle")
           content = path.read_text()
 
-          signing = '''
-              signingConfigs {
-                  release {
-                      storeFile file("worldlink-upload.keystore")
-                      storePassword project.findProperty("WORLDLINK_UPLOAD_STORE_PASSWORD")
-                      keyAlias project.findProperty("WORLDLINK_UPLOAD_KEY_ALIAS")
-                      keyPassword project.findProperty("WORLDLINK_UPLOAD_KEY_PASSWORD")
-                  }
-              }
-          '''
+          signing = """\n                  release {\n                      storeFile file("worldlink-upload.keystore")\n                      storePassword project.findProperty("WORLDLINK_UPLOAD_STORE_PASSWORD")\n                      keyAlias project.findProperty("WORLDLINK_UPLOAD_KEY_ALIAS")\n                      keyPassword project.findProperty("WORLDLINK_UPLOAD_KEY_PASSWORD")\n                  }\n          """
 
-          if "signingConfigs {" in content:
-              raise SystemExit("Signing config already exists; refusing to duplicate it.")
-
-          marker = "    buildTypes {"
-          if marker not in content:
-              raise SystemExit("Could not find buildTypes block in app/build.gradle.")
-
-          content = content.replace(marker, signing + "\n" + marker, 1)
+          signing_marker = "    signingConfigs {"
+          if signing_marker in content:
+              if "WORLDLINK_UPLOAD_STORE_FILE" not in content:
+                  content = content.replace(signing_marker, signing_marker + "\\n" + signing, 1)
+          else:
+              marker = "    buildTypes {"
+              if marker not in content:
+                  raise SystemExit("Could not find signingConfigs or buildTypes block in app/build.gradle.")
+              content = content.replace(
+                  marker,
+                  "    signingConfigs {\\n" + signing + "\\n    }\\n\\n" + marker,
+                  1
+              )
 
           release_marker = "        release {"
           if release_marker not in content:
