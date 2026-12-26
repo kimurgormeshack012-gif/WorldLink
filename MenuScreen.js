@@ -55,6 +55,7 @@ const MENU_SECTIONS = [
     items: [
       { label: 'Notifications', subtitle: 'Your notifications', icon: 'notifications-outline', route: 'Notifications' },
       { label: 'Saved', subtitle: 'Posts you have saved', icon: 'bookmark-outline', route: 'Saved' },
+      { label: 'Notes', subtitle: 'Write short notes that expire after 24 hours', icon: 'document-text-outline', route: 'Notes' },
       { label: 'Archive', subtitle: 'Your archived content', icon: 'archive-outline', route: 'Archive' },
       { label: 'Your Activity', subtitle: 'Review your activity', icon: 'time-outline', route: 'YourActivity' },
       { label: 'Badges and Trophies', subtitle: 'Your achievements and progress', icon: 'trophy-outline', route: 'Badges' },
