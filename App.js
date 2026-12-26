@@ -36,6 +36,7 @@ import ActivityScreen from './ActivityScreen';
 import AdminVerificationScreen from './AdminVerificationScreen';
 import TermsScreen from './TermsScreen';
 import MusicSearchScreen from './MusicSearchScreen';
+import NotesScreen from './NotesScreen';
 
 const C = {
   background: '#080D20',
@@ -514,6 +515,9 @@ export default function App() {
 
       case 'Music':
         return <MusicSearchScreen navigation={navigation} />;
+
+      case 'Notes':
+        return <NotesScreen currentUserId={currentUserId} navigation={navigation} />;
 
       case 'Messages':
         return (
