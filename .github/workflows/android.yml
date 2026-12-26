@@ -71,7 +71,7 @@ jobs:
           content = path.read_text() if path.exists() else ""
 
           settings = {
-              "reactNativeArchitectures": "arm64-v8a",
+              "reactNativeArchitectures": "armeabi-v7a,arm64-v8a",
               "android.enableShrinkResourcesInReleaseBuilds": "true",
               "android.enableMinifyInReleaseBuilds": "true",
           }
@@ -80,6 +80,32 @@ jobs:
                    if not any(line.startswith(key + "=") for key in settings)]
           lines.extend(f"{key}={value}" for key, value in settings.items())
           path.write_text("\n".join(lines) + "\n")
+          PY
+
+      - name: Configure Android ABI APK splits
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle")
+          content = path.read_text()
+          marker = "    packagingOptions {"
+          splits = """    // Produce 32-bit, 64-bit, and universal APKs.
+              splits {
+                  abi {
+                      enable true
+                      reset()
+                      include "armeabi-v7a", "arm64-v8a"
+                      universalApk true
+                  }
+              }
+
+          """
+          if "universalApk true" not in content:
+              if marker not in content:
+                  raise SystemExit("Could not find packagingOptions block.")
+              content = content.replace(marker, splits + marker, 1)
+              path.write_text(content)
           PY
 
       - name: Configure Android signing
