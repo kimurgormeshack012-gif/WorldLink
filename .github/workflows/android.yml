@@ -143,14 +143,14 @@ jobs:
           signing_marker = "    signingConfigs {"
           if signing_marker in content:
               if "WORLDLINK_UPLOAD_STORE_FILE" not in content:
-                  content = content.replace(signing_marker, signing_marker + "\\n" + signing, 1)
+                  content = content.replace(signing_marker, signing_marker + "\n" + signing, 1)
           else:
               marker = "    buildTypes {"
               if marker not in content:
                   raise SystemExit("Could not find signingConfigs or buildTypes block in app/build.gradle.")
               content = content.replace(
                   marker,
-                  "    signingConfigs {\\n" + signing + "\\n    }\\n\\n" + marker,
+                  "    signingConfigs {\n" + signing + "\n    }\n\n" + marker,
                   1
               )
 
