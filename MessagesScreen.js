@@ -210,99 +210,29 @@ export default function MessagesScreen({ currentUserId }) {
     }, 350);
   };
 
-  // Open an existing conversation or create a real one
+  // Open or create a direct conversation using the server-checked RPC.
   const openUserChat = async (user) => {
     try {
-      const { data: mine, error: mineError } = await supabase
-        .from('conversation_participants')
-        .select('conversation_id')
-        .eq('user_id', currentUserId);
+      const { data: conversationId, error } = await supabase.rpc('worldlink_start_conversation', {
+        p_other_user_id: user.id,
+      });
+      if (error) throw error;
+      if (!conversationId) throw new Error('The conversation could not be created.');
 
-      if (mineError) throw mineError;
-
-      const ids = (mine || []).map(p => p.conversation_id);
-
-      let existingId = null;
-
-      if (ids.length) {
-        const { data: theirs, error: theirsError } = await supabase
-          .from('conversation_participants')
-          .select('conversation_id')
-          .eq('user_id', user.id)
-          .in('conversation_id', ids);
-
-        if (theirsError) throw theirsError;
-
-        for (const item of theirs || []) {
-          const { count, error } = await supabase
-            .from('conversation_participants')
-            .select('*', { count: 'exact', head: true })
-            .eq('conversation_id', item.conversation_id);
-
-          if (error) throw error;
-
-          if (count === 2) {
-            existingId = item.conversation_id;
-            break;
-          }
-        }
-      }
-
-      if (existingId) {
-        setSelectedConversation({
-          id: existingId,
-          username: user.username,
-          displayName: user.display_name || user.username,
-          avatarUrl: user.avatar_url || null,
-          joinedAt: user.created_at || null,
-          otherUserId: user.id,
-        });
-
-        await loadMessages(existingId);
-      } else {
-        // Create a real conversation
-        const { data: conversation, error: conversationError } =
-          await supabase
-            .from('conversations')
-            .insert({})
-            .select('id')
-            .single();
-
-        if (conversationError) throw conversationError;
-
-        // Add both real users
-        const { error: participantsError } = await supabase
-          .from('conversation_participants')
-          .insert([
-            {
-              conversation_id: conversation.id,
-              user_id: currentUserId,
-            },
-            {
-              conversation_id: conversation.id,
-              user_id: user.id,
-            },
-          ]);
-
-        if (participantsError) throw participantsError;
-
-        setSelectedConversation({
-          id: conversation.id,
-          username: user.username,
-          displayName: user.display_name || user.username,
-          avatarUrl: user.avatar_url || null,
-          joinedAt: user.created_at || null,
-          otherUserId: user.id,
-        });
-
-        setMessages([]);
-      }
-
+      setSelectedConversation({
+        id: conversationId,
+        username: user.username,
+        displayName: user.display_name || user.username,
+        avatarUrl: user.avatar_url || null,
+        joinedAt: user.created_at || null,
+        otherUserId: user.id,
+      });
+      await loadMessages(conversationId);
       setSearch('');
       setUsers([]);
       await loadConversations();
     } catch (error) {
-      Alert.alert('Could not open chat', error.message);
+      Alert.alert('Could not open chat', error.message || 'Please try again.');
     }
   };
 
