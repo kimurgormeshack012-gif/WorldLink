@@ -13,6 +13,7 @@ import {
   Alert,
   Modal,
   FlatList,
+  Share,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -230,7 +231,7 @@ export default function ProfileScreen({
 
       const loadedProfile = data || {
         id: currentUserId,
-        full_name: '',
+        display_name: '',
         username: '',
         bio: '',
         website: '',
@@ -255,7 +256,7 @@ export default function ProfileScreen({
       }
 
       setEditForm({
-        full_name: loadedProfile.full_name || '',
+        full_name: loadedProfile.display_name || '',
         username: loadedProfile.username || '',
         bio: loadedProfile.bio || '',
         website: loadedProfile.website || '',
@@ -445,14 +446,11 @@ export default function ProfileScreen({
 
       const updatedProfile = {
         id: currentUserId,
-        full_name: editForm.full_name.trim(),
+        display_name: editForm.full_name.trim(),
         username: cleanUsername,
         bio: editForm.bio.trim(),
-        website: editForm.website.trim(),
-        pronouns: editForm.pronouns.trim(),
-        gender: editForm.gender.trim(),
         avatar_url: avatarUrl,
-        updated_at: new Date().toISOString(),
+
       };
 
       const { data, error } = await supabase
@@ -767,12 +765,14 @@ export default function ProfileScreen({
 
             <TouchableOpacity
               style={styles.editButton}
-              onPress={() =>
-                Alert.alert(
-                  'Share profile',
-                  'Profile sharing can be connected to your share feature.'
-                )
-              }
+              onPress={async () => {
+                try {
+                  const handle = profile?.username ? `@${profile.username}` : 'WorldLink member';
+                  await Share.share({ message: `Find me on WorldLink: ${handle}` });
+                } catch (error) {
+                  Alert.alert('Sharing unavailable', 'Please try sharing your profile again.');
+                }
+              }}
             >
               <Text style={styles.actionText}>
                 Share profile
