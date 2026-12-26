@@ -154,20 +154,37 @@ jobs:
                   1
               )
 
+          build_types_marker = "    buildTypes {"
+          build_types_start = content.find(build_types_marker)
+          if build_types_start < 0:
+              raise SystemExit("Could not find buildTypes block.")
+
           release_marker = "        release {"
-          if release_marker not in content:
-              raise SystemExit("Could not find release build type.")
+          release_start = content.find(release_marker, build_types_start)
+          if release_start < 0:
+              raise SystemExit("Could not find release build type inside buildTypes.")
 
-          start = content.index(release_marker)
-          end = content.index("\n        }", start)
+          open_brace = content.find("{", release_start)
+          depth = 0
+          release_end = None
+          for index in range(open_brace, len(content)):
+              if content[index] == "{":
+                  depth += 1
+              elif content[index] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      release_end = index
+                      break
 
-          release_block = content[start:end]
+          if release_end is None:
+              raise SystemExit("Could not find end of release build type.")
 
+          release_block = content[release_start:release_end]
           if "signingConfig" not in release_block:
               content = (
-                  content[:end]
-                  + '\n            signingConfig signingConfigs.release'
-                  + content[end:]
+                  content[:release_end]
+                  + "\\n            signingConfig signingConfigs.release\\n        "
+                  + content[release_end:]
               )
 
           path.write_text(content)
