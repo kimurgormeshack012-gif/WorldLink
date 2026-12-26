@@ -848,8 +848,8 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    height: 70,
-    paddingHorizontal: 12,
+    minHeight: 68,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -859,8 +859,8 @@ const styles = StyleSheet.create({
   },
 
   headerCreateButton: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
     borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
@@ -871,34 +871,39 @@ const styles = StyleSheet.create({
   brandContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
+    minWidth: 0,
   },
 
   logo: {
-    fontSize: 31,
-    marginRight: 7,
+    fontSize: 27,
+    marginRight: 5,
   },
 
   brand: {
     color: C.white,
-    fontSize: 21,
+    fontSize: 19,
     fontWeight: '900',
+    flexShrink: 1,
   },
 
   tagline: {
     color: C.muted,
-    fontSize: 8,
-    letterSpacing: 1,
+    fontSize: 7,
+    letterSpacing: 0.7,
   },
 
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 3,
+    marginLeft: 5,
+    flexShrink: 0,
   },
 
   headerButton: {
-    width: 39,
-    height: 39,
+    width: 34,
+    height: 36,
     borderRadius: 12,
     backgroundColor: C.surface,
     alignItems: 'center',
