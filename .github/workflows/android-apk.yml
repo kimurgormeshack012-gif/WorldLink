@@ -90,6 +90,20 @@ jobs:
           cd android
           ./gradlew :app:bundleRelease
 
+      - name: Enforce Play Store AAB size limit
+        run: |
+          set -euo pipefail
+          AAB=$(find android/app/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print -quit)
+          test -n "$AAB"
+          SIZE=$(stat -c%s "$AAB")
+          LIMIT=$((165 * 1024 * 1024))
+          echo "Play Store AAB size: $SIZE bytes (limit: $LIMIT bytes / 165 MiB)"
+          if [ "$SIZE" -gt "$LIMIT" ]; then
+            echo "::error::AAB exceeds the 165 MiB size limit."
+            exit 1
+          fi
+          echo "AAB is within the 165 MiB limit."
+
       - name: Upload Play Store AAB
         uses: actions/upload-artifact@v4
         with:
