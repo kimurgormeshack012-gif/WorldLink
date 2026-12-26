@@ -44,6 +44,31 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/worldlink.keystore"
           test -s "$RUNNER_TEMP/worldlink.keystore"
 
+      - name: Configure Android ABI APK splits
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle")
+          content = path.read_text()
+          marker = "    packagingOptions {"
+          splits = """    splits {
+                  abi {
+                      enable true
+                      reset()
+                      include "armeabi-v7a", "arm64-v8a"
+                      universalApk true
+                  }
+              }
+
+          """
+          if "universalApk true" not in content:
+              if marker not in content:
+                  raise SystemExit("Could not find packagingOptions block.")
+              content = content.replace(marker, splits + marker, 1)
+              path.write_text(content)
+          PY
+
       - name: Build signed APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/worldlink.keystore
@@ -59,6 +84,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: WorldLink-Android-APK
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/**/*.apk
           if-no-files-found: error
           retention-days: 14
