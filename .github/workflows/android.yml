@@ -71,7 +71,7 @@ jobs:
           content = path.read_text() if path.exists() else ""
 
           settings = {
-              "reactNativeArchitectures": "armeabi-v7a,arm64-v8a",
+              "reactNativeArchitectures": "arm64-v8a",
               "android.enableShrinkResourcesInReleaseBuilds": "true",
               "android.enableMinifyInReleaseBuilds": "true",
           }
@@ -90,13 +90,13 @@ jobs:
           path = Path("android/app/build.gradle")
           content = path.read_text()
           marker = "    packagingOptions {"
-          splits = """    // Produce 32-bit, 64-bit, and universal APKs.
+          splits = """    // Produce only the 64-bit ARM APK to reduce download size.
               splits {
                   abi {
                       enable true
                       reset()
-                      include "armeabi-v7a", "arm64-v8a"
-                      universalApk true
+                      include "arm64-v8a"
+                      universalApk false
                   }
               }
 
