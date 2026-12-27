@@ -281,9 +281,14 @@ export default function ReelsScreen({ currentUserId }) {
       <ReelVideo videoUrl={item.video_url} />
 
       <View style={styles.reelInfo}>
-        <Text style={styles.username}>
-          {item.author?.display_name || (item.author?.username ? '@' + item.author.username : 'WorldLink member')}
-        </Text>
+        <View style={styles.reelAuthorBlock}>
+          <Text style={styles.username}>
+            {item.author?.display_name || (item.author?.username ? '@' + item.author.username : 'WorldLink member')}
+          </Text>
+          <Text style={styles.authorHandle}>
+            {item.author?.username ? '@' + item.author.username : 'WorldLink creator'}
+          </Text>
+        </View>
 
         {!!item.caption && (
           <Text style={styles.caption}>
@@ -491,23 +496,13 @@ const styles = StyleSheet.create({
     padding: 14,
   },
 
-  username: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 15,
-  },
+  reelAuthorBlock: { marginBottom: 3 },
+  username: { color: '#fff', fontWeight: '800', fontSize: 16 },
+  authorHandle: { color: '#A0A0A0', fontSize: 11, marginTop: 3 },
 
-  caption: {
-    color: '#fff',
-    marginTop: 7,
-    fontSize: 14,
-  },
+  caption: { color: '#F2F2F2', marginTop: 7, fontSize: 13, lineHeight: 19 },
 
-  date: {
-    color: '#888',
-    marginTop: 7,
-    fontSize: 11,
-  },
+  date: { color: '#858585', marginTop: 7, fontSize: 10 },
 
   empty: {
     color: '#aaa',
