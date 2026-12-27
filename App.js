@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 
 import {
-  SafeAreaView,
   View,
+  SafeAreaView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -232,6 +232,33 @@ export default function App() {
       showError('Registration unsuccessful', error.message);
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  // ----------------------------------
+  // SWITCH / ADD ACCOUNT
+  // ----------------------------------
+
+  const handleSwitchAccount = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+
+      setSession(null);
+      setCurrentUserId(null);
+      setScreen('Login');
+      setTab('Home');
+      setEmail('');
+      setPassword('');
+      setAuthMode('login');
+      setShowPassword(false);
+
+      Alert.alert(
+        'Switch account',
+        'You have been signed out. Log in with another WorldLink account, or create a new account.'
+      );
+    } catch (error) {
+      showError('Could not switch account', error.message);
     }
   };
 
@@ -510,6 +537,7 @@ export default function App() {
           <ProfileScreen
             currentUserId={currentUserId}
             navigation={navigation}
+            onSwitchAccount={handleSwitchAccount}
           />
         );
 
@@ -849,6 +877,10 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: C.background,
+    // Android edge-to-edge layouts draw behind the system status bar.
+    // Reserve its height so WorldLink controls never overlap the clock,
+    // signal, network, or battery indicators.
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0,
   },
 
   header: {
