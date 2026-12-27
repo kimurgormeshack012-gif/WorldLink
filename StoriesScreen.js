@@ -124,6 +124,7 @@ export default function StoriesScreen({ currentUserId, navigation }) {
   const [storyLikes, setStoryLikes] = useState([]);
   const [storyViewers, setStoryViewers] = useState([]);
   const [storyLiked, setStoryLiked] = useState(false);
+  const [replyText, setReplyText] = useState('');
 
   const [audioUri, setAudioUri] = useState(null);
   const [audioName, setAudioName] = useState('');
@@ -441,6 +442,27 @@ export default function StoriesScreen({ currentUserId, navigation }) {
     setStoryLikes(likes || []);
     setStoryViewers(viewers || []);
     setStoryLiked(!!mine);
+  };
+
+  const sendStoryReply = async () => {
+    const body = replyText.trim();
+    if (!body || !selectedStory || !currentUser?.id) return;
+    try {
+      const { error } = await supabase.from('story_replies').insert({
+        story_id: selectedStory.id, user_id: currentUser.id, body,
+      });
+      if (error) throw error;
+      await supabase.from('notifications').insert({
+        recipient_id: selectedStory.user_id,
+        actor_id: currentUser.id,
+        type: 'story_reply',
+        message: `replied to your story: ${body.slice(0, 120)}`,
+      });
+      setReplyText('');
+      Alert.alert('Sent', 'Your story reply was sent.');
+    } catch (error) {
+      Alert.alert('Reply failed', error.message);
+    }
   };
 
   const toggleStoryLike = async () => {
@@ -963,6 +985,21 @@ export default function StoriesScreen({ currentUserId, navigation }) {
                 />
               )}
               <View style={{ paddingHorizontal: 18, paddingBottom: 24 }}>
+                {selectedStory.user_id !== currentUser?.id && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+                    <TextInput
+                      value={replyText}
+                      onChangeText={setReplyText}
+                      placeholder="Send a message..."
+                      placeholderTextColor="#999"
+                      maxLength={500}
+                      style={{ flex: 1, color: '#fff', backgroundColor: '#252525', borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10 }}
+                    />
+                    <TouchableOpacity onPress={sendStoryReply} disabled={!replyText.trim()}>
+                      <Ionicons name="send" size={23} color={replyText.trim() ? '#55A5FF' : '#777'} />
+                    </TouchableOpacity>
+                  </View>
+                )}
                 {selectedStory.user_id !== currentUser?.id ? (
                   <TouchableOpacity onPress={toggleStoryLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
                     <Ionicons name={storyLiked ? 'heart' : 'heart-outline'} size={27} color={storyLiked ? '#ff426d' : '#fff'} />
