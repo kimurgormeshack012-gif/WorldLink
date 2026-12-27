@@ -234,12 +234,9 @@ export default function StoriesScreen({ currentUserId, navigation }) {
 
   // SELECT CATALOGUE TRACK
   const selectTrack = (track) => {
+    // Catalogue tracks are preview-only; never upload or republish them.
+    // Keep selection feedback inline so it does not interrupt the composer.
     setSelectedTrack(track);
-
-    Alert.alert(
-      'Music selected',
-      `${track.trackName} by ${track.artistName}\n\nYou can listen to the available preview. Catalogue previews cannot be republished as your own uploaded audio.`
-    );
   };
 
   // PICK PERSONAL AUDIO
@@ -688,9 +685,14 @@ export default function StoriesScreen({ currentUserId, navigation }) {
                   size={21}
                 />
 
-                <Text style={styles.selectedTrackText}>
-                  {selectedTrack.trackName} — {selectedTrack.artistName}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.selectedTrackText}>
+                    {selectedTrack.trackName} — {selectedTrack.artistName}
+                  </Text>
+                  <Text style={styles.musicInfo}>
+                    Preview selected. To publish audio, choose a file you own or are licensed to use.
+                  </Text>
+                </View>
               </View>
             )}
 
@@ -729,7 +731,7 @@ export default function StoriesScreen({ currentUserId, navigation }) {
                       onPress={() => selectTrack(track)}
                     >
                       <Text style={styles.trackAction}>
-                        Select
+                        Select preview
                       </Text>
                     </TouchableOpacity>
                   </View>
