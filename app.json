@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.worldlink.social",
-      "versionCode": 2,
+      "versionCode": 1,
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.CAMERA",
