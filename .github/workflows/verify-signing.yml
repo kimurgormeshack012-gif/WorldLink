@@ -32,7 +32,11 @@ jobs:
           grep -E 'Alias name:|SHA256:' old.txt
 
           echo "=== LOCAL KEY ==="
-          keytool -list -v -keystore new.jks \
-            -storepass "$NEW_PASS" > new.txt
+          if ! keytool -list -v -keystore new.jks \
+            -storepass "$NEW_PASS" > new.txt 2>&1; then
+            echo "LOCAL KEYSTORE ERROR:"
+            cat new.txt
+            exit 1
+          fi
 
           grep -E 'Alias name:|SHA256:' new.txt
