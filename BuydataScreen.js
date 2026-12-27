@@ -496,213 +496,67 @@ export default function BuyDataScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#080808',
-  },
-
+  container: { flex: 1, backgroundColor: '#080808' },
   header: {
-    height: 60,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderBottomWidth: 0.5,
-    borderBottomColor: '#333',
+    height: 58, paddingHorizontal: 18, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between',
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#292929',
   },
-
-  backButton: {
-    padding: 5,
-  },
-
-  headerTitle: {
-    color: '#fff',
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
-
+  backButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { color: '#fff', fontSize: 19, fontWeight: '800', letterSpacing: 0.2 },
   banner: {
-    margin: 16,
-    padding: 22,
-    backgroundColor: '#151e2a',
-    borderRadius: 15,
-    alignItems: 'center',
+    marginHorizontal: 16, marginTop: 16, marginBottom: 10,
+    padding: 18, backgroundColor: '#171717', borderRadius: 16,
+    alignItems: 'center', borderWidth: 1, borderColor: '#292929',
   },
-
-  bannerTitle: {
-    color: '#fff',
-    fontSize: 19,
-    fontWeight: 'bold',
-    marginTop: 12,
-  },
-
-  bannerText: {
-    color: '#aaa',
-    textAlign: 'center',
-    marginTop: 8,
-  },
-
-  sectionTitle: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-    margin: 16,
-  },
-
-  packageGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: 10,
-  },
-
+  bannerTitle: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 10 },
+  bannerText: { color: '#A5A5A5', textAlign: 'center', marginTop: 6, lineHeight: 19, fontSize: 12 },
+  sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '800', marginHorizontal: 16, marginTop: 18, marginBottom: 12 },
+  packageGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10 },
   package: {
-    width: '46%',
-    margin: '2%',
-    backgroundColor: '#181818',
-    borderRadius: 12,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: '#292929',
-    alignItems: 'center',
-    gap: 7,
+    width: '46%', margin: '2%', backgroundColor: '#171717',
+    borderRadius: 15, paddingVertical: 17, paddingHorizontal: 12,
+    borderWidth: 1, borderColor: '#292929', alignItems: 'center', gap: 7,
   },
-
-  selectedPackage: {
-    borderColor: '#0095f6',
-    backgroundColor: '#101e2c',
-  },
-
-  packageData: {
-    color: '#fff',
-    fontSize: 23,
-    fontWeight: 'bold',
-  },
-
-  packageName: {
-    color: '#aaa',
-    fontSize: 12,
-  },
-
-  packagePrice: {
-    color: '#0095f6',
-    fontSize: 17,
-    fontWeight: 'bold',
-  },
-
+  selectedPackage: { borderColor: '#0095f6', backgroundColor: '#101d29' },
+  packageData: { color: '#fff', fontSize: 24, fontWeight: '900' },
+  packageName: { color: '#A5A5A5', fontSize: 12, textAlign: 'center' },
+  packagePrice: { color: '#0095f6', fontSize: 17, fontWeight: '800' },
   paymentBox: {
-    margin: 14,
-    padding: 12,
-    backgroundColor: '#151515',
-    borderRadius: 13,
+    marginHorizontal: 14, marginTop: 12, padding: 15,
+    backgroundColor: '#171717', borderRadius: 15,
+    borderWidth: 1, borderColor: '#292929',
   },
-
-  inputLabel: {
-    color: '#bbb',
-    marginHorizontal: 5,
-    marginBottom: 8,
-  },
-
+  inputLabel: { color: '#BDBDBD', marginHorizontal: 3, marginBottom: 8, fontSize: 12, fontWeight: '600' },
   input: {
-    backgroundColor: '#252525',
-    color: '#fff',
-    padding: 14,
-    borderRadius: 9,
-    marginHorizontal: 5,
+    backgroundColor: '#242424', color: '#fff', padding: 14,
+    borderRadius: 11, marginHorizontal: 2, borderWidth: 1, borderColor: '#333',
   },
-
   summary: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: 15,
+    flexDirection: 'row', justifyContent: 'space-between',
+    paddingVertical: 15, paddingHorizontal: 4,
   },
-
-  summaryText: {
-    color: '#fff',
-  },
-
-  summaryPrice: {
-    color: '#0095f6',
-    fontWeight: 'bold',
-  },
-
+  summaryText: { color: '#fff', fontWeight: '600' },
+  summaryPrice: { color: '#0095f6', fontWeight: '800' },
   buyButton: {
-    backgroundColor: '#0095f6',
-    padding: 15,
-    borderRadius: 10,
-    margin: 5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+    backgroundColor: '#0095f6', padding: 15, borderRadius: 12,
+    marginTop: 8, flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'center', gap: 10,
   },
-
-  disabledButton: {
-    opacity: 0.5,
-  },
-
-  buyButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-
-  notice: {
-    color: '#888',
-    fontSize: 11,
-    textAlign: 'center',
-    margin: 8,
-  },
-
-  historyBox: {
-    margin: 14,
-    marginBottom: 35,
-  },
-
-  historyHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-
-  empty: {
-    color: '#888',
-    padding: 15,
-  },
-
+  disabledButton: { opacity: 0.5 },
+  buyButtonText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  notice: { color: '#858585', fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 12, marginHorizontal: 5 },
+  historyBox: { marginHorizontal: 14, marginTop: 8, marginBottom: 35 },
+  historyHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  empty: { color: '#888', padding: 16, textAlign: 'center' },
   historyItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderBottomWidth: 0.5,
-    borderBottomColor: '#292929',
-    gap: 12,
+    flexDirection: 'row', alignItems: 'center', padding: 14,
+    backgroundColor: '#171717', borderRadius: 13, marginBottom: 9,
+    borderWidth: 1, borderColor: '#292929', gap: 12,
   },
-
-  historyName: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-
-  historyStatus: {
-    marginTop: 4,
-    fontWeight: 'bold',
-    fontSize: 11,
-  },
-
-  receipt: {
-    color: '#24D18F',
-    fontSize: 11,
-    marginTop: 4,
-  },
-
-  historyDate: {
-    color: '#777',
-    fontSize: 10,
-    marginTop: 4,
-  },
-
-  historyPrice: {
-    color: '#fff',
-    fontWeight: 'bold',
-  },
-});
+  historyName: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  historyStatus: { marginTop: 5, fontWeight: '800', fontSize: 10, letterSpacing: 0.5 },
+  receipt: { color: '#24D18F', fontSize: 11, marginTop: 4 },
+  historyDate: { color: '#777', fontSize: 10, marginTop: 4 },
+  historyPrice: { color: '#fff', fontWeight: '800', fontSize: 13 },
+});;
