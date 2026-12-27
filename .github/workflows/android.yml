@@ -198,6 +198,27 @@ jobs:
           cd android
           ./gradlew assembleRelease --no-daemon
 
+      - name: Build release Android App Bundle
+        run: |
+          cd android
+          ./gradlew bundleRelease --no-daemon
+
+      - name: Verify Play Store AAB exists
+        run: |
+          set -euo pipefail
+          AAB=$(find android/app/build/outputs/bundle/release -maxdepth 1 -type f -name '*.aab' -print -quit)
+          test -n "$AAB"
+          echo "Built Android App Bundle: $AAB"
+          ls -lh "$AAB"
+
+      - name: Upload WorldLink Play Store AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorldLink-Play-Store-AAB
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload WorldLink APK
         uses: actions/upload-artifact@v4
         with:
