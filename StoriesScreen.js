@@ -439,8 +439,23 @@ export default function StoriesScreen({ currentUserId, navigation }) {
         : Promise.resolve({ data: [] }),
       supabase.from('story_likes').select('id').eq('story_id', story.id).eq('user_id', currentUser.id).maybeSingle(),
     ]);
-    setStoryLikes(likes || []);
-    setStoryViewers(viewers || []);
+    const participantIds = [...new Set([
+      ...(likes || []).map(row => row.user_id),
+      ...(viewers || []).map(row => row.viewer_id),
+    ])];
+    let participantProfiles = [];
+    if (participantIds.length) {
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id,username,display_name')
+        .in('id', participantIds);
+      participantProfiles = profiles || [];
+    }
+    const profileById = Object.fromEntries(participantProfiles.map(profile => [
+      profile.id, profile.username ? `@${profile.username}` : (profile.display_name || 'WorldLink member')
+    ]));
+    setStoryLikes((likes || []).map(row => ({ ...row, displayName: profileById[row.user_id] || 'WorldLink member' })));
+    setStoryViewers((viewers || []).map(row => ({ ...row, displayName: profileById[row.viewer_id] || 'WorldLink member' })));
     setStoryLiked(!!mine);
   };
 
