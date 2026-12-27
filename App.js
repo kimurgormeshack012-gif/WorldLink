@@ -19,6 +19,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 
 import { supabase } from './supabase';
+import * as SecureStore from 'expo-secure-store';
 
 // EXISTING WORLDLINK SCREENS
 import HomeScreen from './HomeScreen';
@@ -86,6 +87,24 @@ export default function App() {
 
   const [activityInitialTab, setActivityInitialTab] = useState('ai');
 
+  const ACCOUNT_INDEX_KEY = 'worldlink_saved_account_ids_v1';
+  const rememberAccountSession = async (activeSession) => {
+    if (!activeSession?.user?.id || !activeSession?.refresh_token) return;
+    try {
+      const userId = activeSession.user.id;
+      await SecureStore.setItemAsync(`worldlink_account_${userId}`, JSON.stringify({
+        userId, email: activeSession.user.email || '',
+        access_token: activeSession.access_token,
+        refresh_token: activeSession.refresh_token,
+      }));
+      const raw = await SecureStore.getItemAsync(ACCOUNT_INDEX_KEY);
+      const ids = raw ? JSON.parse(raw) : [];
+      await SecureStore.setItemAsync(ACCOUNT_INDEX_KEY, JSON.stringify([userId, ...ids.filter(id => id !== userId)].slice(0, 5)));
+    } catch (error) {
+      console.log('Could not save account session securely:', error.message);
+    }
+  };
+
   // ----------------------------------
   // SUPABASE AUTHENTICATION
   // ----------------------------------
@@ -127,6 +146,7 @@ export default function App() {
 
       setSession(newSession);
       setCurrentUserId(newSession?.user?.id || null);
+      if (newSession) rememberAccountSession(newSession);
 
       setScreen(newSession?.user ? 'App' : 'Login');
     });
@@ -158,6 +178,7 @@ export default function App() {
       if (error) throw error;
 
       setSession(data.session);
+      await rememberAccountSession(data.session);
       setCurrentUserId(data.user.id);
       setScreen('App');
       setTab('Home');
@@ -217,6 +238,7 @@ export default function App() {
 
       if (data.session) {
         setSession(data.session);
+        await rememberAccountSession(data.session);
         setCurrentUserId(data.user.id);
         setScreen('App');
         setTab('Home');
@@ -241,22 +263,51 @@ export default function App() {
 
   const handleSwitchAccount = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) throw error;
-
-      setSession(null);
-      setCurrentUserId(null);
-      setScreen('Login');
-      setTab('Home');
-      setEmail('');
-      setPassword('');
-      setAuthMode('login');
-      setShowPassword(false);
-
-      Alert.alert(
-        'Switch account',
-        'You have been signed out. Log in with another WorldLink account, or create a new account.'
-      );
+      if (session) await rememberAccountSession(session);
+      const raw = await SecureStore.getItemAsync(ACCOUNT_INDEX_KEY);
+      const ids = raw ? JSON.parse(raw) : [];
+      const accounts = [];
+      for (const id of ids) {
+        const saved = await SecureStore.getItemAsync(`worldlink_account_${id}`);
+        if (saved) { try { accounts.push(JSON.parse(saved)); } catch (_) {} }
+      }
+      const otherAccounts = accounts.filter(account => account.userId !== currentUserId);
+      const options = otherAccounts.slice(0, 4).map(account => ({
+        text: account.email || `Account ${account.userId.slice(0, 8)}`,
+        onPress: async () => {
+          try {
+            const { data, error } = await supabase.auth.setSession({
+              access_token: account.access_token,
+              refresh_token: account.refresh_token,
+            });
+            if (error) throw error;
+            if (!data.session) throw new Error('Saved session unavailable. Log in again to add this account.');
+            await rememberAccountSession(data.session);
+            setSession(data.session);
+            setCurrentUserId(data.user.id);
+            setScreen('App');
+            setTab('Home');
+          } catch (error) {
+            showError('Could not switch account', error.message);
+          }
+        },
+      }));
+      options.push({
+        text: 'Add another account',
+        onPress: async () => {
+          await supabase.auth.signOut({ scope: 'local' });
+          setSession(null);
+          setCurrentUserId(null);
+          setScreen('Login');
+          setTab('Home');
+          setEmail('');
+          setPassword('');
+          setAuthMode('login');
+          setShowPassword(false);
+        },
+      });
+      options.push({ text: 'Cancel', style: 'cancel' });
+      Alert.alert('Switch account', 'Choose a saved account or add another one.', options);
     } catch (error) {
       showError('Could not switch account', error.message);
     }
