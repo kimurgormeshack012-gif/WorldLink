@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
 import {
-  SafeAreaView,
   View,
   Text,
   TextInput,
@@ -17,6 +16,7 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { supabase } from './supabase';
 
@@ -232,6 +232,33 @@ export default function App() {
       showError('Registration unsuccessful', error.message);
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  // ----------------------------------
+  // SWITCH / ADD ACCOUNT
+  // ----------------------------------
+
+  const handleSwitchAccount = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+
+      setSession(null);
+      setCurrentUserId(null);
+      setScreen('Login');
+      setTab('Home');
+      setEmail('');
+      setPassword('');
+      setAuthMode('login');
+      setShowPassword(false);
+
+      Alert.alert(
+        'Switch account',
+        'You have been signed out. Log in with another WorldLink account, or create a new account.'
+      );
+    } catch (error) {
+      showError('Could not switch account', error.message);
     }
   };
 
@@ -510,6 +537,7 @@ export default function App() {
           <ProfileScreen
             currentUserId={currentUserId}
             navigation={navigation}
+            onSwitchAccount={handleSwitchAccount}
           />
         );
 
