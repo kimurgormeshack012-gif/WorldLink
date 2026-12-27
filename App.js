@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 
 import {
   View,
+  SafeAreaView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -16,7 +17,6 @@ import {
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { supabase } from './supabase';
 
@@ -877,6 +877,10 @@ const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: C.background,
+    // Android edge-to-edge layouts draw behind the system status bar.
+    // Reserve its height so WorldLink controls never overlap the clock,
+    // signal, network, or battery indicators.
+    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0,
   },
 
   header: {
