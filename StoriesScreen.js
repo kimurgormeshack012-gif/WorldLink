@@ -120,6 +120,10 @@ export default function StoriesScreen({ currentUserId, navigation }) {
   const [audioUploading, setAudioUploading] = useState(false);
 
   const [caption, setCaption] = useState('');
+  const [selectedAssets, setSelectedAssets] = useState([]);
+  const [storyLikes, setStoryLikes] = useState([]);
+  const [storyViewers, setStoryViewers] = useState([]);
+  const [storyLiked, setStoryLiked] = useState(false);
 
   const [audioUri, setAudioUri] = useState(null);
   const [audioName, setAudioName] = useState('');
@@ -317,140 +321,145 @@ export default function StoriesScreen({ currentUserId, navigation }) {
     }
   };
 
-  // UPLOAD PHOTO OR VIDEO STORY
+  // PICK MULTIPLE STORY PHOTOS OR VIDEOS
+  const pickStoryMedia = async () => {
+    try {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Permission required', 'Allow access to your photos and videos.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images', 'videos'],
+        allowsEditing: false,
+        allowsMultipleSelection: true,
+        selectionLimit: 10,
+        quality: 0.8,
+        videoMaxDuration: 60,
+      });
+      if (!result.canceled && result.assets?.length) {
+        setSelectedAssets(result.assets.slice(0, 10));
+      }
+    } catch (error) {
+      Alert.alert('Media selection failed', error.message);
+    }
+  };
+
+  // PUBLISH ALL SELECTED STORY ITEMS
   const uploadStory = async () => {
     if (!currentUser) {
       Alert.alert('Login required', 'Please sign in first.');
       return;
     }
-
     if (uploading || audioUploading) return;
-
-    let mediaPath = null;
-    let audioPath = null;
-
+    if (!selectedAssets.length) {
+      await pickStoryMedia();
+      return;
+    }
+    setUploading(true);
+    const uploadedPaths = [];
     try {
-      const permission =
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-      if (!permission.granted) {
-        Alert.alert(
-          'Permission required',
-          'Allow access to your photos and videos.'
-        );
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images', 'videos'],
-        allowsEditing: true,
-        quality: 0.8,
-        videoMaxDuration: 60,
-      });
-
-      if (result.canceled || !result.assets?.length) return;
-
-      setUploading(true);
-
-      const asset = result.assets[0];
-      const isVideo = asset.type === 'video';
-
-      const extension = (
-        asset.fileName?.split('.').pop() ||
-        (isVideo ? 'mp4' : 'jpg')
-      ).toLowerCase();
-
-      const contentType =
-        asset.mimeType ||
-        (isVideo ? 'video/mp4' : 'image/jpeg');
-
-      mediaPath =
-        `${currentUser.id}/${Date.now()}.${extension}`;
-
-      const response = await fetch(asset.uri);
-
-      if (!response.ok) {
-        throw new Error('Could not read selected media.');
-      }
-
-      const fileData = await response.arrayBuffer();
-
-      const { error: uploadError } = await supabase.storage
-        .from(BUCKET)
-        .upload(mediaPath, fileData, {
-          contentType,
-          upsert: false,
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { data: publicData } = supabase.storage
-        .from(BUCKET)
-        .getPublicUrl(mediaPath);
-
-      // Upload personal audio when selected.
       let finalAudioUrl = null;
-
-      if (audioUri) {
-        finalAudioUrl = await uploadAudio();
-
-        if (finalAudioUrl) {
-          audioPath = finalAudioUrl
-            .split(`/${AUDIO_BUCKET}/`)[1]
-            ?.split('?')[0];
-        }
-      }
-
-      const { error: insertError } = await supabase
-        .from('stories')
-        .insert({
+      if (audioUri) finalAudioUrl = await uploadAudio();
+      const rows = [];
+      for (const asset of selectedAssets) {
+        const isVideo = asset.type === 'video' || asset.mimeType?.startsWith('video/');
+        const extension = (asset.fileName?.split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase();
+        const contentType = asset.mimeType || (isVideo ? 'video/mp4' : 'image/jpeg');
+        const mediaPath = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.${extension}`;
+        const response = await fetch(asset.uri);
+        if (!response.ok) throw new Error('Could not read selected media.');
+        const fileData = await response.arrayBuffer();
+        const { error: uploadError } = await supabase.storage.from(BUCKET).upload(mediaPath, fileData, { contentType, upsert: false });
+        if (uploadError) throw uploadError;
+        uploadedPaths.push(mediaPath);
+        const { data: publicData } = supabase.storage.from(BUCKET).getPublicUrl(mediaPath);
+        rows.push({
           user_id: currentUser.id,
           media_url: publicData.publicUrl,
           media_type: isVideo ? 'video' : 'photo',
           caption: caption.trim(),
           audio_url: finalAudioUrl,
           audio_name: finalAudioUrl ? audioName : null,
-          expires_at: new Date(
-            Date.now() + STORY_DURATION
-          ).toISOString(),
+          expires_at: new Date(Date.now() + STORY_DURATION).toISOString(),
         });
-
+      }
+      const { data: inserted, error: insertError } = await supabase.from('stories').insert(rows).select('id');
       if (insertError) throw insertError;
 
+      // Resolve @username mentions and associate them with every story in this batch.
+      const handles = [...new Set((caption.match(/@([a-zA-Z0-9_]{3,20})/g) || []).map(x => x.slice(1).toLowerCase()))];
+      if (handles.length && inserted?.length) {
+        const { data: mentionedProfiles, error: mentionLookupError } = await supabase.from('profiles').select('id,username').in('username', handles);
+        if (mentionLookupError) throw mentionLookupError;
+        const mentionRows = (inserted || []).flatMap(story => (mentionedProfiles || []).filter(p => p.id !== currentUser.id).map(p => ({
+          story_id: story.id, mentioned_user_id: p.id, mentioned_by: currentUser.id,
+        })));
+        if (mentionRows.length) {
+          const { error: mentionError } = await supabase.from('story_mentions').insert(mentionRows);
+          if (mentionError) throw mentionError;
+        }
+      }
       setCaption('');
+      setSelectedAssets([]);
       setAudioUri(null);
       setAudioName('');
       setSelectedTrack(null);
       setMusicResults([]);
-
-      Alert.alert('Success', 'Your story is now live!');
-
+      Alert.alert('Success', `${rows.length} story item(s) published. Each expires after 24 hours.`);
       await loadStories();
     } catch (error) {
       console.log('Story upload error:', error.message);
-
-      if (mediaPath) {
-        await supabase.storage
-          .from(BUCKET)
-          .remove([mediaPath]);
-      }
-
-      if (audioPath) {
-        await supabase.storage
-          .from(AUDIO_BUCKET)
-          .remove([decodeURIComponent(audioPath)]);
-      }
-
+      if (uploadedPaths.length) await supabase.storage.from(BUCKET).remove(uploadedPaths);
       Alert.alert('Upload failed', error.message);
     } finally {
       setUploading(false);
     }
   };
 
-  // OPEN STORY
-  const openStory = (story) => {
+  // OPEN STORY AND RECORD VIEW
+  const openStory = async (story) => {
     setSelectedStory(story);
+    setStoryLikes([]);
+    setStoryViewers([]);
+    setStoryLiked(false);
     setViewerVisible(true);
+    if (!currentUser?.id) return;
+    if (story.user_id !== currentUser.id) {
+      await supabase.from('story_views').upsert(
+        { story_id: story.id, viewer_id: currentUser.id },
+        { onConflict: 'story_id,viewer_id' }
+      );
+    }
+    const [{ data: likes }, { data: viewers }, { data: mine }] = await Promise.all([
+      supabase.from('story_likes').select('user_id,created_at').eq('story_id', story.id),
+      story.user_id === currentUser.id
+        ? supabase.from('story_views').select('viewer_id,viewed_at').eq('story_id', story.id).order('viewed_at', { ascending: false })
+        : Promise.resolve({ data: [] }),
+      supabase.from('story_likes').select('id').eq('story_id', story.id).eq('user_id', currentUser.id).maybeSingle(),
+    ]);
+    setStoryLikes(likes || []);
+    setStoryViewers(viewers || []);
+    setStoryLiked(!!mine);
+  };
+
+  const toggleStoryLike = async () => {
+    if (!selectedStory || !currentUser?.id || selectedStory.user_id === currentUser.id) return;
+    try {
+      if (storyLiked) {
+        const { error } = await supabase.from('story_likes').delete().eq('story_id', selectedStory.id).eq('user_id', currentUser.id);
+        if (error) throw error;
+        setStoryLikes(rows => rows.filter(row => row.user_id !== currentUser.id));
+        setStoryLiked(false);
+      } else {
+        const { data, error } = await supabase.from('story_likes').insert({ story_id: selectedStory.id, user_id: currentUser.id }).select('user_id,created_at').single();
+        if (error) throw error;
+        setStoryLikes(rows => [...rows, data]);
+        setStoryLiked(true);
+      }
+    } catch (error) {
+      Alert.alert('Story like failed', error.message);
+    }
   };
 
   // CLOSE STORY
@@ -782,6 +791,14 @@ export default function StoriesScreen({ currentUserId, navigation }) {
             )}
           </View>
 
+          <TouchableOpacity style={styles.audioButton} onPress={pickStoryMedia}>
+            <Ionicons name="images-outline" size={20} color="#fff" />
+            <Text style={styles.buttonText}>Choose multiple photos/videos (up to 10)</Text>
+          </TouchableOpacity>
+          {!!selectedAssets.length && (
+            <Text style={styles.selectedAudio}>{selectedAssets.length} item(s) selected</Text>
+          )}
+
           {/* PUBLISH STORY */}
           <TouchableOpacity
             style={styles.uploadButton}
@@ -945,6 +962,21 @@ export default function StoriesScreen({ currentUserId, navigation }) {
                   title={selectedStory.audio_name}
                 />
               )}
+              <View style={{ paddingHorizontal: 18, paddingBottom: 24 }}>
+                {selectedStory.user_id !== currentUser?.id ? (
+                  <TouchableOpacity onPress={toggleStoryLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
+                    <Ionicons name={storyLiked ? 'heart' : 'heart-outline'} size={27} color={storyLiked ? '#ff426d' : '#fff'} />
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>{storyLikes.length} likes · Like story</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={{ paddingTop: 12 }}>
+                    <Text style={{ color: '#fff', fontWeight: '700' }}>{storyLikes.length} likes · {storyViewers.length} viewers</Text>
+                    {storyViewers.slice(0, 15).map(view => (
+                      <Text key={view.viewer_id} style={{ color: '#bbb', fontSize: 12, marginTop: 5 }}>Viewer {view.viewer_id.slice(0, 8)}</Text>
+                    ))}
+                  </View>
+                )}
+              </View>
             </>
           )}
         </View>
