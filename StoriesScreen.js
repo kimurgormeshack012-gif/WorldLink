@@ -654,7 +654,7 @@ export default function StoriesScreen({ currentUserId, navigation }) {
 
           <TextInput
             style={styles.input}
-            placeholder="Write a caption..."
+            placeholder="Write a caption... Use @username to mention people"
             placeholderTextColor="#888"
             value={caption}
             onChangeText={setCaption}
