@@ -1885,11 +1885,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-  authorName: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
+  authorName: { color: '#fff', fontSize: 15, fontWeight: '800' },
 
   followButton: {
     minWidth: 78,
