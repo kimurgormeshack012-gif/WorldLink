@@ -565,9 +565,12 @@ export default function StoriesScreen({ currentUserId, navigation }) {
           )}
         </View>
 
-        <Text style={styles.storyName} numberOfLines={1}>
-          {isMine ? 'Your story' : item.user_id.slice(0, 9)}
-        </Text>
+        <View style={styles.storyLabel}>
+          <Text style={styles.storyName} numberOfLines={1}>
+            {isMine ? 'Your story' : item.user_id.slice(0, 9)}
+          </Text>
+          <Text style={styles.storySubtitle}>{isMine ? 'Add to story' : 'Recent update'}</Text>
+        </View>
       </TouchableOpacity>
     );
   };
@@ -1214,11 +1217,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 
-  storyName: {
-    color: '#fff',
-    fontSize: 11,
-    marginTop: 7,
-  },
+  storyLabel: { alignItems: 'center', width: '100%', marginTop: 6 },
+  storyName: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  storySubtitle: { color: '#888', fontSize: 9, marginTop: 2 },
 
   emptyText: {
     color: '#aaa',
@@ -1261,17 +1262,10 @@ const styles = StyleSheet.create({
     backgroundColor: '#333',
   },
 
-  rowName: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 13,
-  },
+  rowName: { color: '#fff', fontWeight: '800', fontSize: 14 },
 
-  rowCaption: {
-    color: '#aaa',
-    fontSize: 11,
-    marginTop: 5,
-  },
+
+  rowCaption: { color: '#999', fontSize: 11, marginTop: 4, lineHeight: 15 },
 
   viewer: {
     flex: 1,
