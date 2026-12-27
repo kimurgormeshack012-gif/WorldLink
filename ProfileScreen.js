@@ -183,6 +183,7 @@ function EditProfileModal({ editVisible, setEditVisible, saving, saveProfile, ed
 export default function ProfileScreen({
   currentUserId,
   navigation,
+  onSwitchAccount,
 }) {
   const [profile, setProfile] = useState(null);
   const [verifiedBadge, setVerifiedBadge] = useState(null);
@@ -1022,8 +1023,20 @@ export default function ProfileScreen({
             </Text>
 
             <Text style={styles.accountDescription}>
-              You are viewing your current WorldLink account.
+              You are viewing your current WorldLink account. To use a different account, switch here and sign in with its login details.
             </Text>
+
+            <TouchableOpacity
+              style={[styles.cancelButton, { backgroundColor: C.blue, marginBottom: 10 }]}
+              onPress={() => {
+                setAccountMenuVisible(false);
+                onSwitchAccount?.();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Switch or add another WorldLink account"
+            >
+              <Text style={styles.cancelText}>Switch / Add Account</Text>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.cancelButton}
