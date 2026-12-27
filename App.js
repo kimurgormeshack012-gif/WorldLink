@@ -880,7 +880,10 @@ const styles = StyleSheet.create({
     // Android edge-to-edge layouts draw behind the system status bar.
     // Reserve its height so WorldLink controls never overlap the clock,
     // signal, network, or battery indicators.
-    paddingTop: Platform.OS === 'android' ? (StatusBar.currentHeight || 0) : 0,
+    // Keep the complete app header below Android's system status area.
+    paddingTop: Platform.OS === 'android'
+      ? Math.max(StatusBar.currentHeight || 0, 34)
+      : 0,
   },
 
   header: {
