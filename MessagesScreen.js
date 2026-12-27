@@ -7,6 +7,7 @@ import {
   TextInput,
   TouchableOpacity,
   FlatList,
+  ScrollView,
   StyleSheet,
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -24,7 +25,7 @@ import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAu
 import { supabase } from './supabase';
 import CallOverlay from './CallOverlay';
 
-export default function MessagesScreen({ currentUserId }) {
+export default function MessagesScreen({ currentUserId, navigation }) {
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const audioPlayer = useAudioPlayer(null);
   const [recording, setRecording] = useState(false);
@@ -42,6 +43,9 @@ export default function MessagesScreen({ currentUserId }) {
 
   const [search, setSearch] = useState('');
   const [users, setUsers] = useState([]);
+  const [headerNotes, setHeaderNotes] = useState([]);
+  const [headerStories, setHeaderStories] = useState([]);
+  const [headerProfile, setHeaderProfile] = useState(null);
   const [messageText, setMessageText] = useState('');
 
   const [loading, setLoading] = useState(true);
@@ -151,6 +155,59 @@ export default function MessagesScreen({ currentUserId }) {
       Alert.alert('Messaging error', error.message);
     }
   }, [currentUserId]);
+
+  // Load Notes and Stories for the Instagram-style Messages header.
+  const loadSocialHeader = useCallback(async () => {
+    if (!currentUserId) return;
+    try {
+      const now = new Date().toISOString();
+      const [notesResult, storiesResult, ownProfileResult] = await Promise.all([
+        supabase.from('notes').select('id, user_id, content, created_at, expires_at')
+          .gt('expires_at', now).order('created_at', { ascending: false }).limit(60),
+        supabase.from('stories').select('id, user_id, media_url, media_type, created_at, expires_at')
+          .gt('expires_at', now).order('created_at', { ascending: false }).limit(100),
+        supabase.from('profiles').select('id, display_name, username, avatar_url').eq('id', currentUserId).maybeSingle(),
+      ]);
+      if (notesResult.error) throw notesResult.error;
+      if (storiesResult.error) throw storiesResult.error;
+      if (ownProfileResult.error) throw ownProfileResult.error;
+
+      const noteRows = notesResult.data || [];
+      const storyRows = storiesResult.data || [];
+      const userIds = [...new Set([currentUserId, ...noteRows.map(x => x.user_id), ...storyRows.map(x => x.user_id)])];
+      let profiles = [];
+      if (userIds.length) {
+        const { data, error } = await supabase.from('profiles')
+          .select('id, display_name, username, avatar_url').in('id', userIds);
+        if (error) throw error;
+        profiles = data || [];
+      }
+      const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
+      const ownProfile = ownProfileResult.data || profileMap.get(currentUserId) || {};
+      setHeaderProfile(ownProfile);
+      setHeaderNotes(noteRows.map(note => ({ ...note, profile: profileMap.get(note.user_id) || {} })));
+
+      const latestByUser = new Map();
+      storyRows.forEach(story => {
+        if (!latestByUser.has(story.user_id)) latestByUser.set(story.user_id, story);
+      });
+      setHeaderStories([...latestByUser.values()].map(story => ({
+        ...story, profile: profileMap.get(story.user_id) || {},
+      })));
+    } catch (error) {
+      console.warn('Messages Notes/Stories header could not load:', error.message);
+    }
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    loadSocialHeader();
+    const channel = supabase.channel(`messages-social-header-${currentUserId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, loadSocialHeader)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'stories' }, loadSocialHeader)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [currentUserId, loadSocialHeader]);
 
   // Load actual messages
   const loadMessages = useCallback(async (conversationId) => {
@@ -625,7 +682,7 @@ export default function MessagesScreen({ currentUserId }) {
 
   const refresh = async () => {
     setRefreshing(true);
-    await loadConversations();
+    await Promise.all([loadConversations(), loadSocialHeader()]);
 
     if (selectedConversation?.id) {
       await loadMessages(selectedConversation.id);
@@ -900,11 +957,69 @@ export default function MessagesScreen({ currentUserId }) {
               </View>
             )}
 
-            <Text style={styles.sectionTitle}>Your conversations</Text>
-
             <FlatList
               data={conversations}
               keyExtractor={item => item.id}
+              ListHeaderComponent={
+                <View>
+                  <View style={styles.socialSection}>
+                    <View style={styles.socialSectionHeading}>
+                      <Text style={styles.sectionTitle}>Notes</Text>
+                      <TouchableOpacity onPress={() => navigation?.navigate?.('Notes')}>
+                        <Text style={styles.socialSeeAll}>Share a note</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.socialRail}>
+                      <TouchableOpacity style={styles.noteRailItem} onPress={() => navigation?.navigate?.('Notes')}>
+                        <View style={styles.noteBubble}>
+                          <Text style={styles.noteBubbleText} numberOfLines={2}>
+                            {headerNotes.find(note => note.user_id === currentUserId)?.content || 'Share a note'}
+                          </Text>
+                        </View>
+                        <View style={styles.noteAvatarWrap}>
+                          <Avatar uri={headerProfile?.avatar_url} label={headerProfile?.display_name || headerProfile?.username || 'You'} size={54} />
+                          <View style={styles.noteAddBadge}><Ionicons name="add" size={13} color="#fff" /></View>
+                        </View>
+                        <Text style={styles.socialName}>Your note</Text>
+                      </TouchableOpacity>
+                      {headerNotes.filter(note => note.user_id !== currentUserId).map(note => (
+                        <TouchableOpacity key={note.id} style={styles.noteRailItem} onPress={() => navigation?.navigate?.('Notes')}>
+                          <View style={styles.noteBubble}><Text style={styles.noteBubbleText} numberOfLines={2}>{note.content}</Text></View>
+                          <Avatar uri={note.profile?.avatar_url} label={note.profile?.display_name || note.profile?.username || 'Member'} size={54} />
+                          <Text style={styles.socialName} numberOfLines={1}>{note.profile?.username || note.profile?.display_name || 'Member'}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+
+                  <View style={styles.socialSection}>
+                    <View style={styles.socialSectionHeading}>
+                      <Text style={styles.sectionTitle}>Stories</Text>
+                      <TouchableOpacity onPress={() => navigation?.navigate?.('Stories')}>
+                        <Text style={styles.socialSeeAll}>See all</Text>
+                      </TouchableOpacity>
+                    </View>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.socialRail}>
+                      <TouchableOpacity style={styles.storyRailItem} onPress={() => navigation?.navigate?.('Stories')}>
+                        <View style={styles.storyRing}>
+                          <Avatar uri={headerProfile?.avatar_url} label={headerProfile?.display_name || headerProfile?.username || 'You'} size={58} />
+                          <View style={styles.storyAddBadge}><Ionicons name="add" size={17} color="#fff" /></View>
+                        </View>
+                        <Text style={styles.socialName}>Your story</Text>
+                      </TouchableOpacity>
+                      {headerStories.filter(story => story.user_id !== currentUserId).map(story => (
+                        <TouchableOpacity key={story.user_id} style={styles.storyRailItem} onPress={() => navigation?.navigate?.('Stories')}>
+                          <View style={styles.storyRing}>
+                            <Avatar uri={story.profile?.avatar_url || story.media_url} label={story.profile?.display_name || story.profile?.username || 'Member'} size={58} />
+                          </View>
+                          <Text style={styles.socialName} numberOfLines={1}>{story.profile?.username || story.profile?.display_name || 'Member'}</Text>
+                        </TouchableOpacity>
+                      ))}
+                    </ScrollView>
+                  </View>
+                  <Text style={styles.sectionTitle}>Messages</Text>
+                </View>
+              }
               refreshControl={
                 <RefreshControl
                   refreshing={refreshing}
@@ -1151,6 +1266,19 @@ const styles = StyleSheet.create({
     fontSize: 25,
     fontWeight: 'bold',
   },
+  socialSection: { marginTop: 2, marginBottom: 4 },
+  socialSectionHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingRight: 18 },
+  socialSeeAll: { color: '#8c9cff', fontSize: 12, fontWeight: '700' },
+  socialRail: { paddingHorizontal: 12, paddingTop: 5, paddingBottom: 12, alignItems: 'flex-start' },
+  noteRailItem: { width: 92, alignItems: 'center', marginRight: 5 },
+  noteBubble: { minHeight: 42, maxWidth: 88, paddingHorizontal: 8, paddingVertical: 7, borderRadius: 13, backgroundColor: '#292932', justifyContent: 'center', marginBottom: -5, zIndex: 1, borderWidth: 1, borderColor: '#3a3a46' },
+  noteBubbleText: { color: '#f2f2f7', fontSize: 10, textAlign: 'center', lineHeight: 13 },
+  noteAvatarWrap: { position: 'relative' },
+  noteAddBadge: { position: 'absolute', right: -1, bottom: -1, width: 19, height: 19, borderRadius: 10, backgroundColor: '#287BFF', borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  storyRailItem: { width: 76, alignItems: 'center', marginRight: 7 },
+  storyRing: { width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderColor: '#D62976', padding: 3, alignItems: 'center', justifyContent: 'center' },
+  storyAddBadge: { position: 'absolute', right: -1, bottom: -1, width: 21, height: 21, borderRadius: 11, backgroundColor: '#287BFF', borderWidth: 2, borderColor: '#000', alignItems: 'center', justifyContent: 'center' },
+  socialName: { color: '#eee', fontSize: 11, marginTop: 7, maxWidth: 84, textAlign: 'center' },
   searchContainer: {
     margin: 14,
     paddingHorizontal: 14,
