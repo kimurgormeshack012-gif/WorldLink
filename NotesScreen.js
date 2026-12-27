@@ -1,7 +1,21 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { supabase } from './supabase';
+const BUCKET = 'media';
+const MAX_AUDIO_SIZE = 8 * 1024 * 1024;
+function NoteAudio({ url, name }) {
+ const player = useAudioPlayer(url); const status = useAudioPlayerStatus(player);
+ return <TouchableOpacity style={styles.noteAudio} onPress={() => status.playing ? player.pause() : player.play()}>
+  <Ionicons name={status.playing ? 'pause-circle' : 'play-circle'} size={28} color={COLORS.blue}/>
+  <View style={{flex:1}}><Text numberOfLines={1} style={styles.noteAudioTitle}>{name || 'Audio note'}</Text><Text style={styles.noteAudioSub}>Tap to {status.playing ? 'pause' : 'play'} audio</Text></View>
+  <Ionicons name="musical-notes" size={18} color={COLORS.muted}/>
+ </TouchableOpacity>;
+}
 
 const COLORS = { bg: '#080D20', card: '#111A33', border: '#263455', blue: '#287BFF', white: '#FFFFFF', muted: '#9BA8C7' };
 
@@ -10,12 +24,42 @@ export default function NotesScreen({ currentUserId, navigation }) {
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [audio, setAudio] = useState(null);
+  const [birthday, setBirthday] = useState(false);
+  const [audioUploading, setAudioUploading] = useState(false);
+  const previewPlayer = useAudioPlayer(null);
+  const previewStatus = useAudioPlayerStatus(previewPlayer);
+  const chooseAudio = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({type:'audio/*',copyToCacheDirectory:true,multiple:false});
+      if (result.canceled || !result.assets?.length) return;
+      const selected = result.assets[0]; let size = selected.size || 0;
+      if (!size) { const info = await FileSystem.getInfoAsync(selected.uri); size = info.size || 0; }
+      if (size > MAX_AUDIO_SIZE) { Alert.alert('Audio too large','Choose an audio file smaller than 8 MB.'); return; }
+      const mimeType = selected.mimeType || 'audio/mpeg';
+      previewPlayer.pause(); previewPlayer.replace(selected.uri);
+      setAudio({uri:selected.uri,name:selected.name,mimeType});
+    } catch(e) { Alert.alert('Audio unavailable',e.message || 'Could not select audio.'); }
+  };
+  const uploadAudio = async () => {
+    if (!audio) return null; setAudioUploading(true);
+    try {
+      const ext = (audio.name.match(/\\.([a-zA-Z0-9]+)$/) || [,'mp3'])[1].toLowerCase();
+      const path = `${currentUserId}/notes-audio/${Date.now()}.${ext}`;
+      const base64 = await FileSystem.readAsStringAsync(audio.uri,{encoding:'base64'});
+      const {data,error} = await supabase.storage.from(BUCKET).upload(path,decode(base64),{contentType:audio.mimeType,upsert:false});
+      if (error) throw error;
+      const {data:publicData} = supabase.storage.from(BUCKET).getPublicUrl(data.path);
+      if (!publicData?.publicUrl) throw new Error('Could not create audio URL.');
+      return {audio_url:publicData.publicUrl,audio_name:audio.name,audio_mime_type:audio.mimeType};
+    } finally { setAudioUploading(false); }
+  };
 
   const loadNotes = useCallback(async () => {
     if (!currentUserId) { setLoading(false); return; }
     try {
       const { data, error } = await supabase.from('notes')
-        .select('id, user_id, content, created_at, expires_at')
+        .select('id, user_id, content, created_at, expires_at, audio_url, audio_name, is_birthday')
         .gt('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
@@ -47,7 +91,7 @@ export default function NotesScreen({ currentUserId, navigation }) {
 
   const saveNote = async () => {
     const text = content.trim();
-    if (!text || saving || !currentUserId) return;
+    if ((!text && !audio && !birthday) || saving || !currentUserId) return;
     if (text.length > 120) {
       Alert.alert('Note too long', 'Keep your note to 120 characters or fewer.');
       return;
@@ -55,13 +99,14 @@ export default function NotesScreen({ currentUserId, navigation }) {
     setSaving(true);
     try {
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const audioData = await uploadAudio();
       const { error } = await supabase.from('notes').insert({
         user_id: currentUserId,
-        content: text,
-        expires_at: expiresAt,
+        content: text || (birthday ? '🎂 It’s my birthday!' : '🎵 Listen to my audio note'),
+        expires_at: expiresAt, ...(audioData || {}), is_birthday: birthday,
       });
       if (error) throw error;
-      setContent('');
+      setContent(''); setAudio(null); setBirthday(false); previewPlayer.pause();
       await loadNotes();
     } catch (error) {
       Alert.alert('Could not save note', error.message || 'Please try again.');
@@ -105,10 +150,15 @@ export default function NotesScreen({ currentUserId, navigation }) {
           multiline
           style={styles.input}
         />
+        <View style={styles.noteOptions}>
+          <TouchableOpacity onPress={chooseAudio} style={styles.optionButton}><Ionicons name="musical-notes" size={18} color={COLORS.blue}/><Text style={styles.optionText}>{audio ? 'Change audio' : 'Add audio'}</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setBirthday(v => !v)} style={[styles.optionButton,birthday && styles.birthdaySelected]}><Text>🎂</Text><Text style={styles.optionText}>Birthday shower</Text></TouchableOpacity>
+        </View>
+        {audio ? <View style={styles.audioPreview}><Ionicons name="musical-note" size={18} color={COLORS.blue}/><Text numberOfLines={1} style={styles.optionText}>{audio.name}</Text><TouchableOpacity onPress={() => {previewPlayer.pause();setAudio(null);}}><Ionicons name="close-circle" size={20} color={COLORS.muted}/></TouchableOpacity><TouchableOpacity onPress={() => previewStatus.playing ? previewPlayer.pause() : previewPlayer.play()}><Ionicons name={previewStatus.playing ? 'pause-circle' : 'play-circle'} size={25} color={COLORS.blue}/></TouchableOpacity></View> : null}
         <View style={styles.editorFooter}>
           <Text style={styles.counter}>{content.length}/120 · Notes expire after 24 hours</Text>
-          <TouchableOpacity onPress={saveNote} disabled={!content.trim() || saving} style={[styles.save, (!content.trim() || saving) && { opacity: 0.5 }]}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Post note</Text>}
+          <TouchableOpacity onPress={saveNote} disabled={(!content.trim() && !audio && !birthday) || saving} style={[styles.save, ((!content.trim() && !audio && !birthday) || saving) && { opacity: 0.5 }]}>
+            {saving || audioUploading ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Post note</Text>}
           </TouchableOpacity>
         </View>
       </View>
@@ -120,7 +170,7 @@ export default function NotesScreen({ currentUserId, navigation }) {
         onRefresh={loadNotes}
         ListEmptyComponent={<Text style={styles.empty}>{loading ? 'Loading notes…' : 'No active notes yet. Add your first note above.'}</Text>}
         renderItem={({ item }) => (
-          <View style={styles.note}>
+          <View style={[styles.note,item.is_birthday && styles.birthdayNote]}>
             <View style={styles.noteTop}>
               <View style={styles.noteAuthor}>
                 {item.profile?.avatar_url ? <Image source={{ uri: item.profile.avatar_url }} style={styles.noteAvatar} /> : <View style={styles.noteAvatarFallback}><Text style={styles.noteAvatarInitial}>{(item.profile?.display_name || item.profile?.username || 'W').slice(0, 1).toUpperCase()}</Text></View>}
@@ -131,7 +181,10 @@ export default function NotesScreen({ currentUserId, navigation }) {
               </View>
               {item.user_id === currentUserId && <TouchableOpacity onPress={() => deleteNote(item.id)} accessibilityLabel="Delete note"><Ionicons name="trash-outline" size={19} color="#F28A8A" /></TouchableOpacity>}
             </View>
+            {item.is_birthday ? <Text style={styles.birthdayConfetti}>🎉 🎂 🎈 ✨ 🎊</Text> : null}
             <Text style={styles.noteText}>{item.content}</Text>
+            {item.audio_url ? <NoteAudio url={item.audio_url} name={item.audio_name}/> : null}
+            {item.is_birthday ? <Text style={styles.birthdayConfetti}>✨ 🎊 🎉 🎈 🎂</Text> : null}
           </View>
         )}
       />
@@ -151,6 +204,16 @@ const styles = StyleSheet.create({
   counter: { color: COLORS.muted, fontSize: 10, flex: 1 },
   save: { backgroundColor: COLORS.blue, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, minWidth: 90, alignItems: 'center' },
   saveText: { color: '#fff', fontWeight: '800' },
+  noteOptions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:12},
+  optionButton:{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:11,paddingVertical:9,borderRadius:20,backgroundColor:'#0B142B',borderWidth:1,borderColor:COLORS.border},
+  optionText:{color:COLORS.white,fontSize:12,fontWeight:'700',flexShrink:1},
+  birthdaySelected:{borderColor:'#D9A441',backgroundColor:'#332817'},
+  audioPreview:{flexDirection:'row',alignItems:'center',gap:9,marginTop:10,padding:10,backgroundColor:'#0B142B',borderRadius:11},
+  noteAudio:{flexDirection:'row',alignItems:'center',gap:10,marginTop:13,padding:10,backgroundColor:'#0B142B',borderRadius:12},
+  noteAudioTitle:{color:COLORS.white,fontWeight:'700',fontSize:12},
+  noteAudioSub:{color:COLORS.muted,fontSize:10,marginTop:2},
+  birthdayNote:{borderColor:'#D9A441',backgroundColor:'#241D2C'},
+  birthdayConfetti:{textAlign:'center',fontSize:19,marginVertical:5},
   list: { paddingHorizontal: 16, paddingBottom: 28, flexGrow: 1 },
   empty: { color: COLORS.muted, textAlign: 'center', marginTop: 28, lineHeight: 22 },
   note: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 16, padding: 15, marginBottom: 12 },
