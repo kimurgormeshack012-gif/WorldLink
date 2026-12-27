@@ -17,17 +17,22 @@ jobs:
           OLD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           OLD_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           NEW_KEY: ${{ secrets.WORLDLINK_CHECK_KEYSTORE_BASE64 }}
+          NEW_PASS: ${{ secrets.WORLDLINK_CHECK_KEYSTORE_PASSWORD }}
         run: |
+          set -euo pipefail
           set +x
+
           printf '%s' "$OLD_KEY" | base64 -d > old.jks
           printf '%s' "$NEW_KEY" | base64 -d > new.jks
 
           echo "=== EXISTING GITHUB KEY ==="
           keytool -list -v -keystore old.jks \
-            -storepass "$OLD_PASS" 2>&1 |
-            grep -E 'Alias name:|SHA256:' || true
+            -storepass "$OLD_PASS" > old.txt
 
-          echo "=== LOCAL KEY UPLOADED FOR CHECK ==="
+          grep -E 'Alias name:|SHA256:' old.txt
+
+          echo "=== LOCAL KEY ==="
           keytool -list -v -keystore new.jks \
-            -storepass "$OLD_PASS" 2>&1 |
-            grep -E 'Alias name:|SHA256:' || true
+            -storepass "$NEW_PASS" > new.txt
+
+          grep -E 'Alias name:|SHA256:' new.txt
