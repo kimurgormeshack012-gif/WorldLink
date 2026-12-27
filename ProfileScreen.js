@@ -878,6 +878,12 @@ export default function ProfileScreen({
           </TouchableOpacity>
         </View>
 
+        {/* STORY HIGHLIGHTS LABEL */}
+        <View style={styles.highlightIntro}>
+          <Text style={styles.highlightTitle}>Story highlights</Text>
+          <Text style={styles.highlightSubtitle}>Keep your favourite stories on your profile</Text>
+        </View>
+
         {/* PROFILE TABS */}
 
         <View style={styles.tabs}>
@@ -1247,6 +1253,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  highlightIntro: { marginTop: 20, marginBottom: 10, paddingHorizontal: 2 },
+  highlightTitle: { color: C.white, fontSize: 15, fontWeight: '800' },
+  highlightSubtitle: { color: C.muted, fontSize: 11, marginTop: 3 },
   notesTitle: {
     color: C.white,
     fontWeight: '900',
