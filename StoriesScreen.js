@@ -429,7 +429,7 @@ export default function StoriesScreen({ currentUserId, navigation }) {
     if (story.user_id !== currentUser.id) {
       await supabase.from('story_views').upsert(
         { story_id: story.id, viewer_id: currentUser.id },
-        { onConflict: 'story_id,viewer_id' }
+        { onConflict: 'story_id,viewer_id', ignoreDuplicates: true }
       );
     }
     const [{ data: likes }, { data: viewers }, { data: mine }] = await Promise.all([
