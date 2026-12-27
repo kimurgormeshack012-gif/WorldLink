@@ -122,6 +122,7 @@ export default function App() {
         const activeSession = data.session;
 
         setSession(activeSession);
+        if (activeSession) rememberAccountSession(activeSession);
         setCurrentUserId(activeSession?.user?.id || null);
 
         setScreen(activeSession?.user ? 'App' : 'Login');
