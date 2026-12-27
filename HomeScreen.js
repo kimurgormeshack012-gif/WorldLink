@@ -42,19 +42,54 @@ const STORY_GRADIENT = ['#FFB347', '#FF4081', '#9B5CFF'];
 function FeedPostAudio({ audioUrl, audioName }) {
   const player = useAudioPlayer(audioUrl);
   const status = useAudioPlayerStatus(player);
+
   useEffect(() => () => { player.pause(); }, [player]);
 
   return (
-    <View style={{ marginHorizontal: 12, marginTop: 10, padding: 12, borderRadius: 14, backgroundColor: '#19152B', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Ionicons name="musical-notes" size={22} color="#55A5FF" />
-      <Text numberOfLines={1} style={{ color: '#FFFFFF', flex: 1, fontSize: 13, fontWeight: '600' }}>{audioName || 'Original audio'}</Text>
+    <View style={{
+      marginHorizontal: 12,
+      marginTop: 10,
+      padding: 10,
+      borderRadius: 12,
+      backgroundColor: '#151515',
+      borderWidth: 1,
+      borderColor: '#303030',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    }}>
+      <View style={{
+        width: 40,
+        height: 40,
+        borderRadius: 8,
+        backgroundColor: '#242424',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}>
+        <Ionicons name="musical-notes" size={21} color="#FFFFFF" />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: '#AFAFAF', fontSize: 10, fontWeight: '700', letterSpacing: 0.6 }}>
+          AUDIO TRACK
+        </Text>
+        <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginTop: 3 }}>
+          {audioName || 'Original audio'}
+        </Text>
+      </View>
       <TouchableOpacity
         onPress={() => status.playing ? player.pause() : player.play()}
         accessibilityRole="button"
         accessibilityLabel={status.playing ? 'Pause attached audio' : 'Play attached audio'}
-        style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#287BFF', alignItems: 'center', justifyContent: 'center' }}
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 18,
+          backgroundColor: '#FFFFFF',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
-        <Ionicons name={status.playing ? 'pause' : 'play'} size={19} color="#FFFFFF" />
+        <Ionicons name={status.playing ? 'pause' : 'play'} size={17} color="#111111" />
       </TouchableOpacity>
     </View>
   );
