@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
@@ -13,18 +13,37 @@ export default function NotesScreen({ currentUserId, navigation }) {
 
   const loadNotes = useCallback(async () => {
     if (!currentUserId) { setLoading(false); return; }
-    const { data, error } = await supabase
-      .from('notes')
-      .select('id, content, created_at, expires_at')
-      .eq('user_id', currentUserId)
-      .gt('expires_at', new Date().toISOString())
-      .order('created_at', { ascending: false });
-    if (error) Alert.alert('Notes unavailable', error.message);
-    else setNotes(data || []);
-    setLoading(false);
+    try {
+      const { data, error } = await supabase.from('notes')
+        .select('id, user_id, content, created_at, expires_at')
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false }).limit(100);
+      if (error) throw error;
+      const userIds = [...new Set((data || []).map(note => note.user_id))];
+      let profiles = [];
+      if (userIds.length) {
+        const { data: profileRows, error: profileError } = await supabase.from('profiles')
+          .select('id, display_name, username, avatar_url').in('id', userIds);
+        if (profileError) throw profileError;
+        profiles = profileRows || [];
+      }
+      const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
+      setNotes((data || []).map(note => ({ ...note, profile: profileMap.get(note.user_id) || {} })));
+    } catch (error) {
+      Alert.alert('Notes unavailable', error.message);
+    } finally {
+      setLoading(false);
+    }
   }, [currentUserId]);
 
-  useEffect(() => { loadNotes(); }, [loadNotes]);
+  useEffect(() => {
+    loadNotes();
+    if (!currentUserId) return undefined;
+    const channel = supabase.channel(`notes-screen-${currentUserId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, loadNotes)
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [currentUserId, loadNotes]);
 
   const saveNote = async () => {
     const text = content.trim();
@@ -103,10 +122,14 @@ export default function NotesScreen({ currentUserId, navigation }) {
         renderItem={({ item }) => (
           <View style={styles.note}>
             <View style={styles.noteTop}>
-              <Text style={styles.noteTime}>{timeLeft(item.expires_at)}</Text>
-              <TouchableOpacity onPress={() => deleteNote(item.id)} accessibilityLabel="Delete note">
-                <Ionicons name="trash-outline" size={19} color="#F28A8A" />
-              </TouchableOpacity>
+              <View style={styles.noteAuthor}>
+                {item.profile?.avatar_url ? <Image source={{ uri: item.profile.avatar_url }} style={styles.noteAvatar} /> : <View style={styles.noteAvatarFallback}><Text style={styles.noteAvatarInitial}>{(item.profile?.display_name || item.profile?.username || 'W').slice(0, 1).toUpperCase()}</Text></View>}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.noteAuthorName}>{item.profile?.display_name || item.profile?.username || 'WorldLink member'}</Text>
+                  <Text style={styles.noteTime}>{timeLeft(item.expires_at)}</Text>
+                </View>
+              </View>
+              {item.user_id === currentUserId && <TouchableOpacity onPress={() => deleteNote(item.id)} accessibilityLabel="Delete note"><Ionicons name="trash-outline" size={19} color="#F28A8A" /></TouchableOpacity>}
             </View>
             <Text style={styles.noteText}>{item.content}</Text>
           </View>
@@ -132,6 +155,11 @@ const styles = StyleSheet.create({
   empty: { color: COLORS.muted, textAlign: 'center', marginTop: 28, lineHeight: 22 },
   note: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 16, padding: 15, marginBottom: 12 },
   noteTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
-  noteTime: { color: COLORS.muted, fontSize: 11 },
+  noteAuthor: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10 },
+  noteAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#263455' },
+  noteAvatarFallback: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#263455', alignItems: 'center', justifyContent: 'center' },
+  noteAvatarInitial: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  noteAuthorName: { color: COLORS.white, fontSize: 13, fontWeight: '700' },
+  noteTime: { color: COLORS.muted, fontSize: 11, marginTop: 2 },
   noteText: { color: COLORS.white, fontSize: 16, lineHeight: 23 },
 });
