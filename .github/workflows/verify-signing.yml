@@ -1,0 +1,33 @@
+name: Verify WorldLink Signing Keys
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Compare certificate fingerprints
+        env:
+          OLD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          OLD_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          NEW_KEY: ${{ secrets.WORLDLINK_CHECK_KEYSTORE_BASE64 }}
+        run: |
+          set +x
+          printf '%s' "$OLD_KEY" | base64 -d > old.jks
+          printf '%s' "$NEW_KEY" | base64 -d > new.jks
+
+          echo "=== EXISTING GITHUB KEY ==="
+          keytool -list -v -keystore old.jks \
+            -storepass "$OLD_PASS" 2>&1 |
+            grep -E 'Alias name:|SHA256:' || true
+
+          echo "=== LOCAL KEY UPLOADED FOR CHECK ==="
+          keytool -list -v -keystore new.jks \
+            -storepass "$OLD_PASS" 2>&1 |
+            grep -E 'Alias name:|SHA256:' || true
