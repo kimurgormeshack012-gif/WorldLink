@@ -339,6 +339,13 @@ export default function ReelsScreen({ currentUserId }) {
       </View>
 
       <View style={styles.reelQuickCreate}>
+        <TextInput
+          style={styles.input}
+          placeholder="Add a caption..."
+          placeholderTextColor="#888"
+          value={caption}
+          onChangeText={setCaption}
+        />
         <TouchableOpacity onPress={uploadReel} disabled={uploading} style={styles.createButton}>
           {uploading ? <ActivityIndicator color="#fff" /> : <Ionicons name="add-circle" size={22} color="#fff" />}
           <Text style={styles.createText}>Create Reel</Text>
