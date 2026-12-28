@@ -28,6 +28,7 @@ import ReelsScreen from './ReelsScreen';
 import CreateScreen from './CreateScreen';
 import DiscoverScreen from './DiscoverScreen';
 import ProfileScreen from './ProfileScreen';
+import FollowersFollowingScreen from './FollowersFollowingScreen';
 import MessagesScreen from './MessagesScreen';
 import NotificationScreen from './NotificationScreen';
 import MenuScreen from './MenuScreen';
@@ -51,7 +52,7 @@ const C = {
 };
 
 const NAV_ITEMS = [
-  { name: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { name: 'Home', icon: 'home-outline', activeIcon: 'home-outline' },
   { name: 'Reels', icon: 'play-outline', activeIcon: 'play' },
   { name: 'Messages', icon: 'chatbubble-outline', activeIcon: 'chatbubble' },
   { name: 'Discover', icon: 'search-outline', activeIcon: 'search' },
@@ -64,6 +65,7 @@ export default function App() {
 
   const [screen, setScreen] = useState('Login');
   const [tab, setTab] = useState('Home');
+  const [routeParams, setRouteParams] = useState({});
 
   const [loading, setLoading] = useState(true);
   const [authLoading, setAuthLoading] = useState(false);
@@ -460,6 +462,7 @@ export default function App() {
     }
 
     setCreateMenuVisible(false);
+    setRouteParams({ ...params, returnTo: tab });
     setScreen('App');
     setTab(destination);
   };
@@ -467,7 +470,8 @@ export default function App() {
   const goBack = () => {
     setCreateMenuVisible(false);
     setScreen('App');
-    setTab('Home');
+    setTab(routeParams?.returnTo || 'Home');
+    setRouteParams({});
   };
 
   const openCreate = (type) => {
@@ -700,6 +704,14 @@ export default function App() {
             currentUserId={currentUserId}
             navigation={navigation}
             onSwitchAccount={handleSwitchAccount}
+          />
+        );
+
+      case 'FollowersFollowing':
+        return (
+          <FollowersFollowingScreen
+            navigation={navigation}
+            route={{ params: routeParams }}
           />
         );
 
@@ -1212,6 +1224,21 @@ const styles = StyleSheet.create({
 
   navItemActive: {
     backgroundColor: '#292D35',
+  },
+
+  reelsNavSquare: {
+    width: 42,
+    height: 42,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#7D879B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#171D2B',
+  },
+  reelsNavSquareActive: {
+    borderColor: '#65A5FF',
+    backgroundColor: '#202D45',
   },
 
   loadingScreen: {

@@ -62,7 +62,8 @@ export default function FollowersFollowingScreen({
       const { data: relationships, error: relationError } =
         await supabase
           .from('follows')
-          .select('follower_id, following_id')
+          .select('follower_id, following_id, status')
+          .eq('status', 'accepted')
           .or(`follower_id.eq.${profileId},following_id.eq.${profileId}`);
 
       if (relationError) throw relationError;
@@ -86,7 +87,7 @@ export default function FollowersFollowingScreen({
         const { data: userProfiles, error: profileError } =
           await supabase
             .from('profiles')
-            .select('id, username, full_name, avatar_url')
+            .select('id, username, display_name, avatar_url')
             .in('id', uniqueIds);
 
         if (profileError) throw profileError;
@@ -102,7 +103,8 @@ export default function FollowersFollowingScreen({
         await supabase
           .from('follows')
           .select('following_id')
-          .eq('follower_id', user.id);
+          .eq('follower_id', user.id)
+          .eq('status', 'accepted');
 
       if (followingError) throw followingError;
 
@@ -182,7 +184,7 @@ export default function FollowersFollowingScreen({
 
     return (
       (person.username || '').toLowerCase().includes(value) ||
-      (person.full_name || '').toLowerCase().includes(value)
+      (person.display_name || '').toLowerCase().includes(value)
     );
   });
 
@@ -222,7 +224,7 @@ export default function FollowersFollowingScreen({
             </Text>
 
             <Text style={styles.fullName} numberOfLines={1}>
-              {item.full_name || 'WorldLink member'}
+              {item.display_name || 'WorldLink member'}
             </Text>
           </View>
         </TouchableOpacity>

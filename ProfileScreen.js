@@ -313,7 +313,8 @@ export default function ProfileScreen({
         await supabase
           .from('follows')
           .select('*', { count: 'exact', head: true })
-          .eq('following_id', currentUserId);
+          .eq('following_id', currentUserId)
+          .eq('status', 'accepted');
 
       if (followerError) throw followerError;
 
@@ -321,7 +322,8 @@ export default function ProfileScreen({
         await supabase
           .from('follows')
           .select('*', { count: 'exact', head: true })
-          .eq('follower_id', currentUserId);
+          .eq('follower_id', currentUserId)
+          .eq('status', 'accepted');
 
       if (followingError) throw followingError;
 
@@ -704,19 +706,27 @@ export default function ProfileScreen({
                 <Text style={styles.statLabel}>Posts</Text>
               </View>
 
-              <View style={styles.stat}>
-                <Text style={styles.statNumber}>
-                  {followers}
-                </Text>
+              <TouchableOpacity
+                style={styles.stat}
+                onPress={() => navigation?.navigate('FollowersFollowing', {
+                  userId: currentUserId,
+                  initialTab: 'Followers',
+                })}
+              >
+                <Text style={styles.statNumber}>{followers}</Text>
                 <Text style={styles.statLabel}>Followers</Text>
-              </View>
+              </TouchableOpacity>
 
-              <View style={styles.stat}>
-                <Text style={styles.statNumber}>
-                  {following}
-                </Text>
+              <TouchableOpacity
+                style={styles.stat}
+                onPress={() => navigation?.navigate('FollowersFollowing', {
+                  userId: currentUserId,
+                  initialTab: 'Following',
+                })}
+              >
+                <Text style={styles.statNumber}>{following}</Text>
                 <Text style={styles.statLabel}>Following</Text>
-              </View>
+              </TouchableOpacity>
             </View>
           </View>
 
