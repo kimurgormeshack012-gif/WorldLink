@@ -945,87 +945,68 @@ export default function StoriesScreen({ currentUserId, navigation }) {
         <View style={styles.viewer}>
           {selectedStory && (
             <>
+              <View style={styles.viewerProgressTrack}>
+                <View style={styles.viewerProgressFill} />
+              </View>
               <View style={styles.viewerHeader}>
-                <Text style={styles.viewerName}>
-                  {selectedStory.user_id === currentUser?.id
-                    ? 'Your story'
-                    : `User ${selectedStory.user_id.slice(0, 8)}`}
-                </Text>
-
+                <View style={styles.viewerIdentity}>
+                  <View style={styles.viewerAvatar}>
+                    <Ionicons name="person" size={18} color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.viewerName}>
+                      {selectedStory.user_id === currentUser?.id
+                        ? 'Your story'
+                        : `User ${selectedStory.user_id.slice(0, 8)}`}
+                    </Text>
+                    <Text style={styles.viewerTime}>WorldLink story</Text>
+                  </View>
+                </View>
                 <View style={styles.viewerActions}>
                   {selectedStory.user_id === currentUser?.id && (
-                    <TouchableOpacity
-                      onPress={deleteStory}
-                      style={{ marginRight: 20 }}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={25}
-                        color="#fff"
-                      />
+                    <TouchableOpacity onPress={deleteStory} style={{ marginRight: 20 }}>
+                      <Ionicons name="trash-outline" size={23} color="#fff" />
                     </TouchableOpacity>
                   )}
-
                   <TouchableOpacity onPress={closeStory}>
-                    <Ionicons
-                      name="close"
-                      size={30}
-                      color="#fff"
-                    />
+                    <Ionicons name="close" size={29} color="#fff" />
                   </TouchableOpacity>
                 </View>
               </View>
-
-              {selectedStory.media_type === 'video' ? (
-                <StoryVideo uri={selectedStory.media_url} />
-              ) : (
-                <Image
-                  source={{ uri: selectedStory.media_url }}
-                  style={styles.media}
-                  resizeMode="contain"
-                />
-              )}
-
-              {!!selectedStory.caption && (
-                <Text style={styles.viewerCaption}>
-                  {selectedStory.caption}
-                </Text>
-              )}
-
-              {!!selectedStory.audio_url && (
-                <AudioPreview
-                  key={selectedStory.audio_url}
-                  uri={selectedStory.audio_url}
-                  title={selectedStory.audio_name}
-                />
-              )}
-              <View style={{ paddingHorizontal: 18, paddingBottom: 24 }}>
-                {selectedStory.user_id !== currentUser?.id && (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-                    <TextInput
-                      value={replyText}
-                      onChangeText={setReplyText}
-                      placeholder="Send a message..."
-                      placeholderTextColor="#999"
-                      maxLength={500}
-                      style={{ flex: 1, color: '#fff', backgroundColor: '#252525', borderRadius: 22, paddingHorizontal: 15, paddingVertical: 10 }}
-                    />
-                    <TouchableOpacity onPress={sendStoryReply} disabled={!replyText.trim()}>
-                      <Ionicons name="send" size={23} color={replyText.trim() ? '#55A5FF' : '#777'} />
-                    </TouchableOpacity>
+              <View style={styles.viewerMediaStage}>
+                {selectedStory.media_type === 'video' ? (
+                  <StoryVideo uri={selectedStory.media_url} />
+                ) : (
+                  <Image source={{ uri: selectedStory.media_url }} style={styles.media} resizeMode="contain" />
+                )}
+                {!!selectedStory.caption && (
+                  <View style={styles.viewerCaptionWrap}>
+                    <Text style={styles.viewerCaption}>{selectedStory.caption}</Text>
                   </View>
                 )}
+              </View>
+              {!!selectedStory.audio_url && (
+                <View style={styles.storyAudioControl}>
+                  <AudioPreview key={selectedStory.audio_url} uri={selectedStory.audio_url} title={selectedStory.audio_name} />
+                </View>
+              )}
+              <View style={styles.viewerBottomBar}>
                 {selectedStory.user_id !== currentUser?.id ? (
-                  <TouchableOpacity onPress={toggleStoryLike} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 }}>
-                    <Ionicons name={storyLiked ? 'heart' : 'heart-outline'} size={27} color={storyLiked ? '#ff426d' : '#fff'} />
-                    <Text style={{ color: '#fff', fontWeight: '700' }}>{storyLikes.length} likes · Like story</Text>
-                  </TouchableOpacity>
+                  <>
+                    <View style={styles.viewerReplyInput}>
+                      <TextInput value={replyText} onChangeText={setReplyText} placeholder="Send message" placeholderTextColor="#C7C7C7" maxLength={500} style={styles.viewerReplyText} returnKeyType="send" onSubmitEditing={sendStoryReply} />
+                    </View>
+                    <TouchableOpacity onPress={toggleStoryLike} style={styles.viewerActionButton}>
+                      <Ionicons name={storyLiked ? 'heart' : 'heart-outline'} size={28} color={storyLiked ? '#FF365F' : '#FFFFFF'} />
+                    </TouchableOpacity>
+                    <TouchableOpacity onPress={sendStoryReply} style={styles.viewerActionButton} disabled={!replyText.trim()}>
+                      <Ionicons name="paper-plane-outline" size={27} color="#FFFFFF" />
+                    </TouchableOpacity>
+                  </>
                 ) : (
-                  <View style={{ paddingTop: 12 }}>
-                    <Text style={{ color: '#fff', fontWeight: '700' }}>{storyLikes.length} likes · {storyViewers.length} viewers</Text>
-                    {storyViewers.slice(0, 15).map(view => (
-                      <Text key={view.viewer_id} style={{ color: '#bbb', fontSize: 12, marginTop: 5 }}>Viewer {view.viewer_id.slice(0, 8)}</Text>
-                    ))}
+                  <View style={styles.viewerOwnerStats}>
+                    <Text style={styles.viewerStatsText}>{storyLikes.length} likes · {storyViewers.length} viewers</Text>
+                    {storyViewers.slice(0, 8).map(view => <Text key={view.viewer_id} style={styles.viewerViewerName}>Viewer {view.viewer_id.slice(0, 8)}</Text>)}
                   </View>
                 )}
               </View>
@@ -1057,10 +1038,12 @@ const styles = StyleSheet.create({
   },
 
   header: {
-    padding: 18,
+    paddingHorizontal: 18,
+    paddingVertical: 13,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    backgroundColor: '#080808',
   },
 
   title: {
@@ -1353,9 +1336,32 @@ const styles = StyleSheet.create({
 
   viewer: {
     flex: 1,
-    backgroundColor: '#000',
-    justifyContent: 'center',
+    backgroundColor: '#080808',
+    paddingTop: 10,
+    paddingBottom: 12,
   },
+
+  viewerProgressTrack: {
+    height: 3,
+    marginHorizontal: 10,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+    overflow: 'hidden',
+  },
+  viewerProgressFill: { width: '100%', height: '100%', backgroundColor: '#FFFFFF', borderRadius: 3 },
+  viewerIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  viewerAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#343434', borderWidth: 1, borderColor: '#777777', alignItems: 'center', justifyContent: 'center' },
+  viewerTime: { color: '#C8C8C8', fontSize: 11, marginTop: 2 },
+  viewerMediaStage: { flex: 1, justifyContent: 'center', backgroundColor: '#080808' },
+  viewerCaptionWrap: { position: 'absolute', left: 18, right: 18, bottom: 18, alignItems: 'center' },
+  storyAudioControl: { paddingHorizontal: 14, paddingTop: 4 },
+  viewerBottomBar: { minHeight: 64, paddingHorizontal: 12, paddingTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#080808' },
+  viewerReplyInput: { flex: 1, minHeight: 44, borderWidth: 1, borderColor: '#777777', borderRadius: 24, justifyContent: 'center', paddingHorizontal: 15 },
+  viewerReplyText: { color: '#FFFFFF', fontSize: 14, paddingVertical: 8 },
+  viewerActionButton: { width: 38, height: 44, alignItems: 'center', justifyContent: 'center' },
+  viewerOwnerStats: { flex: 1, paddingVertical: 8 },
+  viewerStatsText: { color: '#FFFFFF', fontWeight: '700' },
+  viewerViewerName: { color: '#BBBBBB', fontSize: 11, marginTop: 4 },
 
   viewerHeader: {
     position: 'absolute',
