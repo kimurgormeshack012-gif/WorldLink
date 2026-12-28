@@ -503,7 +503,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#292929',
   },
   backButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#fff', fontSize: 19, fontWeight: '800', letterSpacing: 0.2 },
+  headerTitle: { color: '#0095f6', fontSize: 19, fontWeight: '900', letterSpacing: 0.2 },\n  dataIllustration: { width: 76, height: 76, borderRadius: 22, backgroundColor: '#10263A', borderWidth: 1, borderColor: '#1769D2', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 2, marginBottom: 4 },
   banner: {
     marginHorizontal: 16, marginTop: 16, marginBottom: 10,
     padding: 18, backgroundColor: '#171717', borderRadius: 16,
@@ -512,7 +512,7 @@ const styles = StyleSheet.create({
   bannerTitle: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 10 },
   bannerText: { color: '#A5A5A5', textAlign: 'center', marginTop: 6, lineHeight: 19, fontSize: 12 },
   sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '800', marginHorizontal: 16, marginTop: 18, marginBottom: 12 },
-  packageGrid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 10 },
+  packageGrid: { flexDirection: 'column', paddingHorizontal: 14, gap: 10 },
   package: {
     width: '46%', margin: '2%', backgroundColor: '#171717',
     borderRadius: 15, paddingVertical: 17, paddingHorizontal: 12,
