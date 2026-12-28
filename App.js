@@ -514,7 +514,7 @@ export default function App() {
         return (
           <TouchableOpacity
             key={item.name}
-            style={styles.navItem}
+            style={[styles.navItem, active && styles.navItemActive]}
             onPress={() => navigate(item.name)}
           >
             <Ionicons
@@ -1026,6 +1026,10 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+
+  navItemActive: {
+    backgroundColor: '#292D35',
   },
 
   loadingScreen: {
