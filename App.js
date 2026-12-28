@@ -267,17 +267,17 @@ export default function App() {
   // ----------------------------------
 
   const normalizePhoneNumber = (value) => {
-    let cleaned = String(value || '').trim().replace(/[\\s().-]/g, '');
+    let cleaned = String(value || '').trim().replace(/[\s().-]/g, '');
     if (cleaned.startsWith('00')) cleaned = '+' + cleaned.slice(2);
     if (cleaned.startsWith('0')) cleaned = '+254' + cleaned.slice(1);
-    else if (/^254\\d+$/.test(cleaned)) cleaned = '+' + cleaned;
-    else if (/^\\d{9}$/.test(cleaned)) cleaned = '+254' + cleaned;
+    else if (/^254\d+$/.test(cleaned)) cleaned = '+' + cleaned;
+    else if (/^\d{9}$/.test(cleaned)) cleaned = '+254' + cleaned;
     return cleaned;
   };
 
   const handleSendPhoneOtp = async () => {
     const formattedPhone = normalizePhoneNumber(phone);
-    if (!/^\\+[1-9]\\d{7,14}$/.test(formattedPhone)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(formattedPhone)) {
       showError('Check your phone number', 'Enter a valid number with country code, for example +254712345678.');
       return;
     }
@@ -325,8 +325,8 @@ export default function App() {
   };
 
   const handleVerifyPhoneOtp = async () => {
-    const token = otpCode.replace(/\\s/g, '');
-    if (!/^\\d{6}$/.test(token)) {
+    const token = otpCode.replace(/\s/g, '');
+    if (!/^\d{6}$/.test(token)) {
       showError('Enter verification code', 'Enter the 6-digit code sent to your phone.');
       return;
     }
