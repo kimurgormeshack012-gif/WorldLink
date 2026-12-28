@@ -662,171 +662,24 @@ export default function StoriesScreen({ currentUserId, navigation }) {
             multiline
           />
 
-          {/* VISUAL MUSIC CAPTION */}
-          <View style={styles.musicCaption}>
-            <Ionicons
-              name="musical-notes"
-              size={22}
-              color="#55A5FF"
-            />
-
-            <Text style={styles.musicCaptionText}>
-              Keep the Music Coming
+          {/* SIMPLE PERSONAL AUDIO PICKER — no music catalogue screen */}
+          <TouchableOpacity style={styles.audioButton} onPress={pickAudio}>
+            <Ionicons name="musical-notes-outline" size={20} color="#55A5FF" />
+            <Text style={[styles.buttonText, { color: '#55A5FF' }]}>
+              Add your own story audio
             </Text>
-          </View>
-
-          {/* MUSIC CATALOGUE */}
-          <View style={styles.musicBox}>
-            <View style={styles.musicHeading}>
-              <Ionicons
-                name="musical-notes"
-                size={22}
-                color="#55A5FF"
+          </TouchableOpacity>
+          {audioUri && (
+            <>
+              <Text style={styles.selectedAudio}>Selected: {audioName}</Text>
+              <AudioPreview
+                key={audioUri}
+                uri={audioUri}
+                title={audioName}
+                onStop={() => { setAudioUri(null); setAudioName(''); }}
               />
-
-              <Text style={styles.musicTitle}>
-                Music catalogue
-              </Text>
-            </View>
-
-            <View style={styles.searchRow}>
-              <TextInput
-                style={styles.musicInput}
-                placeholder="Search songs or artists..."
-                placeholderTextColor="#888"
-                value={musicSearch}
-                onChangeText={setMusicSearch}
-                onSubmitEditing={searchMusic}
-                returnKeyType="search"
-              />
-
-              <TouchableOpacity
-                style={styles.searchButton}
-                onPress={searchMusic}
-                disabled={musicLoading}
-              >
-                <Ionicons
-                  name="search"
-                  size={20}
-                  color="#fff"
-                />
-              </TouchableOpacity>
-            </View>
-
-            {musicLoading && (
-              <ActivityIndicator
-                color="#55A5FF"
-                style={{ margin: 12 }}
-              />
-            )}
-
-            {!!musicError && (
-              <Text style={styles.musicInfo}>
-                {musicError}
-              </Text>
-            )}
-
-            {selectedTrack && (
-              <View style={styles.selectedTrack}>
-                <Ionicons
-                  name="checkmark-circle"
-                  color="#55A5FF"
-                  size={21}
-                />
-
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.selectedTrackText}>
-                    {selectedTrack.trackName} — {selectedTrack.artistName}
-                  </Text>
-                  <Text style={styles.musicInfo}>
-                    Preview selected. To publish audio, choose a file you own or are licensed to use.
-                  </Text>
-                </View>
-              </View>
-            )}
-
-            {musicResults.map(track => (
-              <View
-                key={String(track.trackId)}
-                style={styles.trackRow}
-              >
-                <Image
-                  source={{ uri: track.artworkUrl100 }}
-                  style={styles.trackArtwork}
-                />
-
-                <View style={styles.trackInfo}>
-                  <Text style={styles.trackName} numberOfLines={1}>
-                    {track.trackName}
-                  </Text>
-
-                  <Text style={styles.trackArtist} numberOfLines={1}>
-                    {track.artistName}
-                  </Text>
-
-                  <View style={styles.trackActions}>
-                    {track.previewUrl && (
-                      <TouchableOpacity
-                        onPress={() => Linking.openURL(track.previewUrl)}
-                      >
-                        <Text style={styles.trackAction}>
-                          <Ionicons name="play" size={13} />
-                          {' '}Preview
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-
-                    <TouchableOpacity
-                      onPress={() => selectTrack(track)}
-                    >
-                      <Text style={styles.trackAction}>
-                        Select preview
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            ))}
-
-            <Text style={styles.musicInfo}>
-              Catalogue previews are for listening. Use audio
-              you own or are licensed to upload in published stories.
-            </Text>
-
-            {/* PERSONAL AUDIO */}
-            <TouchableOpacity
-              style={styles.audioButton}
-              onPress={pickAudio}
-            >
-              <Ionicons
-                name="folder-open"
-                size={20}
-                color="#fff"
-              />
-
-              <Text style={styles.buttonText}>
-                Choose my own audio
-              </Text>
-            </TouchableOpacity>
-
-            {audioUri && (
-              <>
-                <Text style={styles.selectedAudio}>
-                  Selected: {audioName}
-                </Text>
-
-                <AudioPreview
-                  key={audioUri}
-                  uri={audioUri}
-                  title={audioName}
-                  onStop={() => {
-                    setAudioUri(null);
-                    setAudioName('');
-                  }}
-                />
-              </>
-            )}
-          </View>
+            </>
+          )}
 
           <TouchableOpacity style={styles.audioButton} onPress={pickStoryMedia}>
             <Ionicons name="images-outline" size={20} color="#fff" />
@@ -994,7 +847,7 @@ export default function StoriesScreen({ currentUserId, navigation }) {
                 {selectedStory.user_id !== currentUser?.id ? (
                   <>
                     <View style={styles.viewerReplyInput}>
-                      <TextInput value={replyText} onChangeText={setReplyText} placeholder="Send message" placeholderTextColor="#C7C7C7" maxLength={500} style={styles.viewerReplyText} returnKeyType="send" onSubmitEditing={sendStoryReply} />
+                      <TextInput value={replyText} onChangeText={setReplyText} placeholder="Say something..." placeholderTextColor="#C7C7C7" maxLength={500} style={styles.viewerReplyText} returnKeyType="send" onSubmitEditing={sendStoryReply} />
                     </View>
                     <TouchableOpacity onPress={toggleStoryLike} style={styles.viewerActionButton}>
                       <Ionicons name={storyLiked ? 'heart' : 'heart-outline'} size={28} color={storyLiked ? '#FF365F' : '#FFFFFF'} />
