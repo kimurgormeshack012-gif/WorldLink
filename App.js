@@ -884,7 +884,7 @@ export default function App() {
                 {authMode === 'register' && (
                   <TextInput
                     style={styles.input}
-                    placeholder="Phone number (optional)"
+                    placeholder="Phone number"
                     placeholderTextColor={C.muted}
                     keyboardType="phone-pad"
                     value={phone}
