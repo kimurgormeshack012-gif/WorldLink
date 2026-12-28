@@ -519,7 +519,14 @@ export default function App() {
           style={[styles.headerButton, styles.buyDataHeaderButton]}
           onPress={() => navigate('Buy Data')}
         >
-          <View style={styles.buyDataHeaderAction}><Ionicons name="cellular-outline" size={19} color="#55A5FF" /><Text style={styles.buyDataHeaderText}>BuyData</Text></View>
+          <View style={styles.buyDataHeaderAction}>
+            <View style={{width:25,height:22,justifyContent:'flex-end',flexDirection:'row',alignItems:'flex-end',gap:3}}>
+              <View style={{width:5,height:8,backgroundColor:'#55A5FF',borderRadius:2}} />
+              <View style={{width:5,height:14,backgroundColor:'#55A5FF',borderRadius:2}} />
+              <View style={{width:5,height:20,backgroundColor:'#55A5FF',borderRadius:2}} />
+            </View>
+            <Text style={styles.buyDataHeaderText}>BuyData</Text>
+          </View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -532,6 +539,14 @@ export default function App() {
         <TouchableOpacity
           style={styles.headerButton}
           onPress={() => navigate('Menu')}
+          accessibilityLabel="Open settings and activity"
+        >
+          <Ionicons name="settings-outline" size={25} color={C.white} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.headerButton}
+          onPress={() => navigate('Menu')}
+          accessibilityLabel="Open menu"
         >
           <Ionicons name="menu-outline" size={26} color={C.white} />
         </TouchableOpacity>
@@ -564,6 +579,8 @@ export default function App() {
             { name: 'Post', icon: 'images-outline' },
             { name: 'Reel', icon: 'play-circle-outline' },
             { name: 'Story', icon: 'add-circle-outline' },
+            { name: 'Edit Story', icon: 'create-outline' },
+            { name: 'Highlights', icon: 'albums-outline' },
             { name: 'Live', icon: 'radio-outline' },
           ].map((item) => (
             <TouchableOpacity

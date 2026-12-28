@@ -1210,7 +1210,7 @@ function WorldLinkConnectionModal({ visible, route, userId, onClose }) {
           <View style={styles.modalHeader}>
             <View>
               <Text style={styles.modalTitle}>
-                {route === 'AccountsCenter' ? 'Accounts Center' :
+                {route === 'Settings' ? 'Settings and activity' : route === 'AccountsCenter' ? 'Accounts Center' :
                   route === 'LinkAISettings' ? 'Link AI Settings' :
                     route === 'CloseFriends' ? 'Close Friends' : route}
               </Text>
@@ -1229,12 +1229,66 @@ function WorldLinkConnectionModal({ visible, route, userId, onClose }) {
           <ScrollView keyboardShouldPersistTaps="handled">
             {route === 'Settings' && (
               <>
+                {[
+                  {
+                    title: 'How you use WorldLink',
+                    items: [
+                      ['Blocked', 'ban-outline', 'Manage accounts you have blocked.'],
+                      ['Story, live and location', 'eye-off-outline', 'Manage story visibility, live preferences and location permissions.'],
+                      ['Activity in Friends feed', 'people-outline', 'Manage which of your activities appear in the friends feed.'],
+                    ],
+                  },
+                  {
+                    title: 'How others can interact with you',
+                    items: [
+                      ['Messages and story replies', 'paper-plane-outline', 'Manage who can message you and reply to your stories.'],
+                      ['Tags and mentions', 'at-outline', 'Manage who can tag or mention your account.'],
+                      ['Comments', 'chatbubble-outline', 'Manage comment permissions and controls.'],
+                      ['Sharing', 'repeat-outline', 'Manage sharing and resharing permissions.'],
+                      ['Avatar interactions', 'happy-outline', 'Manage avatar interaction preferences.'],
+                      ['Restricted', 'person-remove-outline', 'Manage restricted accounts.'],
+                      ['Limit interactions', 'alert-circle-outline', 'Manage temporary limits on interactions.'],
+                      ['Hidden words', 'text-outline', 'Manage words and phrases you want filtered.'],
+                      ['Follow and invite friends', 'person-add-outline', 'Manage friend invitations and follow suggestions.'],
+                    ],
+                  },
+                  {
+                    title: 'What you see',
+                    items: [
+                      ['Favourites', 'star-outline', 'Manage favourite accounts and content.'],
+                      ['Muted', 'volume-mute-outline', 'Manage accounts and content you have muted.'],
+                    ],
+                  },
+                ].map(section => (
+                  <View key={section.title} style={{ marginBottom: 18 }}>
+                    <Text style={styles.sectionHeading}>{section.title}</Text>
+                    {section.items.map(([label, icon, description]) => (
+                      <TouchableOpacity
+                        key={label}
+                        style={{
+                          minHeight: 66,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          paddingVertical: 10,
+                          borderBottomWidth: 1,
+                          borderBottomColor: COLORS.border,
+                          gap: 15,
+                        }}
+                        onPress={() => Alert.alert(label, description)}
+                        activeOpacity={0.7}
+                      >
+                        <Ionicons name={icon} size={25} color={COLORS.text} />
+                        <Text style={{ color: COLORS.text, fontSize: 14, fontWeight: '600', flex: 1 }}>
+                          {label}
+                        </Text>
+                        <Ionicons name="chevron-forward" size={21} color={COLORS.muted} />
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                ))}
                 <Text style={styles.sectionHeading}>Notifications</Text>
                 {toggle('Push notifications preference', 'push_notifications')}
                 {toggle('Email notifications preference', 'email_notifications')}
-                <Text style={styles.disclaimer}>
-                  These preferences are saved to your account. Actual push and email delivery requires a notification delivery service.
-                </Text>
               </>
             )}
 

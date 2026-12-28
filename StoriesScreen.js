@@ -637,8 +637,10 @@ export default function StoriesScreen({ currentUserId, navigation }) {
       <View style={styles.header}>
         <Text style={styles.title}>Stories</Text>
 
-        <TouchableOpacity onPress={loadStories}>
-          <Ionicons name="refresh" size={23} color="#fff" />
+        <TouchableOpacity onPress={() => navigation?.navigate?.('Menu')}
+          style={{width:38,height:38,alignItems:'flex-end',justifyContent:'center',gap:6}}>
+          <View style={{width:25,height:3,backgroundColor:'#fff',borderRadius:3}} />
+          <View style={{width:16,height:3,backgroundColor:'#fff',borderRadius:3}} />
         </TouchableOpacity>
       </View>
 
@@ -662,7 +664,7 @@ export default function StoriesScreen({ currentUserId, navigation }) {
             multiline
           />
 
-          {/* SIMPLE PERSONAL AUDIO PICKER — no music catalogue screen */}
+          {/* Add personal audio while creating or publishing a story; no music catalogue screen */}
           <TouchableOpacity style={styles.audioButton} onPress={pickAudio}>
             <Ionicons name="musical-notes-outline" size={20} color="#55A5FF" />
             <Text style={[styles.buttonText, { color: '#55A5FF' }]}>
@@ -906,8 +908,9 @@ const styles = StyleSheet.create({
   },
 
   uploadBox: {
-    padding: 15,
-    marginHorizontal: 12,
+    padding: 10,
+    marginHorizontal: 8,
+    marginTop: 4,
     backgroundColor: '#181818',
     borderRadius: 13,
   },
@@ -1205,7 +1208,7 @@ const styles = StyleSheet.create({
   viewerIdentity: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   viewerAvatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#343434', borderWidth: 1, borderColor: '#777777', alignItems: 'center', justifyContent: 'center' },
   viewerTime: { color: '#C8C8C8', fontSize: 11, marginTop: 2 },
-  viewerMediaStage: { flex: 1, justifyContent: 'center', backgroundColor: '#080808' },
+  viewerMediaStage: { flex: 1, minHeight: 0, justifyContent: 'center', backgroundColor: '#000000' },
   viewerCaptionWrap: { position: 'absolute', left: 18, right: 18, bottom: 18, alignItems: 'center' },
   storyAudioControl: { paddingHorizontal: 14, paddingTop: 4 },
   viewerBottomBar: { minHeight: 64, paddingHorizontal: 12, paddingTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#080808' },
@@ -1240,7 +1243,8 @@ const styles = StyleSheet.create({
 
   media: {
     width: '100%',
-    height: '75%',
+    height: '100%',
+    flex: 1,
     backgroundColor: '#000',
   },
 
