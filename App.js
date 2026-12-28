@@ -81,6 +81,10 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [authMethod, setAuthMethod] = useState('email');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpPhone, setOtpPhone] = useState('');
 
   const [createMenuVisible, setCreateMenuVisible] = useState(false);
   const [createType, setCreateType] = useState('Post');
@@ -253,6 +257,100 @@ export default function App() {
       }
     } catch (error) {
       showError('Registration unsuccessful', error.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  // ----------------------------------
+  // PHONE NUMBER OTP AUTHENTICATION
+  // ----------------------------------
+
+  const normalizePhoneNumber = (value) => {
+    let cleaned = String(value || '').trim().replace(/[\\s().-]/g, '');
+    if (cleaned.startsWith('00')) cleaned = '+' + cleaned.slice(2);
+    if (cleaned.startsWith('0')) cleaned = '+254' + cleaned.slice(1);
+    else if (/^254\\d+$/.test(cleaned)) cleaned = '+' + cleaned;
+    else if (/^\\d{9}$/.test(cleaned)) cleaned = '+254' + cleaned;
+    return cleaned;
+  };
+
+  const handleSendPhoneOtp = async () => {
+    const formattedPhone = normalizePhoneNumber(phone);
+    if (!/^\\+[1-9]\\d{7,14}$/.test(formattedPhone)) {
+      showError('Check your phone number', 'Enter a valid number with country code, for example +254712345678.');
+      return;
+    }
+
+    const cleanUsername = username.trim().replace(/^@/, '');
+    if (authMode === 'register') {
+      if (!name.trim() || !cleanUsername) {
+        showError('Complete your details', 'Enter your full name and username before creating your account.');
+        return;
+      }
+      if (!/^[a-zA-Z0-9_]{3,20}$/.test(cleanUsername)) {
+        showError('Invalid username', 'Use 3–20 letters, numbers or underscores.');
+        return;
+      }
+    }
+
+    setAuthLoading(true);
+    try {
+      const options = {
+        shouldCreateUser: authMode === 'register',
+        ...(authMode === 'register' ? {
+          data: {
+            display_name: name.trim(),
+            username: cleanUsername,
+            phone: formattedPhone,
+          },
+        } : {}),
+      };
+      const { error } = await supabase.auth.signInWithOtp({
+        phone: formattedPhone,
+        options,
+      });
+      if (error) throw error;
+
+      setPhone(formattedPhone);
+      setOtpPhone(formattedPhone);
+      setOtpCode('');
+      setOtpSent(true);
+      Alert.alert('Verification code sent', 'Check your SMS messages for the WorldLink verification code.');
+    } catch (error) {
+      showError('Could not send code', error.message);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const handleVerifyPhoneOtp = async () => {
+    const token = otpCode.replace(/\\s/g, '');
+    if (!/^\\d{6}$/.test(token)) {
+      showError('Enter verification code', 'Enter the 6-digit code sent to your phone.');
+      return;
+    }
+
+    setAuthLoading(true);
+    try {
+      const { data, error } = await supabase.auth.verifyOtp({
+        phone: otpPhone,
+        token,
+        type: 'sms',
+      });
+      if (error) throw error;
+      if (!data.session || !data.user) throw new Error('The code was accepted but no login session was returned. Please try again.');
+
+      setSession(data.session);
+      await rememberAccountSession(data.session);
+      setCurrentUserId(data.user.id);
+      setScreen('App');
+      setTab('Home');
+      setOtpSent(false);
+      setOtpCode('');
+      Alert.alert('Welcome to WorldLink', authMode === 'register' ? 'Your account has been created and your phone number verified.' : 'Login successful.');
+    } catch (error) {
+      showError('Verification unsuccessful', error.message);
     } finally {
       setAuthLoading(false);
     }
@@ -707,6 +805,25 @@ export default function App() {
                 : 'Join the WorldLink community.'}
             </Text>
 
+            <View style={styles.authMethodRow}>
+              <TouchableOpacity
+                style={[styles.authMethodButton, authMethod === 'email' && styles.authMethodButtonActive]}
+                onPress={() => { setAuthMethod('email'); setOtpSent(false); setOtpCode(''); }}
+                disabled={authLoading}
+              >
+                <Ionicons name="mail-outline" size={17} color={authMethod === 'email' ? '#FFFFFF' : C.muted} />
+                <Text style={[styles.authMethodText, authMethod === 'email' && styles.authMethodTextActive]}>Email</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.authMethodButton, authMethod === 'phone' && styles.authMethodButtonActive]}
+                onPress={() => { setAuthMethod('phone'); setOtpSent(false); setOtpCode(''); }}
+                disabled={authLoading}
+              >
+                <Ionicons name="phone-portrait-outline" size={17} color={authMethod === 'phone' ? '#FFFFFF' : C.muted} />
+                <Text style={[styles.authMethodText, authMethod === 'phone' && styles.authMethodTextActive]}>Phone OTP</Text>
+              </TouchableOpacity>
+            </View>
+
             {authMode === 'register' && (
               <>
                 <TextInput
@@ -716,7 +833,6 @@ export default function App() {
                   value={name}
                   onChangeText={setName}
                 />
-
                 <TextInput
                   style={styles.input}
                   placeholder="Username"
@@ -725,63 +841,106 @@ export default function App() {
                   value={username}
                   onChangeText={setUsername}
                 />
-
-                <TextInput
-                  style={styles.input}
-                  placeholder="Phone number"
-                  placeholderTextColor={C.muted}
-                  keyboardType="phone-pad"
-                  value={phone}
-                  onChangeText={setPhone}
-                />
               </>
             )}
 
-            <TextInput
-              style={styles.input}
-              placeholder="Email address"
-              placeholderTextColor={C.muted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              value={email}
-              onChangeText={setEmail}
-            />
-
-            <View style={styles.passwordInputWrap}>
-              <TextInput
-                style={styles.passwordInput}
-                placeholder="Password"
-                placeholderTextColor={C.muted}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-                value={password}
-                onChangeText={setPassword}
-              />
-              <TouchableOpacity
-                style={styles.passwordEyeButton}
-                onPress={() => setShowPassword(current => !current)}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
-              >
-                <Ionicons
-                  name={showPassword ? 'eye-off-outline' : 'eye-outline'}
-                  size={22}
-                  color={C.muted}
+            {authMethod === 'phone' ? (
+              <>
+                {!otpSent ? (
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Phone number (e.g. +254712345678)"
+                    placeholderTextColor={C.muted}
+                    keyboardType="phone-pad"
+                    value={phone}
+                    onChangeText={setPhone}
+                    autoComplete="tel"
+                  />
+                ) : (
+                  <>
+                    <Text style={styles.otpHelp}>Enter the 6-digit SMS code sent to {otpPhone}.</Text>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="6-digit verification code"
+                      placeholderTextColor={C.muted}
+                      keyboardType="number-pad"
+                      value={otpCode}
+                      onChangeText={value => setOtpCode(value.replace(/[^0-9]/g, '').slice(0, 6))}
+                      maxLength={6}
+                      autoComplete="one-time-code"
+                    />
+                    <TouchableOpacity
+                      style={styles.resendCodeButton}
+                      onPress={handleSendPhoneOtp}
+                      disabled={authLoading}
+                    >
+                      <Text style={styles.switchAuthText}>Resend code</Text>
+                    </TouchableOpacity>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {authMode === 'register' && (
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Phone number (optional)"
+                    placeholderTextColor={C.muted}
+                    keyboardType="phone-pad"
+                    value={phone}
+                    onChangeText={setPhone}
+                  />
+                )}
+                <TextInput
+                  style={styles.input}
+                  placeholder="Email address"
+                  placeholderTextColor={C.muted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  value={email}
+                  onChangeText={setEmail}
                 />
-              </TouchableOpacity>
-            </View>
+                <View style={styles.passwordInputWrap}>
+                  <TextInput
+                    style={styles.passwordInput}
+                    placeholder="Password"
+                    placeholderTextColor={C.muted}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    value={password}
+                    onChangeText={setPassword}
+                  />
+                  <TouchableOpacity
+                    style={styles.passwordEyeButton}
+                    onPress={() => setShowPassword(current => !current)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    <Ionicons
+                      name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                      size={22}
+                      color={C.muted}
+                    />
+                  </TouchableOpacity>
+                </View>
+              </>
+            )}
 
             <TouchableOpacity
               style={[styles.authButton, authLoading && { opacity: 0.6 }]}
-              onPress={authMode === 'login' ? handleLogin : handleRegister}
+              onPress={authMethod === 'phone'
+                ? (otpSent ? handleVerifyPhoneOtp : handleSendPhoneOtp)
+                : (authMode === 'login' ? handleLogin : handleRegister)}
               disabled={authLoading}
             >
               {authLoading ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
                 <Text style={styles.authButtonText}>
-                  {authMode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT'}
+                  {authMethod === 'phone'
+                    ? (otpSent ? 'VERIFY CODE' : 'SEND SMS CODE')
+                    : (authMode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT')}
                 </Text>
               )}
             </TouchableOpacity>
@@ -790,6 +949,8 @@ export default function App() {
               style={styles.switchAuth}
               onPress={() => {
                 setShowPassword(false);
+                setOtpSent(false);
+                setOtpCode('');
                 setAuthMode(authMode === 'login' ? 'register' : 'login');
               }}
             >
@@ -1155,6 +1316,48 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
 
+  authMethodRow: {
+    flexDirection: 'row',
+    gap: 9,
+    marginBottom: 16,
+  },
+  authMethodButton: {
+    flex: 1,
+    minHeight: 43,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  authMethodButtonActive: {
+    backgroundColor: C.blue,
+    borderColor: C.blue,
+  },
+  authMethodText: {
+    color: C.muted,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  authMethodTextActive: {
+    color: '#FFFFFF',
+  },
+  otpHelp: {
+    color: C.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    marginBottom: 10,
+  },
+  resendCodeButton: {
+    alignSelf: 'flex-end',
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+    marginTop: -5,
+    marginBottom: 9,
+  },
   switchAuth: {
     padding: 17,
     alignItems: 'center',
