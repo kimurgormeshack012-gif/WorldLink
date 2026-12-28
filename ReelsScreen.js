@@ -338,35 +338,10 @@ export default function ReelsScreen({ currentUserId }) {
         </TouchableOpacity>
       </View>
 
-      <View style={styles.uploadBox}>
-        <TextInput
-          style={styles.input}
-          placeholder="Write a caption..."
-          placeholderTextColor="#888"
-          value={caption}
-          onChangeText={setCaption}
-        />
-
-        <TouchableOpacity
-          style={styles.uploadButton}
-          onPress={uploadReel}
-          disabled={uploading}
-        >
-          {uploading ? (
-            <ActivityIndicator color="#fff" />
-          ) : (
-            <>
-              <Ionicons
-                name="cloud-upload-outline"
-                size={21}
-                color="#fff"
-              />
-
-              <Text style={styles.uploadText}>
-                Upload Reel
-              </Text>
-            </>
-          )}
+      <View style={styles.reelQuickCreate}>
+        <TouchableOpacity onPress={uploadReel} disabled={uploading} style={styles.createButton}>
+          {uploading ? <ActivityIndicator color="#fff" /> : <Ionicons name="add-circle" size={22} color="#fff" />}
+          <Text style={styles.createText}>Create Reel</Text>
         </TouchableOpacity>
       </View>
 
@@ -488,7 +463,7 @@ const styles = StyleSheet.create({
 
   video: {
     width: '100%',
-    height: Math.min(760, Math.round(Dimensions.get('window').height * 0.76)),
+    height: Math.max(620, Math.round(Dimensions.get('window').height * 0.90)),
     backgroundColor: '#000',
   },
 
