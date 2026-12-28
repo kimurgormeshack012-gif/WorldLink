@@ -418,7 +418,7 @@ export default function App() {
 
       <View style={styles.headerActions}>
         <TouchableOpacity
-          style={styles.headerButton}
+          style={[styles.headerButton, styles.buyDataHeaderButton]}
           onPress={() => navigate('Buy Data')}
         >
           <View style={styles.buyDataHeaderAction}><Ionicons name="cellular-outline" size={19} color="#55A5FF" /><Text style={styles.buyDataHeaderText}>BuyData</Text></View>
