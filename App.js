@@ -421,7 +421,7 @@ export default function App() {
           style={styles.headerButton}
           onPress={() => navigate('Buy Data')}
         >
-          <Ionicons name="cellular-outline" size={23} color="#55A5FF" />
+          <View style={styles.buyDataHeaderAction}><Ionicons name="cellular-outline" size={19} color="#55A5FF" /><Text style={styles.buyDataHeaderText}>BuyData</Text></View>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -517,11 +517,13 @@ export default function App() {
             style={[styles.navItem, active && styles.navItemActive]}
             onPress={() => navigate(item.name)}
           >
-            <Ionicons
-              name={active ? item.activeIcon : item.icon}
-              size={27}
-              color={active ? '#65A5FF' : C.white}
-            />
+            {item.name === 'Reels' ? (
+              <View style={[styles.reelsNavSquare, active && styles.reelsNavSquareActive]}>
+                <Ionicons name={active ? item.activeIcon : item.icon} size={24} color={active ? '#65A5FF' : C.white} />
+              </View>
+            ) : (
+              <Ionicons name={active ? item.activeIcon : item.icon} size={27} color={active ? '#65A5FF' : C.white} />
+            )}
           </TouchableOpacity>
         );
       })}
