@@ -426,13 +426,6 @@ export default function App() {
 
         <TouchableOpacity
           style={styles.headerButton}
-          onPress={() => navigate('Music')}
-        >
-          <Ionicons name="musical-notes-outline" size={23} color="#55A5FF" />
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.headerButton}
           onPress={() => navigate('Notifications')}
         >
           <Ionicons name="heart-outline" size={24} color={C.white} />
@@ -1008,18 +1001,29 @@ const styles = StyleSheet.create({
   },
 
   bottomNav: {
-    height: 65,
-    backgroundColor: C.surface,
-    borderTopWidth: 1,
-    borderTopColor: C.border,
+    height: 62,
+    marginHorizontal: 16,
+    marginBottom: 9,
+    paddingHorizontal: 7,
+    backgroundColor: '#17191F',
+    borderWidth: 1,
+    borderColor: '#292C33',
+    borderRadius: 34,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-around',
+    shadowColor: '#000000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.28,
+    shadowRadius: 12,
+    elevation: 12,
   },
 
   navItem: {
     flex: 1,
-    height: '100%',
+    height: 50,
+    marginHorizontal: 3,
+    borderRadius: 26,
     alignItems: 'center',
     justifyContent: 'center',
   },
