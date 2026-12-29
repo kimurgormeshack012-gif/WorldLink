@@ -126,11 +126,11 @@ jobs:
               "libagora_face_detection_extension.so",
           ]
           excludes = "".join(
-              f'        exclude "lib/arm64-v8a/{name}"\\n' for name in extensions
+              f'        exclude "lib/arm64-v8a/{name}"\n' for name in extensions
           )
           if "libagora_lip_sync_extension.so" not in content:
               content = content.replace(
-                  packaging_marker, packaging_marker + "\\n" + excludes, 1
+                  packaging_marker, packaging_marker + "\n" + excludes, 1
               )
 
           path.write_text(content)
@@ -211,7 +211,7 @@ jobs:
           if "signingConfig" not in release_block:
               content = (
                   content[:release_end]
-                  + "\\n            signingConfig signingConfigs.release\\n        "
+                  + "\n            signingConfig signingConfigs.release\n        "
                   + content[release_end:]
               )
 
