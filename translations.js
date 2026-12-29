@@ -1,3 +1,6 @@
+import React from 'react';
+import { Text as RNText, TextInput as RNTextInput } from 'react-native';
+
 export const translations = {
   'en-US': {home:'Home', reels:'Reels', messages:'Messages', discover:'Discover', profile:'Profile', chooseLanguage:'Choose your language', languageHelp:'Select the language you want to use as you continue setting up WorldLink.', continue:'Continue', connect:'CONNECT BEYOND BORDERS', offline:'You are offline', connectInternet:'Connect to the internet to continue using WorldLink.', tryAgain:'Try again', connecting:'Connecting to WorldLink...', login:'LOG IN', createAccount:'CREATE ACCOUNT', email:'Email address', password:'Password', newUser:'New to WorldLink? Create account', existingUser:'Already registered? Log in', welcome:'Welcome to WorldLink', languageSaved:'Language saved', languageSavedText:'Your language preference has been saved.'},
   'en-GB': {home:'Home', reels:'Reels', messages:'Messages', discover:'Discover', profile:'Profile', chooseLanguage:'Choose your language', languageHelp:'Select the language you want to use as you continue setting up WorldLink.', continue:'Continue', connect:'CONNECT BEYOND BORDERS', offline:'You are offline', connectInternet:'Connect to the internet to continue using WorldLink.', tryAgain:'Try again', connecting:'Connecting to WorldLink...', login:'LOG IN', createAccount:'CREATE ACCOUNT', email:'Email address', password:'Password', newUser:'New to WorldLink? Create account', existingUser:'Already registered? Log in', welcome:'Welcome to WorldLink', languageSaved:'Language saved', languageSavedText:'Your language preference has been saved.'},
@@ -54,7 +57,6 @@ export const translateText = (value, language = activeScreenLanguage) => {
   return screenWords[language]?.[value] ?? value;
 };
 export const useScreenTranslation = () => {
-  const React = require('react');
   const [language, setLanguage] = React.useState(activeScreenLanguage);
   React.useEffect(() => {
     const listener = next => setLanguage(next);
@@ -70,14 +72,9 @@ export const LocalizedText = ({ children, ...props }) => {
     : Array.isArray(children)
       ? children.map(child => typeof child === 'string' ? t(child) : child)
       : children;
-  return require('react-native').Text ? ReactText({ children: translated, ...props }) : null;
-};
-const ReactText = ({ children, ...props }) => {
-  const RN = require('react-native');
-  return <RN.Text {...props}>{children}</RN.Text>;
+  return <RNText {...props}>{translated}</RNText>;
 };
 export const LocalizedTextInput = ({ placeholder, ...props }) => {
   const t = useScreenTranslation();
-  const RN = require('react-native');
-  return <RN.TextInput {...props} placeholder={typeof placeholder === 'string' ? t(placeholder) : placeholder} />;
+  return <RNTextInput {...props} placeholder={typeof placeholder === 'string' ? t(placeholder) : placeholder} />;
 };
