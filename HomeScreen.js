@@ -170,6 +170,8 @@ export default function HomeScreen({ navigation }) {
   const [postMenuVisible, setPostMenuVisible] = useState(false);
   const [menuPost, setMenuPost] = useState(null);
   const [storyViewerVisible, setStoryViewerVisible] = useState(false);
+  const [storyOptionsVisible, setStoryOptionsVisible] = useState(false);
+  const [mutedStoryUserIds, setMutedStoryUserIds] = useState([]);
   const [selectedStory, setSelectedStory] = useState(null);
 
 
@@ -252,14 +254,14 @@ export default function HomeScreen({ navigation }) {
       setMyStory(own || null);
 
       setStories(
-        storyGroups.filter((group) => group.userId !== userId)
+        storyGroups.filter((group) => group.userId !== userId && !mutedStoryUserIds.includes(group.userId))
       );
     } catch (error) {
       console.log('Stories loading error:', error.message);
     } finally {
       setStoriesLoading(false);
     }
-  }, []);
+  }, [mutedStoryUserIds]);
 
   const loadHome = useCallback(async () => {
     try {
@@ -787,47 +789,45 @@ export default function HomeScreen({ navigation }) {
   // Open stories directly over the Home feed; the legacy Stories route stays empty.
   const openStory = (group, story) => {
     if (!story) return;
-    setSelectedStory({ ...story, storyOwnerName: group?.name || 'WorldLink Member' });
+    setSelectedStory({
+      ...story,
+      storyOwnerName: group?.name || 'WorldLink Member',
+      storyOwnerAvatar: group?.avatar || null,
+      storyOwnerId: group?.userId || story.user_id,
+    });
+    setStoryOptionsVisible(false);
     setStoryViewerVisible(true);
   };
 
   const openStoryOptions = () => {
-    if (!selectedStory) return;
-    Alert.alert('Story options', 'Choose an action for this story.', [
-      {
-        text: "Why you're seeing this story",
-        onPress: () => Alert.alert(
-          "Why you're seeing this story",
-          'This story is shared by a WorldLink member and appears in the stories rail so you can discover recent moments from the community.'
-        ),
-      },
-      {
-        text: 'Report story',
-        style: 'destructive',
-        onPress: () => Alert.alert('Report this story?', 'Send this story to WorldLink for review.', [
-          { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Report',
-            style: 'destructive',
-            onPress: async () => {
-              try {
-                const { error } = await supabase.from('worldlink_story_reports').insert({
-                  reporter_id: currentUserId,
-                  story_id: selectedStory.id,
-                  reported_user_id: selectedStory.user_id,
-                  reason: 'inappropriate',
-                });
-                if (error) throw error;
-                Alert.alert('Report submitted', 'WorldLink has received this story report.');
-              } catch (error) {
-                Alert.alert('Report failed', error.message || 'Please try again.');
-              }
-            },
-          },
-        ]),
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
+    if (selectedStory) setStoryOptionsVisible(true);
+  };
+
+  const reportSelectedStory = async () => {
+    if (!selectedStory?.id || !currentUserId) return;
+    setStoryOptionsVisible(false);
+    try {
+      const { error } = await supabase.from('worldlink_story_reports').insert({
+        reporter_id: currentUserId,
+        story_id: selectedStory.id,
+        reported_user_id: selectedStory.storyOwnerId || selectedStory.user_id,
+        reason: 'inappropriate',
+      });
+      if (error) throw error;
+      Alert.alert('Report submitted', 'WorldLink has received this story report.');
+    } catch (error) {
+      Alert.alert('Report failed', error.message || 'Please try again.');
+    }
+  };
+
+  const muteSelectedStory = () => {
+    const mutedId = selectedStory?.storyOwnerId || selectedStory?.user_id;
+    if (!mutedId) return;
+    setMutedStoryUserIds(previous => previous.includes(mutedId) ? previous : [...previous, mutedId]);
+    setStories(previous => previous.filter(group => group.userId !== mutedId));
+    setStoryOptionsVisible(false);
+    setStoryViewerVisible(false);
+    Alert.alert('Story muted', 'You will no longer see this member’s stories in this session.');
   };
 
   const openMyStory = () => {
@@ -1536,24 +1536,66 @@ export default function HomeScreen({ navigation }) {
           ) : selectedStory?.media_url ? (
             <Image source={{ uri: selectedStory.media_url }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
           ) : null}
+          <View style={styles.storyProgressTrack}>
+            <View style={styles.storyProgressFill} />
+          </View>
           {!!selectedStory?.caption && (
             <View style={{ position: 'absolute', bottom: 48, left: 20, right: 20 }}>
               <Text style={{ color: '#fff', textAlign: 'center', fontSize: 16, fontWeight: '600' }}>{selectedStory.caption}</Text>
             </View>
           )}
-          <View style={{ position: 'absolute', top: Platform.OS === 'android' ? 42 : 58, left: 16, right: 16, flexDirection: 'row', alignItems: 'center' }}>
+          <View style={styles.storyViewerHeader}>
+            <View style={styles.storyHeaderAvatar}>
+              {selectedStory?.storyOwnerAvatar ? (
+                <Image source={{ uri: selectedStory.storyOwnerAvatar }} style={{ width: 42, height: 42, borderRadius: 21 }} />
+              ) : (
+                <Ionicons name="person" size={22} color="#fff" />
+              )}
+            </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{selectedStory?.storyOwnerName || 'WorldLink Member'}</Text>
-              <Text style={{ color: '#ddd', fontSize: 11, marginTop: 3 }}>WorldLink story</Text>
+              <Text style={styles.storyHeaderName}>{selectedStory?.storyOwnerName || 'WorldLink Member'}</Text>
+              <Text style={styles.storyHeaderTime}>{selectedStory?.created_at ? timeAgo(selectedStory.created_at) : 'WorldLink story'}</Text>
             </View>
             <TouchableOpacity onPress={openStoryOptions} style={{ padding: 10 }}>
-              <Ionicons name="ellipsis-horizontal" size={25} color="#fff" />
+              <View style={styles.postMenuTwoLines}>
+                <View style={styles.postMenuLine} />
+                <View style={[styles.postMenuLine, styles.postMenuLineShort]} />
+              </View>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => setStoryViewerVisible(false)} style={{ padding: 10 }}>
-              <Ionicons name="close" size={27} color="#fff" />
+            <TouchableOpacity onPress={() => setStoryViewerVisible(false)} style={{ padding: 8 }}>
+              <Ionicons name="close" size={25} color="#fff" />
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      <Modal
+        visible={storyOptionsVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setStoryOptionsVisible(false)}
+        statusBarTranslucent
+      >
+        <TouchableOpacity
+          activeOpacity={1}
+          style={styles.storyOptionsBackdrop}
+          onPress={() => setStoryOptionsVisible(false)}
+        >
+          <TouchableOpacity activeOpacity={1} style={styles.storyOptionsSheet} onPress={() => {}}>
+            <View style={styles.storyOptionsHandle} />
+            <Text style={styles.storyOptionsTitle}>About this story</Text>
+            <View style={styles.storyOptionsCard}>
+              <TouchableOpacity style={styles.storyOptionRow} onPress={reportSelectedStory}>
+                <Ionicons name="alert-circle-outline" size={34} color="#F5F7FA" />
+                <Text style={styles.storyOptionText}>Report</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.storyOptionRow} onPress={muteSelectedStory}>
+                <Ionicons name="notifications-off-outline" size={34} color="#F5F7FA" />
+                <Text style={styles.storyOptionText}>Mute</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </TouchableOpacity>
       </Modal>
     </View>
   );
@@ -2147,6 +2189,95 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     fontSize: 11,
     marginTop: 6,
+  },
+
+  storyProgressTrack: {
+    position: 'absolute',
+    top: Platform.OS === 'android' ? 12 : 28,
+    left: 10,
+    right: 10,
+    height: 3,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.38)',
+    overflow: 'hidden',
+  },
+  storyProgressFill: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: '#FFFFFF',
+  },
+  storyViewerHeader: {
+    position: 'absolute',
+    top: Platform.OS === 'android' ? 28 : 44,
+    left: 14,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  storyHeaderAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: '#353535',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  storyHeaderName: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  storyHeaderTime: {
+    color: '#D4D4D4',
+    fontSize: 12,
+    marginTop: 3,
+  },
+  storyOptionsBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
+  storyOptionsSheet: {
+    minHeight: 390,
+    backgroundColor: '#181B1E',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: Platform.OS === 'ios' ? 30 : 24,
+  },
+  storyOptionsHandle: {
+    alignSelf: 'center',
+    width: 38,
+    height: 4,
+    borderRadius: 3,
+    backgroundColor: '#A4A8AD',
+    marginBottom: 44,
+  },
+  storyOptionsTitle: {
+    color: '#FFFFFF',
+    fontSize: 19,
+    fontWeight: '800',
+    marginBottom: 28,
+  },
+  storyOptionsCard: {
+    backgroundColor: '#292E34',
+    borderRadius: 26,
+    paddingHorizontal: 22,
+    paddingVertical: 12,
+  },
+  storyOptionRow: {
+    minHeight: 88,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 26,
+  },
+  storyOptionText: {
+    color: '#F4F5F6',
+    fontSize: 16,
+    fontWeight: '600',
   },
 
   modalBackdrop: {
