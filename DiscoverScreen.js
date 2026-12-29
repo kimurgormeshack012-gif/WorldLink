@@ -1,8 +1,8 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import {
   View,
-  Text,
-  TextInput,
+  Text as NativeText,
+  TextInput as NativeTextInput,
   TouchableOpacity,
   FlatList,
   ScrollView,
@@ -13,6 +13,7 @@ import {
   Image,
   Dimensions,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
