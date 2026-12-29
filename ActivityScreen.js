@@ -2,10 +2,10 @@ import React, { useEffect, useState, useCallback } from 'react';
 import {
   SafeAreaView,
   View,
-  Text,
+  Text as NativeText,
   TouchableOpacity,
   ScrollView,
-  TextInput,
+  TextInput as NativeTextInput,
   Image,
   StyleSheet,
   StatusBar,
@@ -14,6 +14,7 @@ import {
   Modal,
   RefreshControl,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
