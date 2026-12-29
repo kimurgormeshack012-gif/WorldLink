@@ -126,10 +126,25 @@ export default function App() {
   // ----------------------------------
 
   useEffect(() => {
+    const connectivityTimer = setInterval(async () => {
+      try {
+        await fetch('https://tsserwonobwoolkfqhxl.supabase.co/auth/v1/health');
+        // Keep the current screen stable after reconnection; the splash offers a retry.
+      } catch {
+        setOffline(true);
+        setScreen('Splash');
+      }
+    }, 12000);
+    return () => clearInterval(connectivityTimer);
+  }, []);
+
+  useEffect(() => {
     let mounted = true;
 
     const initializeAuth = async () => {
       try {
+        // Check actual connectivity because getSession can succeed from local storage while offline.
+        await fetch('https://tsserwonobwoolkfqhxl.supabase.co/auth/v1/health');
         const { data, error } = await supabase.auth.getSession();
 
         if (error) throw error;
