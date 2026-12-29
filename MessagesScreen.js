@@ -16,6 +16,7 @@ import {
   Alert,
   RefreshControl,
   Modal,
+  PanResponder,
 } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
@@ -57,6 +58,20 @@ export default function MessagesScreen({ currentUserId, navigation }) {
   const [headerProfile, setHeaderProfile] = useState(null);
   const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [messageText, setMessageText] = useState('');
+  const [activeMessage, setActiveMessage] = useState(null);
+  const [conversationMenu, setConversationMenu] = useState(null);
+  const [replyTarget, setReplyTarget] = useState(null);
+  const sheetDragY = useRef(0);
+  const sheetPanResponder = useRef(PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 7,
+    onPanResponderMove: (_, gesture) => { sheetDragY.current = Math.max(0, gesture.dy); },
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy > 85 || gesture.vy > 0.8) {
+        setActiveMessage(null); setConversationMenu(null);
+      }
+      sheetDragY.current = 0;
+    },
+  })).current;
 
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
@@ -260,7 +275,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
 
     const { data, error } = await supabase
       .from('messages')
-      .select('id, conversation_id, sender_id, content, created_at, media_path, media_type, mime_type')
+      .select('id, conversation_id, sender_id, content, created_at, media_path, media_type, mime_type, reply_to_message_id')
       .eq('conversation_id', conversationId)
       .order('created_at', { ascending: true });
 
@@ -275,7 +290,18 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       if (signedError) return message;
       return { ...message, mediaUrl: signed.signedUrl };
     }));
-    setMessages(withMediaUrls);
+    const messageIds = (withMediaUrls || []).map(message => message.id);
+    let reactionRows = [];
+    if (messageIds.length) {
+      const { data: reactions, error: reactionError } = await supabase.from('message_reactions')
+        .select('id, message_id, user_id, emoji').in('message_id', messageIds);
+      if (reactionError) console.warn('Message reactions could not be loaded:', reactionError.message);
+      reactionRows = reactions || [];
+    }
+    setMessages((withMediaUrls || []).map(message => ({
+      ...message,
+      reactions: reactionRows.filter(reaction => reaction.message_id === message.id),
+    })));
 
     setTimeout(() => {
       listRef.current?.scrollToEnd({ animated: true });
@@ -401,13 +427,15 @@ export default function MessagesScreen({ currentUserId, navigation }) {
           conversation_id: selectedConversation.id,
           sender_id: currentUserId,
           content,
+          reply_to_message_id: replyTarget?.id || null,
         })
-        .select('id, conversation_id, sender_id, content, created_at')
+        .select('id, conversation_id, sender_id, content, created_at, reply_to_message_id')
         .single();
 
       if (error) throw error;
 
       setMessageText('');
+      setReplyTarget(null);
 
       setMessages(previous => {
         if (previous.some(item => item.id === data.id)) {
@@ -810,6 +838,57 @@ export default function MessagesScreen({ currentUserId, navigation }) {
     );
   };
 
+  const reactToMessage = async (message, emoji) => {
+    if (!message?.id) return;
+    try {
+      const existing = (message.reactions || []).find(reaction => reaction.user_id === currentUserId);
+      if (existing?.emoji === emoji) {
+        const { error } = await supabase.from('message_reactions').delete().eq('id', existing.id).eq('user_id', currentUserId);
+        if (error) throw error;
+      } else if (existing) {
+        const { error } = await supabase.from('message_reactions').update({ emoji }).eq('id', existing.id).eq('user_id', currentUserId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from('message_reactions').insert({ message_id: message.id, user_id: currentUserId, emoji });
+        if (error) throw error;
+      }
+      setActiveMessage(null);
+      await loadMessages(selectedConversation?.id);
+    } catch (error) {
+      Alert.alert('Reaction not saved', error.message || 'Please try again.');
+    }
+  };
+
+  const unsendMessage = async (message) => {
+    if (!message || message.sender_id !== currentUserId) return;
+    Alert.alert('Unsend message?', 'This removes your message from the conversation for everyone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Unsend', style: 'destructive', onPress: async () => {
+        try {
+          const { error } = await supabase.from('messages').delete()
+            .eq('id', message.id).eq('sender_id', currentUserId);
+          if (error) throw error;
+          setActiveMessage(null);
+          await loadMessages(selectedConversation?.id);
+          await loadConversations();
+        } catch (error) {
+          Alert.alert('Could not unsend', error.message || 'Please try again.');
+        }
+      }},
+    ]);
+  };
+
+  const copyMessage = async (message) => {
+    if (!message?.content) return;
+    try {
+      const Clipboard = require('expo-clipboard');
+      await Clipboard.setStringAsync(message.content);
+      setActiveMessage(null);
+    } catch (_) {
+      Alert.alert('Copy unavailable', 'Clipboard access is not available in this build.');
+    }
+  };
+
   const refresh = async () => {
     setRefreshing(true);
     await Promise.all([loadConversations(), loadSocialHeader()]);
@@ -971,12 +1050,20 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                       mine ? styles.myRow : styles.theirRow,
                     ]}
                   >
-                    <View
+                    <TouchableOpacity
+                      activeOpacity={0.9}
+                      delayLongPress={380}
+                      onLongPress={() => setActiveMessage(item)}
                       style={[
                         styles.bubble,
                         mine ? [styles.myBubble, { backgroundColor: bubbleTheme }] : styles.theirBubble,
                       ]}
                     >
+                      {item.reply_to_message_id && messages.find(message => message.id === item.reply_to_message_id) ? (
+                        <View style={{ backgroundColor: 'rgba(0,0,0,0.18)', borderLeftWidth: 3, borderLeftColor: '#9EBBFF', padding: 7, borderRadius: 7, marginBottom: 7 }}>
+                          <Text style={{ color: '#D7DDF0', fontSize: 11 }} numberOfLines={1}>Replying to {messages.find(message => message.id === item.reply_to_message_id)?.content}</Text>
+                        </View>
+                      ) : null}
                       {item.media_type === 'image' && item.mediaUrl ? (
                         <Image source={{ uri: item.mediaUrl }} style={styles.messageImage} resizeMode="cover" />
                       ) : item.media_type === 'audio' ? (
@@ -991,13 +1078,31 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                       <Text style={styles.timeText}>
                         {formatTime(item.created_at)}
                       </Text>
-                    </View>
+                      {(item.reactions || []).length > 0 && (
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 5, gap: 4 }}>
+                          {[...new Set(item.reactions.map(reaction => reaction.emoji))].map(emoji => (
+                            <View key={emoji} style={{ backgroundColor: '#27334B', borderRadius: 12, paddingHorizontal: 7, paddingVertical: 3 }}>
+                              <Text style={{ color: '#fff', fontSize: 12 }}>{emoji} {item.reactions.filter(reaction => reaction.emoji === emoji).length}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      )}
+                    </TouchableOpacity>
                   </View>
                   </>
                 );
               }}
             />
 
+            {replyTarget && (
+              <View style={{ marginHorizontal: 12, padding: 9, borderLeftWidth: 3, borderLeftColor: '#8B7CFF', backgroundColor: '#1B2438', borderRadius: 8, flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#AEBBDA', fontSize: 11 }}>Replying to {replyTarget.sender_id === currentUserId ? 'yourself' : (selectedConversation.displayName || 'member')}</Text>
+                  <Text style={{ color: '#fff', fontSize: 13 }} numberOfLines={1}>{replyTarget.content || 'Attachment'}</Text>
+                </View>
+                <TouchableOpacity onPress={() => setReplyTarget(null)}><Ionicons name="close-circle" size={21} color="#AEBBDA" /></TouchableOpacity>
+              </View>
+            )}
             <View style={styles.inputContainer}>
               {uploadingMedia && <ActivityIndicator color="#8b6cff" style={{ marginRight: 6 }} />}
               <TouchableOpacity style={styles.composerCamera} onPress={takePhoto} disabled={uploadingMedia}>
@@ -1167,8 +1272,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                     setSelectedConversation(item);
                     loadMessages(item.id);
                   }}
-                  onLongPress={() => removeConversationFromInbox(item)}
-                  delayLongPress={450}
+                  onLongPress={() => setConversationMenu(item)}
+                  delayLongPress={400}
                 >
                   <AvatarWithStatus uri={item.avatarUrl} label={item.displayName || item.username} size={54} online={isUserOnline(item.otherUserId)} />
 
@@ -1199,6 +1304,41 @@ export default function MessagesScreen({ currentUserId, navigation }) {
             onEnd={endCall}
           />
         )}
+
+        <Modal visible={!!activeMessage} transparent animationType="slide" onRequestClose={() => setActiveMessage(null)}>
+          <TouchableOpacity activeOpacity={1} onPress={() => setActiveMessage(null)} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.58)' }}>
+            <TouchableOpacity activeOpacity={1} style={{ backgroundColor: '#111A2B', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 28 }} {...sheetPanResponder.panHandlers}>
+              <View style={{ alignSelf: 'center', width: 42, height: 5, borderRadius: 4, backgroundColor: '#74809A', marginBottom: 17 }} />
+              <Text style={{ color: '#AAB6D0', fontSize: 12, marginBottom: 12 }}>React to this message</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 }}>
+                {['❤️','😂','😮','😢','👍','🔥'].map(emoji => <TouchableOpacity key={emoji} onPress={() => reactToMessage(activeMessage, emoji)} style={{ padding: 7 }}><Text style={{ fontSize: 27 }}>{emoji}</Text></TouchableOpacity>)}
+              </View>
+              {[
+                { label: 'Reply', icon: 'return-down-back', action: () => { setReplyTarget(activeMessage); setActiveMessage(null); } },
+                { label: 'Copy', icon: 'copy-outline', action: () => copyMessage(activeMessage) },
+                ...(activeMessage?.sender_id === currentUserId ? [{ label: 'Unsend', icon: 'trash-outline', danger: true, action: () => unsendMessage(activeMessage) }] : []),
+              ].map(option => (
+                <TouchableOpacity key={option.label} onPress={option.action} style={{ minHeight: 51, flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: 1, borderTopColor: '#26334A' }}>
+                  <Ionicons name={option.icon} size={21} color={option.danger ? '#FF6B78' : '#fff'} />
+                  <Text style={{ color: option.danger ? '#FF6B78' : '#fff', fontSize: 15, fontWeight: '600' }}>{option.label}</Text>
+                </TouchableOpacity>
+              ))}
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
+
+        <Modal visible={!!conversationMenu} transparent animationType="slide" onRequestClose={() => setConversationMenu(null)}>
+          <TouchableOpacity activeOpacity={1} onPress={() => setConversationMenu(null)} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.58)' }}>
+            <TouchableOpacity activeOpacity={1} style={{ backgroundColor: '#111A2B', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 28 }} {...sheetPanResponder.panHandlers}>
+              <View style={{ alignSelf: 'center', width: 42, height: 5, borderRadius: 4, backgroundColor: '#74809A', marginBottom: 17 }} />
+              <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginBottom: 12 }}>{conversationMenu?.displayName || conversationMenu?.username || 'Conversation'}</Text>
+              <TouchableOpacity onPress={() => { const target = conversationMenu; setConversationMenu(null); removeConversationFromInbox(target); }} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 13, borderTopWidth: 1, borderTopColor: '#26334A' }}>
+                <Ionicons name="trash-outline" size={22} color="#FF6B78" />
+                <Text style={{ color: '#FF6B78', fontSize: 15, fontWeight: '700' }}>Remove conversation</Text>
+              </TouchableOpacity>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
 
         <Modal visible={groupStartVisible} animationType="slide" onRequestClose={() => setGroupStartVisible(false)}>
           <View style={{ flex: 1, backgroundColor: '#080D20', paddingTop: 18 }}>
