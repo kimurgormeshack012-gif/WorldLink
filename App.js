@@ -174,6 +174,8 @@ export default function App() {
 
     const initializeAuth = async () => {
       try {
+        const savedLanguage = await SecureStore.getItemAsync('worldlink_language');
+        if (savedLanguage) setSelectedLanguage(savedLanguage);
         // Check actual connectivity because getSession can succeed from local storage while offline.
         await fetch('https://tsserwonobwoolkfqhxl.supabase.co/auth/v1/health');
         const { data, error } = await supabase.auth.getSession();
