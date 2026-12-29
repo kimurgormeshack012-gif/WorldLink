@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { translate } from './translations';
+import { translate, setTranslationLanguage } from './translations';
 
 
 import {
@@ -85,6 +85,7 @@ export default function App() {
   const [onboardingPinBusy, setOnboardingPinBusy] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en-US');
   const t = key => translate(selectedLanguage, key);
+  useEffect(() => { setTranslationLanguage(selectedLanguage); }, [selectedLanguage]);
   const [contentRulesAccepted, setContentRulesAccepted] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [errorDialog, setErrorDialog] = useState({ visible: false, title: '', message: '' });
