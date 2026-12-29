@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
-  Text,
+  Text as NativeText,
   Dimensions,
   ScrollView,
   TouchableOpacity,
@@ -11,13 +11,14 @@ import {
   ActivityIndicator,
   RefreshControl,
   Image,
-  TextInput,
+  TextInput as NativeTextInput,
   Modal,
   Alert,
   Share,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
