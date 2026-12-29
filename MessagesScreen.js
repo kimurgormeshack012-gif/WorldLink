@@ -1091,57 +1091,47 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                 <View>
                   <View style={styles.socialSection}>
                     <View style={styles.socialSectionHeading}>
-                      <Text style={styles.sectionTitle}>Notes</Text>
-                      <TouchableOpacity onPress={() => navigation?.navigate?.('Notes')}>
-                        <Text style={styles.socialSeeAll}>Share a note</Text>
-                      </TouchableOpacity>
-                    </View>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.socialRail}>
-                      <TouchableOpacity style={styles.noteRailItem} onPress={() => navigation?.navigate?.('Notes')}>
-                        <View style={styles.noteBubble}>
-                          <Text style={styles.noteBubbleText} numberOfLines={2}>
-                            {headerNotes.find(note => note.user_id === currentUserId)?.content || 'Share a note'}
-                          </Text>
-                        </View>
-                        <View style={styles.noteAvatarWrap}>
-                          <Avatar uri={headerProfile?.avatar_url} label={headerProfile?.display_name || headerProfile?.username || 'You'} size={54} />
-                          <View style={styles.noteAddBadge}><Ionicons name="add" size={13} color="#fff" /></View>
-                        </View>
-                        <Text style={styles.socialName}>Your note</Text>
-                      </TouchableOpacity>
-                      {headerNotes.filter(note => note.user_id !== currentUserId).map(note => (
-                        <TouchableOpacity key={note.id} style={styles.noteRailItem} onPress={() => navigation?.navigate?.('Notes')}>
-                          <View style={styles.noteBubble}><Text style={styles.noteBubbleText} numberOfLines={2}>{note.content}</Text></View>
-                          <Avatar uri={note.profile?.avatar_url} label={note.profile?.display_name || note.profile?.username || 'Member'} size={54} />
-                          <Text style={styles.socialName} numberOfLines={1}>{note.profile?.username || note.profile?.display_name || 'Member'}</Text>
-                        </TouchableOpacity>
-                      ))}
-                    </ScrollView>
-                  </View>
-
-                  <View style={styles.socialSection}>
-                    <View style={styles.socialSectionHeading}>
-                      <Text style={styles.sectionTitle}>Stories</Text>
+                      <Text style={styles.sectionTitle}>Stories & notes</Text>
                       <TouchableOpacity onPress={() => navigation?.navigate?.('Stories')}>
                         <Text style={styles.socialSeeAll}>See all</Text>
                       </TouchableOpacity>
                     </View>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.socialRail}>
-                      <TouchableOpacity style={styles.storyRailItem} onPress={() => navigation?.navigate?.('Stories')}>
-                        <View style={styles.storyRing}>
-                          <Avatar uri={headerProfile?.avatar_url} label={headerProfile?.display_name || headerProfile?.username || 'You'} size={58} />
-                          <View style={styles.storyAddBadge}><Ionicons name="add" size={17} color="#fff" /></View>
-                        </View>
-                        <Text style={styles.socialName}>Your story</Text>
-                      </TouchableOpacity>
-                      {headerStories.filter(story => story.user_id !== currentUserId).map(story => (
-                        <TouchableOpacity key={story.user_id} style={styles.storyRailItem} onPress={() => navigation?.navigate?.('Stories')}>
-                          <View style={styles.storyRing}>
-                            <Avatar uri={story.profile?.avatar_url || story.media_url} label={story.profile?.display_name || story.profile?.username || 'Member'} size={58} />
-                          </View>
-                          <Text style={styles.socialName} numberOfLines={1}>{story.profile?.username || story.profile?.display_name || 'Member'}</Text>
-                        </TouchableOpacity>
-                      ))}
+                      {(() => {
+                        const people = new Map();
+                        people.set(currentUserId, {
+                          user_id: currentUserId,
+                          profile: headerProfile || {},
+                          note: headerNotes.find(note => note.user_id === currentUserId) || null,
+                          story: headerStories.find(story => story.user_id === currentUserId) || null,
+                        });
+                        headerNotes.filter(note => note.user_id !== currentUserId).forEach(note => {
+                          const person = people.get(note.user_id) || { user_id: note.user_id, profile: note.profile || {}, note: null, story: null };
+                          person.note = note;
+                          person.profile = note.profile || person.profile;
+                          people.set(note.user_id, person);
+                        });
+                        headerStories.filter(story => story.user_id !== currentUserId).forEach(story => {
+                          const person = people.get(story.user_id) || { user_id: story.user_id, profile: story.profile || {}, note: null, story: null };
+                          person.story = story;
+                          person.profile = story.profile || person.profile;
+                          people.set(story.user_id, person);
+                        });
+                        return [...people.values()].map(person => (
+                          <TouchableOpacity key={person.user_id} style={styles.storyRailItem} onPress={() => person.note && !person.story ? navigation?.navigate?.('Notes') : navigation?.navigate?.('Stories')}>
+                            <View style={[styles.storyRing, { borderColor: person.story ? '#D62976' : '#44506B', borderWidth: person.story ? 2.5 : 1.5, padding: 3 }]}>
+                              <Avatar uri={person.profile?.avatar_url} label={person.profile?.display_name || person.profile?.username || (person.user_id === currentUserId ? 'You' : 'Member')} size={56} />
+                              {person.user_id === currentUserId && <View style={styles.storyAddBadge}><Ionicons name="add" size={16} color="#fff" /></View>}
+                            </View>
+                            {person.note?.content ? (
+                              <View style={{ position: 'absolute', top: -3, left: 2, maxWidth: 72, backgroundColor: '#F0F0F0', borderRadius: 12, paddingHorizontal: 6, paddingVertical: 4, zIndex: 2 }}>
+                                <Text numberOfLines={2} style={{ color: '#202020', fontSize: 9, textAlign: 'center' }}>{person.note.content}</Text>
+                              </View>
+                            ) : null}
+                            <Text style={styles.socialName} numberOfLines={1}>{person.user_id === currentUserId ? 'Your story & note' : (person.profile?.username || person.profile?.display_name || 'Member')}</Text>
+                          </TouchableOpacity>
+                        ));
+                      })()}
                     </ScrollView>
                   </View>
                   <Text style={styles.sectionTitle}>Messages</Text>
