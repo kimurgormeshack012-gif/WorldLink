@@ -2,9 +2,9 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
   View,
-  Text,
+  Text as NativeText,
   Image,
-  TextInput,
+  TextInput as NativeTextInput,
   TouchableOpacity,
   FlatList,
   ScrollView,
@@ -17,6 +17,7 @@ import {
   RefreshControl,
   Modal,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
