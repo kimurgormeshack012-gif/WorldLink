@@ -663,14 +663,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
     const requested = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
     if (type === 'video') requested.push(PermissionsAndroid.PERMISSIONS.CAMERA);
     try {
-      const result = await PermissionsAndroid.requestMultiple(requested, {
-        title: type === 'video' ? 'WorldLink video call permissions' : 'WorldLink microphone permission',
-        message: type === 'video'
-          ? 'WorldLink needs your microphone and camera to make this video call. You can choose an available Android permission option or deny access.'
-          : 'WorldLink needs your microphone to make this voice call. You can choose an available Android permission option or deny access.',
-        buttonPositive: 'Continue',
-        buttonNegative: 'Cancel',
-      });
+      const result = await PermissionsAndroid.requestMultiple(requested);
       const denied = requested.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
       if (denied) {
         Alert.alert('Permission needed', type === 'video'
