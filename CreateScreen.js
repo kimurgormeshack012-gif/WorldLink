@@ -57,6 +57,7 @@ export default function CreateScreen({
 
   const [uploading, setUploading] = useState(false);
   const [location, setLocation] = useState('');
+  const [liveAudience, setLiveAudience] = useState('Followers');
 
   const audioPlayer = useAudioPlayer(null);
 
@@ -613,45 +614,75 @@ export default function CreateScreen({
     );
   };
 
-  // LIVE SCREEN
-
+  // FULL-SCREEN LIVE CREATION UI
   if (type === 'Live') {
     return (
-      <ScrollView style={styles.container}>
-        <StatusBar barStyle="light-content" />
-
-        <Text style={styles.heading}>Go Live</Text>
-
-        <View style={styles.liveCard}>
-          <Ionicons
-            name="radio-outline"
-            size={65}
-            color="#FF5252"
-          />
-
-          <Text style={styles.liveTitle}>
-            Start a live broadcast
-          </Text>
-
-          <Text style={styles.description}>
-            Connect with your audience through live video.
-          </Text>
-
-          <TouchableOpacity
-            style={styles.publishButton}
-            onPress={() =>
-              Alert.alert(
-                'Live streaming setup',
-                'A streaming provider must be connected before broadcasting can begin.'
-              )
-            }
-          >
-            <Text style={styles.publishText}>
-              Live streaming setup
-            </Text>
+      <View style={styles.liveStudio}>
+        <StatusBar barStyle="light-content" backgroundColor="#050507" />
+        <View style={styles.liveTopBar}>
+          <TouchableOpacity onPress={() => navigation?.goBack()} style={styles.liveTopButton} accessibilityLabel="Close live studio">
+            <Ionicons name="close" size={35} color="#FFFFFF" />
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => Alert.alert('Live settings', 'Camera and broadcast settings will be available when live streaming is connected.')} style={styles.liveTopButton} accessibilityLabel="Live settings">
+            <Ionicons name="settings" size={32} color="#FFFFFF" />
           </TouchableOpacity>
         </View>
-      </ScrollView>
+
+        <TouchableOpacity
+          style={styles.liveSideMenuButton}
+          onPress={() => Alert.alert('Live tools', 'Live effects, moderation and guest controls will appear here.')}
+          accessibilityLabel="Open live tools"
+        >
+          <Ionicons name="menu" size={34} color="#FFFFFF" />
+        </TouchableOpacity>
+
+        <View style={styles.liveBottomArea}>
+          <TouchableOpacity
+            style={styles.liveAudienceButton}
+            onPress={() => Alert.alert('Live audience', 'Choose who can view your live broadcast.', [
+              { text: 'Followers', onPress: () => setLiveAudience('Followers') },
+              { text: 'Everyone', onPress: () => setLiveAudience('Everyone') },
+              { text: 'Close friends', onPress: () => setLiveAudience('Close friends') },
+              { text: 'Cancel', style: 'cancel' },
+            ])}
+          >
+            <Ionicons name="people" size={23} color="#FFFFFF" />
+            <Text style={styles.liveAudienceText}>{liveAudience}</Text>
+            <Ionicons name="chevron-down" size={20} color="#FFFFFF" />
+          </TouchableOpacity>
+
+          <View style={styles.liveControlRow}>
+            <TouchableOpacity style={styles.liveEffectThumb} onPress={() => chooseMedia('image')}>
+              <Image source={{ uri: 'https://images.unsplash.com/photo-1490750967868-88aa4486c946?w=160&h=160&fit=crop' }} style={styles.liveEffectImage} />
+              <Text style={styles.liveEffectLabel}>Gallery</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.liveEffectThumb} onPress={() => Alert.alert('Effects', 'Camera effects will be available when camera preview is connected.')}>
+              <View style={[styles.liveEffectImage, styles.liveEffectPlaceholder]}><Ionicons name="sparkles" size={27} color="#FFFFFF" /></View>
+              <Text style={styles.liveEffectLabel}>Effects</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.liveStartButton} onPress={() => Alert.alert('Live streaming not connected', 'The Live screen design is ready, but a live video broadcasting provider must be connected before you can go live.') } accessibilityLabel="Start live broadcast">
+              <View style={styles.liveStartInner}><Ionicons name="radio" size={66} color="#080808" /></View>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.liveEffectThumb} onPress={() => Alert.alert('Effects', 'More camera effects will appear here.')}>
+              <View style={[styles.liveEffectImage, { backgroundColor: '#174C36' }]}><Ionicons name="leaf" size={26} color="#8DE7A9" /></View>
+              <Text style={styles.liveEffectLabel}>Nature</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.liveEffectThumb} onPress={() => Alert.alert('Effects', 'More camera effects will appear here.')}>
+              <View style={[styles.liveEffectImage, { backgroundColor: '#55545B' }]}><Ionicons name="color-filter" size={25} color="#FFFFFF" /></View>
+              <Text style={styles.liveEffectLabel}>Glow</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.liveModeRow}>
+            <Text style={styles.liveModeInactive}>POST</Text>
+            <Text style={styles.liveModeInactive}>REEL</Text>
+            <Text style={styles.liveModeActive}>LIVE</Text>
+            <TouchableOpacity style={styles.liveFlipButton} onPress={() => Alert.alert('Camera', 'Camera switching will be available when the live camera preview is connected.')} accessibilityLabel="Switch camera">
+              <Ionicons name="camera-reverse-outline" size={34} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
     );
   }
 
@@ -1239,6 +1270,25 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '900',
   },
+
+  liveStudio: { flex: 1, backgroundColor: '#050507', justifyContent: 'space-between' },
+  liveTopBar: { height: 78, paddingTop: 13, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  liveTopButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  liveSideMenuButton: { position: 'absolute', left: 26, top: '47%', width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  liveBottomArea: { paddingBottom: 26, paddingHorizontal: 18 },
+  liveAudienceButton: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9, marginBottom: 70, paddingHorizontal: 14, paddingVertical: 9 },
+  liveAudienceText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+  liveControlRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 62 },
+  liveEffectThumb: { width: 55, alignItems: 'center', justifyContent: 'center' },
+  liveEffectImage: { width: 48, height: 48, borderRadius: 25, borderWidth: 1.5, borderColor: '#33333A', alignItems: 'center', justifyContent: 'center' },
+  liveEffectPlaceholder: { backgroundColor: '#36313E' },
+  liveEffectLabel: { color: '#FFFFFF', fontSize: 9, marginTop: 5, fontWeight: '600' },
+  liveStartButton: { width: 128, height: 128, borderRadius: 64, borderWidth: 5, borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', backgroundColor: '#050507' },
+  liveStartInner: { width: 108, height: 108, borderRadius: 54, backgroundColor: '#F7F7F7', alignItems: 'center', justifyContent: 'center' },
+  liveModeRow: { height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 27, position: 'relative' },
+  liveModeInactive: { color: '#66666D', fontSize: 14, fontWeight: '800', letterSpacing: 2 },
+  liveModeActive: { color: '#FFFFFF', fontSize: 15, fontWeight: '900', letterSpacing: 2 },
+  liveFlipButton: { position: 'absolute', right: 0, width: 45, height: 45, alignItems: 'center', justifyContent: 'center' },
 
   liveCard: {
     margin: 18,
