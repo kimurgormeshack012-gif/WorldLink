@@ -105,7 +105,35 @@ jobs:
               if marker not in content:
                   raise SystemExit("Could not find packagingOptions block.")
               content = content.replace(marker, splits + marker, 1)
-              path.write_text(content)
+
+          # Agora's extension libraries are optional. Keep the RTC core for
+          # normal audio/video calls, but omit unused enhancement extensions.
+          packaging_marker = "    packagingOptions {"
+          if packaging_marker not in content:
+              raise SystemExit("Could not find packagingOptions block.")
+          extensions = [
+              "libagora_lip_sync_extension.so",
+              "libagora_clear_vision_extension.so",
+              "libagora_spatial_audio_extension.so",
+              "libagora_ai_noise_suppression_extension.so",
+              "libagora_face_capture_extension.so",
+              "libagora_segmentation_extension.so",
+              "libagora_ai_echo_cancellation_extension.so",
+              "libagora_audio_beauty_extension.so",
+              "libagora_content_inspect_extension.so",
+              "libagora_video_quality_analyzer_extension.so",
+              "libagora_video_av1_encoder_extension.so",
+              "libagora_face_detection_extension.so",
+          ]
+          excludes = "".join(
+              f'        exclude "lib/arm64-v8a/{name}"\\n' for name in extensions
+          )
+          if "libagora_lip_sync_extension.so" not in content:
+              content = content.replace(
+                  packaging_marker, packaging_marker + "\\n" + excludes, 1
+              )
+
+          path.write_text(content)
           PY
 
       - name: Configure Android signing
