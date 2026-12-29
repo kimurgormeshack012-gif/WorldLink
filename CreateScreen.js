@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 
 import {
   View,
@@ -78,6 +78,7 @@ export default function CreateScreen({
 
 
   const audioPlayer = useAudioPlayer(null);
+  const initialLibraryOpened = useRef(false);
 
   useEffect(() => {
     if (existingStoryFromHome?.id) {
@@ -186,6 +187,15 @@ export default function CreateScreen({
       );
     }
   };
+
+  useEffect(() => {
+    const requestedType = initialType || createType;
+    if (!initialLibraryOpened.current && !existingStoryFromHome?.id && (requestedType === 'Post' || requestedType === 'Reel')) {
+      initialLibraryOpened.current = true;
+      const timer = setTimeout(() => chooseMedia(requestedType === 'Reel' ? 'video' : 'all'), 350);
+      return () => clearTimeout(timer);
+    }
+  }, [initialType, createType, existingStoryFromHome]);
 
   const takeCreationPhoto = async () => {
     try {
@@ -948,14 +958,9 @@ export default function CreateScreen({
           <Ionicons name="scan-outline" size={27} color="#FFFFFF" />
           <Text style={styles.galleryQuickText}>Drafts</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.galleryQuickButton} onPress={() => Alert.alert('Caption templates', 'Choose a caption starter.', [
-          { text: 'A moment worth sharing ✨', onPress: () => setCaption('A moment worth sharing ✨') },
-          { text: 'New memories, new beginnings 🌍', onPress: () => setCaption('New memories, new beginnings 🌍') },
-          { text: 'Behind the scenes 🎬', onPress: () => setCaption('Behind the scenes 🎬') },
-          { text: 'Cancel', style: 'cancel' },
-        ])}>
-          <Ionicons name="copy-outline" size={27} color="#FFFFFF" />
-          <Text style={styles.galleryQuickText}>Templates</Text>
+        <TouchableOpacity style={styles.galleryQuickButton} onPress={() => navigation?.navigate?.('Music')}>
+          <Ionicons name="musical-notes" size={27} color="#FFFFFF" />
+          <Text style={styles.galleryQuickText}>Music templates</Text>
         </TouchableOpacity>
       </View>
 
