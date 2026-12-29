@@ -701,7 +701,7 @@ export default function App() {
           >
             {item.name === 'Reels' ? (
               <View style={[styles.reelsNavSquare, active && styles.reelsNavSquareActive]}>
-                <Ionicons name={active ? item.activeIcon : item.icon} size={24} color={active ? '#65A5FF' : C.white} />
+                <Ionicons name={active ? item.activeIcon : item.icon} size={20} color={active ? '#65A5FF' : C.white} />
               </View>
             ) : item.name === 'Profile' ? (
               <View style={styles.bottomProfileAvatarWrap}>
@@ -1296,9 +1296,9 @@ const styles = StyleSheet.create({
   },
 
   reelsNavSquare: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+    width: 26,
+    height: 26,
+    borderRadius: 7,
     borderWidth: 1.5,
     borderColor: '#7D879B',
     alignItems: 'center',
