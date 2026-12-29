@@ -736,6 +736,40 @@ export default function MessagesScreen({ currentUserId, navigation }) {
     };
   }, [currentUserId, loadConversations]);
 
+  // Remove this conversation only from the signed-in user's inbox.
+  // Messages and the other participant's membership remain untouched.
+  const removeConversationFromInbox = (conversation) => {
+    if (!conversation?.id || !currentUserId) return;
+    Alert.alert(
+      'Remove conversation?',
+      'This removes the conversation from your inbox only. The other participant keeps their chat and messages.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const { error } = await supabase
+                .from('conversation_participants')
+                .delete()
+                .eq('conversation_id', conversation.id)
+                .eq('user_id', currentUserId);
+              if (error) throw error;
+              setConversations(previous => previous.filter(item => item.id !== conversation.id));
+              if (selectedConversation?.id === conversation.id) {
+                setSelectedConversation(null);
+                setMessages([]);
+              }
+            } catch (error) {
+              Alert.alert('Could not remove conversation', error.message || 'Please try again.');
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const refresh = async () => {
     setRefreshing(true);
     await Promise.all([loadConversations(), loadSocialHeader()]);
@@ -1108,6 +1142,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                     setSelectedConversation(item);
                     loadMessages(item.id);
                   }}
+                  onLongPress={() => removeConversationFromInbox(item)}
+                  delayLongPress={450}
                 >
                   <AvatarWithStatus uri={item.avatarUrl} label={item.displayName || item.username} size={54} online={isUserOnline(item.otherUserId)} />
 
