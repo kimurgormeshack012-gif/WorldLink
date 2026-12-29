@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import {
   View,
@@ -65,6 +65,7 @@ const NAV_ITEMS = [
 ];
 
 export default function App() {
+  const onboardingInProgress = useRef(false);
   const [session, setSession] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [profileAvatarUrl, setProfileAvatarUrl] = useState(null);
@@ -206,7 +207,7 @@ export default function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      if (!mounted) return;
+      if (!mounted || onboardingInProgress.current) return;
 
       setSession(newSession);
       setCurrentUserId(newSession?.user?.id || null);
@@ -339,6 +340,7 @@ export default function App() {
     }
 
     setAuthLoading(true);
+    onboardingInProgress.current = true;
 
     try {
       const { data, error } = await supabase.auth.signUp({
@@ -362,10 +364,12 @@ export default function App() {
         setScreen('LanguageOnboarding');
         setTab('Home');
       } else {
+        onboardingInProgress.current = false;
         showError('Email confirmation required', 'Account creation did not return a login session. Check the Supabase Email provider and turn off Confirm email to enable direct entry.');
         setAuthMode('login');
       }
     } catch (error) {
+      onboardingInProgress.current = false;
       if (/network|fetch|internet|offline|timeout/i.test(error.message || '')) {
         setOffline(true);
         setScreen('Splash');
@@ -450,6 +454,7 @@ export default function App() {
       }
       setOnboardingPin('');
       setOnboardingPinConfirm('');
+      onboardingInProgress.current = false;
       setScreen('App');
       setTab('Home');
       Alert.alert('Welcome to WorldLink', 'Your account and app security are ready.');
