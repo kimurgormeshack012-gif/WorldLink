@@ -254,7 +254,7 @@ export default function BuyDataScreen({ navigation }) {
     if (historyLoading) {
       return (
         <ActivityIndicator
-          color="#0095f6"
+          color="#5363F5"
           style={{ margin: 20 }}
         />
       );
@@ -276,7 +276,7 @@ export default function BuyDataScreen({ navigation }) {
           <Ionicons
             name="receipt-outline"
             size={23}
-            color="#0095f6"
+            color="#5363F5"
           />
 
           <View style={{ flex: 1 }}>
@@ -335,7 +335,7 @@ export default function BuyDataScreen({ navigation }) {
         <Ionicons
           name="wifi"
           size={25}
-          color="#0095f6"
+          color="#5363F5"
         />
       </View>
 
@@ -346,7 +346,7 @@ export default function BuyDataScreen({ navigation }) {
           <Ionicons
             name="globe-outline"
             size={38}
-            color="#0095f6"
+            color="#5363F5"
           />
 
           <Text style={styles.bannerTitle}>
@@ -362,48 +362,42 @@ export default function BuyDataScreen({ navigation }) {
           Choose a data bundle
         </Text>
 
-        <View style={styles.packageGrid}>
+        <View style={styles.packageList}>
           {PACKAGES.map(item => (
-            <TouchableOpacity
+            <View
               key={item.id}
               style={[
-                styles.package,
-                selected?.id === item.id &&
-                  styles.selectedPackage,
+                styles.packageCard,
+                selected?.id === item.id && styles.selectedPackage,
               ]}
-              onPress={() => setSelected(item)}
-              disabled={loading}
             >
-              <Ionicons
-                name="wifi"
-                size={25}
-                color={
-                  selected?.id === item.id
-                    ? '#0095f6'
-                    : '#aaa'
-                }
-              />
+              <View style={styles.packageInfoRow}>
+                <View style={styles.operatorLogo}>
+                  <Text style={styles.operatorLogoText}>S</Text>
+                </View>
 
-              <Text style={styles.packageData}>
-                {item.data}
-              </Text>
+                <View style={styles.packageCopy}>
+                  <Text style={styles.packagePrice}>KSh {item.price}</Text>
+                  <Text style={styles.packageName}>{item.name}</Text>
+                  <Text style={styles.packageData}>{item.data} data bundle</Text>
+                </View>
 
-              <Text style={styles.packageName}>
-                {item.name}
-              </Text>
+                {selected?.id === item.id && (
+                  <Ionicons name="checkmark-circle" size={23} color="#5363F5" />
+                )}
+              </View>
 
-              <Text style={styles.packagePrice}>
-                KSh {item.price}
-              </Text>
-
-              {selected?.id === item.id && (
-                <Ionicons
-                  name="checkmark-circle"
-                  size={19}
-                  color="#0095f6"
-                />
-              )}
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.selectButton}
+                onPress={() => setSelected(item)}
+                disabled={loading}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.selectButtonText}>
+                  {selected?.id === item.id ? 'Selected' : 'Select'}
+                </Text>
+              </TouchableOpacity>
+            </View>
           ))}
         </View>
 
@@ -484,7 +478,7 @@ export default function BuyDataScreen({ navigation }) {
               <Ionicons
                 name="refresh"
                 size={21}
-                color="#0095f6"
+                color="#5363F5"
               />
             </TouchableOpacity>
           </View>
@@ -497,33 +491,45 @@ export default function BuyDataScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#080808' },
+  container: { flex: 1, backgroundColor: '#090B10' },
   header: {
     height: 58, paddingHorizontal: 18, flexDirection: 'row',
     alignItems: 'center', justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#292929',
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#343944',
   },
   backButton: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { color: '#0095f6', fontSize: 19, fontWeight: '900', letterSpacing: 0.2 },
+  headerTitle: { color: '#5363F5', fontSize: 19, fontWeight: '900', letterSpacing: 0.2 },
   dataIllustration: { width: 76, height: 76, borderRadius: 22, backgroundColor: '#10263A', borderWidth: 1, borderColor: '#1769D2', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 2, marginBottom: 4 },
   banner: {
     marginHorizontal: 16, marginTop: 16, marginBottom: 10,
-    padding: 18, backgroundColor: '#171717', borderRadius: 16,
-    alignItems: 'center', borderWidth: 1, borderColor: '#292929',
+    padding: 18, backgroundColor: '#17191F', borderRadius: 16,
+    alignItems: 'center', borderWidth: 1, borderColor: '#343944',
   },
   bannerTitle: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 10 },
   bannerText: { color: '#A5A5A5', textAlign: 'center', marginTop: 6, lineHeight: 19, fontSize: 12 },
   sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '800', marginHorizontal: 16, marginTop: 18, marginBottom: 12 },
-  packageGrid: { flexDirection: 'column', paddingHorizontal: 14, gap: 10 },
-  package: {
-    width: '46%', margin: '2%', backgroundColor: '#171717',
-    borderRadius: 15, paddingVertical: 17, paddingHorizontal: 12,
-    borderWidth: 1, borderColor: '#292929', alignItems: 'center', gap: 7,
+  packageList: { paddingHorizontal: 14, paddingTop: 2, paddingBottom: 4 },
+  packageCard: {
+    width: '100%', minHeight: 166, marginBottom: 13, padding: 14,
+    backgroundColor: '#17191F', borderRadius: 19,
+    borderWidth: 1, borderColor: '#343944', justifyContent: 'space-between',
   },
-  selectedPackage: { borderColor: '#0095f6', backgroundColor: '#101d29' },
-  packageData: { color: '#fff', fontSize: 24, fontWeight: '900' },
-  packageName: { color: '#A5A5A5', fontSize: 12, textAlign: 'center' },
-  packagePrice: { color: '#0095f6', fontSize: 17, fontWeight: '800' },
+  packageInfoRow: { flexDirection: 'row', alignItems: 'center', minHeight: 72, gap: 13 },
+  operatorLogo: {
+    width: 66, height: 66, borderRadius: 33, backgroundColor: '#FFFFFF',
+    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#E7E9EF',
+  },
+  operatorLogoText: { color: '#168B52', fontSize: 30, fontWeight: '900', fontStyle: 'italic' },
+  packageCopy: { flex: 1, justifyContent: 'center', gap: 3 },
+  selectedPackage: { borderColor: '#5363F5', backgroundColor: '#171B2B' },
+  packageData: { color: '#A5A9B4', fontSize: 13, lineHeight: 18 },
+  packageName: { color: '#A5A9B4', fontSize: 14, lineHeight: 19 },
+  packagePrice: { color: '#FFFFFF', fontSize: 20, fontWeight: '900', lineHeight: 25 },
+  selectButton: {
+    width: '100%', height: 56, marginTop: 13, borderRadius: 13,
+    backgroundColor: '#5363F5', alignItems: 'center', justifyContent: 'center',
+  },
+  selectButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
   paymentBox: {
     marginHorizontal: 14, marginTop: 12, padding: 15,
     backgroundColor: '#171717', borderRadius: 15,
@@ -531,17 +537,17 @@ const styles = StyleSheet.create({
   },
   inputLabel: { color: '#BDBDBD', marginHorizontal: 3, marginBottom: 8, fontSize: 12, fontWeight: '600' },
   input: {
-    backgroundColor: '#242424', color: '#fff', padding: 14,
-    borderRadius: 11, marginHorizontal: 2, borderWidth: 1, borderColor: '#333',
+    backgroundColor: '#20232B', color: '#fff', padding: 14,
+    borderRadius: 11, marginHorizontal: 2, borderWidth: 1, borderColor: '#343944',
   },
   summary: {
     flexDirection: 'row', justifyContent: 'space-between',
     paddingVertical: 15, paddingHorizontal: 4,
   },
   summaryText: { color: '#fff', fontWeight: '600' },
-  summaryPrice: { color: '#0095f6', fontWeight: '800' },
+  summaryPrice: { color: '#5363F5', fontWeight: '800' },
   buyButton: {
-    backgroundColor: '#0095f6', padding: 15, borderRadius: 12,
+    backgroundColor: '#5363F5', padding: 15, borderRadius: 12,
     marginTop: 8, flexDirection: 'row', alignItems: 'center',
     justifyContent: 'center', gap: 10,
   },
