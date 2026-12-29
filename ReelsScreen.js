@@ -3,16 +3,17 @@ import React, { useEffect, useState, useCallback } from 'react';
 
 import {
   View,
-  Text,
+  Text as NativeText,
   Dimensions,
   TouchableOpacity,
-  TextInput,
+  TextInput as NativeTextInput,
   FlatList,
   StyleSheet,
   ActivityIndicator,
   Alert,
   StatusBar,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
