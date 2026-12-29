@@ -187,6 +187,19 @@ export default function ProfileScreen({
   onSwitchAccount,
   onAvatarChange,
 }) {
+  const [liveClock, setLiveClock] = useState(() => new Date());
+  useEffect(() => {
+    const clockTimer = setInterval(() => setLiveClock(new Date()), 1000);
+    return () => clearInterval(clockTimer);
+  }, []);
+
+  const liveTime = liveClock.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
   const [profile, setProfile] = useState(null);
   const [verifiedBadge, setVerifiedBadge] = useState(null);
   const [posts, setPosts] = useState([]);
@@ -693,6 +706,12 @@ export default function ProfileScreen({
                 </View>
               )}
 
+              <View style={styles.liveClockMedal} accessibilityRole="timer" accessibilityLabel={`WorldLink live local time ${liveTime}`}>
+                <Ionicons name="time-outline" size={12} color="#AFCBFF" />
+                <NativeText style={styles.liveClockText}>{liveTime}</NativeText>
+                <View style={styles.liveClockDot} />
+              </View>
+
               <TouchableOpacity
                 style={styles.addNote}
                 accessibilityRole="button"
@@ -1111,6 +1130,45 @@ const styles = StyleSheet.create({
 
   avatarWrapper: {
     position: 'relative',
+    width: 88,
+    height: 116,
+    marginRight: 0,
+  },
+
+  liveClockMedal: {
+    position: 'absolute',
+    left: -2,
+    bottom: 0,
+    width: 92,
+    height: 27,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: 'rgba(30, 48, 86, 0.78)',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 77, 255, 0.85)',
+    shadowColor: '#287BFF',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.32,
+    shadowRadius: 7,
+    elevation: 5,
+  },
+
+  liveClockText: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '900',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 0.2,
+  },
+
+  liveClockDot: {
+    width: 5,
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: '#5BFFA8',
   },
 
   avatar: {
