@@ -1552,6 +1552,8 @@ export default function HomeScreen({ navigation }) {
           ) : selectedStory?.media_url ? (
             <Image source={{ uri: selectedStory.media_url }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
           ) : null}
+          {selectedStory?.editor_data?.filter && selectedStory.editor_data.filter !== 'none' && <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: ({ warm: 'rgba(255,145,65,0.20)', cool: 'rgba(55,135,255,0.18)', mono: 'rgba(25,25,25,0.38)', fade: 'rgba(255,255,255,0.25)' })[selectedStory.editor_data.filter] || 'transparent' }]} />}
+          {!!selectedStory?.editor_data?.strokes?.length && <View pointerEvents="none" style={StyleSheet.absoluteFillObject}>{selectedStory.editor_data.strokes.map((stroke, strokeIndex) => stroke.points.slice(1).map((point, pointIndex) => { const previous = stroke.points[pointIndex]; const dx = point.x - previous.x; const dy = point.y - previous.y; const length = Math.sqrt(dx * dx + dy * dy); const angle = Math.atan2(dy, dx) * 180 / Math.PI; return <View key={`${strokeIndex}-${pointIndex}`} style={{ position: 'absolute', left: previous.x, top: previous.y, width: length, height: 4, borderRadius: 3, backgroundColor: stroke.color, transform: [{ rotate: `${angle}deg` }], transformOrigin: 'left center' }} />; }))}</View>}
           <View style={styles.storyProgressTrack}>
             <View style={styles.storyProgressFill} />
           </View>
