@@ -1560,6 +1560,16 @@ export default function HomeScreen({ navigation }) {
               <Text style={{ color: '#fff', textAlign: 'center', fontSize: 16, fontWeight: '600' }}>{selectedStory.caption}</Text>
             </View>
           )}
+          {!!selectedStory?.music_title && (
+            <View style={{ position: 'absolute', bottom: selectedStory?.caption ? 100 : 42, left: 20, right: 20, alignSelf: 'center', maxWidth: 310, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(15, 18, 30, 0.88)', borderRadius: 13, padding: 9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
+              {selectedStory.music_artwork_url ? <Image source={{ uri: selectedStory.music_artwork_url }} style={{ width: 38, height: 38, borderRadius: 7, marginRight: 9 }} /> : <Ionicons name="musical-notes" size={25} color="#fff" style={{ marginHorizontal: 8 }} />}
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>{selectedStory.music_title}</Text>
+                <Text numberOfLines={1} style={{ color: '#D5D9E5', fontSize: 10, marginTop: 2 }}>{selectedStory.music_artist || 'WorldLink music'}</Text>
+              </View>
+              <Ionicons name="musical-note" size={17} color="#FFFFFF" />
+            </View>
+          )}
           <View style={styles.storyViewerHeader}>
             <View style={styles.storyHeaderAvatar}>
               {selectedStory?.storyOwnerAvatar ? (
