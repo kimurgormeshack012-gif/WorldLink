@@ -7,6 +7,8 @@ import {
   StyleSheet,
   SafeAreaView,
   StatusBar,
+  TouchableOpacity,
+  ActivityIndicator,
 } from 'react-native';
 
 const termsSections = [
@@ -92,7 +94,7 @@ const termsSections = [
   },
 ];
 
-export default function TermsScreen() {
+export default function TermsScreen({ onAgree, busy = false }) {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar
@@ -140,6 +142,11 @@ export default function TermsScreen() {
           </View>
         ))}
 
+        {onAgree && (
+          <View style={styles.agreementNote}>
+            <Text style={styles.agreementText}>By tapping Agree and continue, you confirm that you have read and accept the WorldLink Terms & Conditions.</Text>
+          </View>
+        )}
         <View style={styles.footer}>
           <Text style={styles.footerTitle}>
             Thank you for using WorldLink
@@ -153,11 +160,24 @@ export default function TermsScreen() {
           </Text>
         </View>
       </ScrollView>
+      {onAgree && (
+        <View style={styles.agreeFooter}>
+          <TouchableOpacity style={styles.agreeButton} activeOpacity={0.85} disabled={busy} onPress={onAgree}>
+            {busy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.agreeButtonText}>Agree and continue</Text>}
+          </TouchableOpacity>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  agreementNote: { backgroundColor: '#EAF2FF', borderRadius: 12, padding: 14, marginTop: 10, marginBottom: 10 },
+  agreementText: { color: '#334155', fontSize: 12, lineHeight: 19, textAlign: 'center' },
+  agreeFooter: { backgroundColor: '#F5F8FC', paddingHorizontal: 18, paddingTop: 10, paddingBottom: 16, borderTopWidth: 1, borderTopColor: '#E5EAF2' },
+  agreeButton: { minHeight: 54, backgroundColor: '#1877F2', borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  agreeButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
+
   container: {
     flex: 1,
     backgroundColor: '#F5F8FC',
