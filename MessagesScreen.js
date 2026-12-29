@@ -34,6 +34,11 @@ export default function MessagesScreen({ currentUserId, navigation }) {
   const [conversations, setConversations] = useState([]);
   const [messages, setMessages] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
+  const [groupStartVisible, setGroupStartVisible] = useState(false);
+  const [followingProfiles, setFollowingProfiles] = useState([]);
+  const [groupSearch, setGroupSearch] = useState('');
+  const [selectedGroupMembers, setSelectedGroupMembers] = useState([]);
+  const [groupLoading, setGroupLoading] = useState(false);
   const [callSession, setCallSession] = useState(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callChannelReady, setCallChannelReady] = useState(false);
@@ -305,6 +310,30 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       setUsers(data || []);
     }, 350);
   };
+
+  const openGroupStart = async () => {
+    setGroupStartVisible(true);
+    setGroupSearch('');
+    setSelectedGroupMembers([]);
+    setGroupLoading(true);
+    try {
+      const { data: relationships, error: relationError } = await supabase.from('follows')
+        .select('following_id').eq('follower_id', currentUserId).eq('status', 'accepted');
+      if (relationError) throw relationError;
+      const ids = [...new Set((relationships || []).map(row => row.following_id).filter(id => id && id !== currentUserId))];
+      if (!ids.length) { setFollowingProfiles([]); return; }
+      const { data, error } = await supabase.from('profiles')
+        .select('id, display_name, username, avatar_url').in('id', ids).order('username', { ascending: true });
+      if (error) throw error;
+      setFollowingProfiles(data || []);
+    } catch (error) {
+      Alert.alert('Could not load people', error.message || 'Please try again.');
+    } finally { setGroupLoading(false); }
+  };
+
+  const toggleGroupMember = person => setSelectedGroupMembers(previous =>
+    previous.some(item => item.id === person.id) ? previous.filter(item => item.id !== person.id) : [...previous, person]
+  );
 
   // Open or create a direct conversation using the server-checked RPC.
   const openUserChat = async (user) => {
@@ -858,8 +887,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
               <TouchableOpacity style={styles.headerAction} onPress={() => startCall('video')}>
                 <Ionicons name="videocam-outline" size={26} color="#fff" />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.headerAction} onPress={openThemePicker}>
-                <Ionicons name="color-palette-outline" size={24} color="#fff" />
+              <TouchableOpacity style={styles.headerAction} onPress={openGroupStart} accessibilityLabel="Start a group conversation">
+                <Ionicons name="people-outline" size={25} color="#fff" />
               </TouchableOpacity>
             </View>
 
@@ -1174,6 +1203,47 @@ export default function MessagesScreen({ currentUserId, navigation }) {
             onEnd={endCall}
           />
         )}
+
+        <Modal visible={groupStartVisible} animationType="slide" onRequestClose={() => setGroupStartVisible(false)}>
+          <View style={{ flex: 1, backgroundColor: '#080D20', paddingTop: 18 }}>
+            <View style={{ height: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18 }}>
+              <TouchableOpacity onPress={() => setGroupStartVisible(false)} style={{ padding: 6 }}><Ionicons name="arrow-back" size={25} color="#fff" /></TouchableOpacity>
+              <Text style={{ color: '#fff', fontSize: 19, fontWeight: '700', marginLeft: 18 }}>Start a conversation</Text>
+            </View>
+            <View style={{ marginHorizontal: 18, marginTop: 12, marginBottom: 14, height: 48, borderRadius: 13, backgroundColor: '#202638', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14 }}>
+              <Ionicons name="search" size={20} color="#9BA8C7" />
+              <TextInput value={groupSearch} onChangeText={setGroupSearch} placeholder="Search" placeholderTextColor="#9BA8C7" autoCapitalize="none" style={{ color: '#fff', flex: 1, marginLeft: 10, fontSize: 15 }} />
+            </View>
+            {selectedGroupMembers.length > 0 && <View style={{ paddingHorizontal: 18, paddingBottom: 12 }}>
+              <Text style={{ color: '#9BA8C7', fontSize: 12 }}>{selectedGroupMembers.length} selected</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 8 }}>
+                {selectedGroupMembers.map(person => <TouchableOpacity key={person.id} onPress={() => toggleGroupMember(person)} style={{ alignItems: 'center', marginRight: 13 }}>
+                  <Avatar uri={person.avatar_url} label={person.display_name || person.username} size={48} />
+                  <Text style={{ color: '#fff', fontSize: 11, marginTop: 4 }} numberOfLines={1}>{person.username}</Text>
+                </TouchableOpacity>)}
+              </ScrollView>
+            </View>}
+            <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700', marginHorizontal: 18, marginBottom: 8 }}>WorldLink users you follow</Text>
+            {groupLoading ? <ActivityIndicator color="#8B4DFF" style={{ marginTop: 28 }} /> : <FlatList
+              data={followingProfiles.filter(person => { const q = groupSearch.trim().toLowerCase(); return !q || (person.username || '').toLowerCase().includes(q) || (person.display_name || '').toLowerCase().includes(q); })}
+              keyExtractor={person => person.id} keyboardShouldPersistTaps="handled"
+              ListEmptyComponent={<Text style={{ color: '#9BA8C7', textAlign: 'center', marginTop: 35 }}>{groupSearch ? 'No matching people you follow.' : 'You are not following any WorldLink users yet.'}</Text>}
+              renderItem={({ item }) => { const selected = selectedGroupMembers.some(person => person.id === item.id); return <TouchableOpacity onPress={() => toggleGroupMember(item)} style={{ minHeight: 70, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18 }}>
+                <Avatar uri={item.avatar_url} label={item.display_name || item.username} size={48} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={{ color: '#fff', fontSize: 14, fontWeight: '700' }}>{item.display_name || item.username || 'WorldLink member'}</Text>
+                  <Text style={{ color: '#9BA8C7', fontSize: 12, marginTop: 3 }}>@{item.username || 'member'}</Text>
+                </View>
+                <Ionicons name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected ? '#8B4DFF' : '#77809A'} />
+              </TouchableOpacity>; }}
+            />}
+            <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: '#263455' }}>
+              <TouchableOpacity disabled={selectedGroupMembers.length < 2} onPress={() => Alert.alert('Group conversation', 'Member selection is ready. Group creation needs the WorldLink group-conversation database support to be confirmed before messages are created.')} style={{ height: 48, borderRadius: 13, backgroundColor: selectedGroupMembers.length < 2 ? '#303447' : '#287BFF', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Next</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
 
         <Modal visible={viewingProfile} animationType="slide" onRequestClose={() => setViewingProfile(false)}>
           <View style={styles.publicProfileScreen}>
