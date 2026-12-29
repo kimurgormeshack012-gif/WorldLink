@@ -3,15 +3,16 @@ import React, { useState, useEffect, useCallback } from 'react';
 
 import {
   View,
-  Text,
+  Text as NativeText,
   TouchableOpacity,
-  TextInput,
+  TextInput as NativeTextInput,
   ScrollView,
   StyleSheet,
   Alert,
   ActivityIndicator,
   StatusBar,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
