@@ -91,6 +91,7 @@ export default function CreateScreen({
       setStoryFilter(existingStoryFromHome.editor_data?.filter || 'none');
       setStoryStrokes(Array.isArray(existingStoryFromHome.editor_data?.strokes) ? existingStoryFromHome.editor_data.strokes : []);
       if (existingStoryFromHome.music_track_id) setSelectedMusic({ trackId: existingStoryFromHome.music_track_id, trackName: existingStoryFromHome.music_title, artistName: existingStoryFromHome.music_artist, collectionName: existingStoryFromHome.music_album, artworkUrl100: existingStoryFromHome.music_artwork_url, previewUrl: existingStoryFromHome.music_preview_url, trackTimeMillis: existingStoryFromHome.music_duration_ms });
+      if (existingStoryFromHome.audio_url) setAudio({ uri: existingStoryFromHome.audio_url, name: existingStoryFromHome.audio_name || 'Saved audio', mimeType: existingStoryFromHome.audio_mime_type || 'audio/mpeg' });
     }
   }, [existingStoryFromHome]);
 
@@ -734,12 +735,14 @@ export default function CreateScreen({
       } else if (type === 'Story') {
         if (editingStoryId) {
           const { error } = await supabase.from('stories').update({ media_url: mediaUrl, media_type: mediaType === 'video' ? 'video' : 'photo', caption: caption.trim() || null,
+            audio_url: audioData?.audio_url || null, audio_name: audioData?.audio_name || null, audio_mime_type: audioData?.audio_mime_type || null,
             music_provider: selectedMusic ? 'itunes' : null, music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
             music_title: selectedMusic?.trackName || null, music_artist: selectedMusic?.artistName || null, music_album: selectedMusic?.collectionName || null,
             music_artwork_url: selectedMusic?.artworkUrl100 || null, music_preview_url: selectedMusic?.previewUrl || null,
             music_start_ms: selectedMusic ? 0 : null, music_duration_ms: selectedMusic?.trackTimeMillis || null,
             music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
-            editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, filter: storyFilter, strokes: storyStrokes },
+            editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, filter: storyFilter, strokes: storyStrokes,
+              musicSticker: selectedMusic ? { provider: 'itunes', trackId: String(selectedMusic.trackId), title: selectedMusic.trackName, artist: selectedMusic.artistName, album: selectedMusic.collectionName || null, artworkUrl: selectedMusic.artworkUrl100 || null, startMs: 0 } : null },
           }).eq('id', editingStoryId).eq('user_id', currentUserId);
           if (error) throw error;
         } else await publishStory(mediaUrl, audioData);
