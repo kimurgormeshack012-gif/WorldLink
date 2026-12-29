@@ -616,7 +616,19 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       callType: type,
     };
     const sent = await sendCallSignal('call-invite', invitation);
-    if (sent) setCallSession({ ...invitation, peerName: selectedConversation.displayName || selectedConversation.username, phase: 'ringing' });
+    if (sent) {
+      const { error } = await supabase.from('worldlink_call_history').insert({
+        call_id: callId,
+        conversation_id: selectedConversation.id,
+        caller_id: currentUserId,
+        callee_id: selectedConversation.otherUserId,
+        call_type: type,
+        channel_name: `wl_${callId}`,
+        status: 'initiated',
+      });
+      if (error) console.warn('Call history could not be saved:', error.message);
+      setCallSession({ ...invitation, peerName: selectedConversation.displayName || selectedConversation.username, phase: 'ringing' });
+    }
   };
 
   const acceptIncomingCall = async () => {
@@ -632,6 +644,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
         peerName: incomingCall.fromName || 'WorldLink member',
         phase: 'active',
       });
+      await supabase.from('worldlink_call_history').update({ status: 'answered' }).eq('call_id', incomingCall.callId);
       setIncomingCall(null);
     }
   };
@@ -643,6 +656,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       fromUserId: currentUserId,
       toUserId: incomingCall.fromUserId,
     });
+    await supabase.from('worldlink_call_history').update({ status: 'declined', ended_at: new Date().toISOString() }).eq('call_id', incomingCall.callId);
     setIncomingCall(null);
   };
 
@@ -653,6 +667,9 @@ export default function MessagesScreen({ currentUserId, navigation }) {
         fromUserId: currentUserId,
         toUserId: callSession.toUserId || callSession.fromUserId,
       });
+    }
+    if (callSession?.callId) {
+      await supabase.from('worldlink_call_history').update({ status: 'ended', ended_at: new Date().toISOString() }).eq('call_id', callSession.callId);
     }
     setCallSession(null);
     setIncomingCall(null);

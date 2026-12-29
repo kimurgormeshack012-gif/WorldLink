@@ -453,7 +453,14 @@ export default function App() {
 
   const navigate = (destination, params = {}) => {
     if (destination === 'Create') {
-      setCreateMenuVisible(true);
+      if (params?.initialType || params?.type) {
+        setCreateType(params.initialType || params.type);
+        setCreateMenuVisible(false);
+        setTab('Create');
+        setScreen('App');
+      } else {
+        setCreateMenuVisible(true);
+      }
       return;
     }
 
@@ -665,12 +672,7 @@ export default function App() {
         );
 
       case 'Stories':
-        return (
-          <StoriesScreen
-            currentUserId={currentUserId}
-            navigation={navigation}
-          />
-        );
+        return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
 
       case 'Reels':
         return (

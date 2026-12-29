@@ -218,11 +218,11 @@ export default function CallOverlay({ conversationId, callType = 'video', peerNa
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#07152f', paddingTop: Platform.OS === 'android' ? 38 : 54 },
-  header: { alignItems: 'center', paddingVertical: 18 },
+  screen: { flex: 1, backgroundColor: '#000000', paddingTop: Platform.OS === 'android' ? 38 : 54 },
+  header: { alignItems: 'center', paddingVertical: 12 },
   name: { color: '#fff', fontSize: 22, fontWeight: '800' },
   status: { color: '#c7d7f7', marginTop: 6, fontSize: 13 },
-  videoArea: { flex: 1, margin: 12, borderRadius: 24, overflow: 'hidden', backgroundColor: '#10254a' },
+  videoArea: { flex: 1, margin: 0, borderRadius: 0, overflow: 'hidden', backgroundColor: '#080808' },
   remoteVideo: { width: '100%', height: '100%' },
   waiting: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 25 },
   waitingText: { color: '#dbeafe', textAlign: 'center', marginTop: 12 },
@@ -233,10 +233,10 @@ const styles = StyleSheet.create({
   avatar: { width: 116, height: 116, borderRadius: 58, backgroundColor: '#1e3a66', alignItems: 'center', justifyContent: 'center' },
   audioName: { color: '#fff', fontSize: 23, fontWeight: '700', marginTop: 22 },
   error: { color: '#fca5a5', textAlign: 'center', paddingHorizontal: 20 },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: 13, paddingHorizontal: 14, paddingTop: 20, paddingBottom: 34 },
-  control: { minWidth: 66, height: 68, borderRadius: 18, backgroundColor: '#1d3154', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  controls: { flexDirection: 'row', flexWrap: 'nowrap', justifyContent: 'space-around', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 28, backgroundColor: '#111111', borderTopLeftRadius: 30, borderTopRightRadius: 30 },
+  control: { width: 54, height: 58, borderRadius: 18, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   controlActive: { backgroundColor: '#31558e' },
-  endButton: { minWidth: 66, height: 68, borderRadius: 18, backgroundColor: '#dc3545', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  endButton: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#ff3045', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
   controlLabel: { color: '#fff', fontSize: 10, fontWeight: '700', marginTop: 4 },
   spinner: { position: 'absolute', top: 110, alignSelf: 'center' },
 });

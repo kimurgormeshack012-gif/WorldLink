@@ -683,12 +683,9 @@ export default function ProfileScreen({
 
               <TouchableOpacity
                 style={styles.addNote}
-                onPress={() =>
-                  Alert.alert(
-                    'Notes',
-                    'Notes creation can be connected to your WorldLink Notes feature.'
-                  )
-                }
+                accessibilityRole="button"
+                accessibilityLabel="Add a story"
+                onPress={() => navigation?.navigate?.('Create', { initialType: 'Story' })}
               >
                 <Ionicons
                   name="add"

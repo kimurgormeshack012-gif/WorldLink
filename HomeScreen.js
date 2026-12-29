@@ -169,6 +169,8 @@ export default function HomeScreen({ navigation }) {
   const [reportSubmitting, setReportSubmitting] = useState(false);
   const [postMenuVisible, setPostMenuVisible] = useState(false);
   const [menuPost, setMenuPost] = useState(null);
+  const [storyViewerVisible, setStoryViewerVisible] = useState(false);
+  const [selectedStory, setSelectedStory] = useState(null);
 
 
   const openScreen = (screen, params) => {
@@ -782,12 +784,50 @@ export default function HomeScreen({ navigation }) {
     );
   };
 
-  // OPEN STORY VIEWER
+  // Open stories directly over the Home feed; the legacy Stories route stays empty.
   const openStory = (group, story) => {
-    openScreen('Stories', {
-      userId: group.userId,
-      storyId: story?.id,
-    });
+    if (!story) return;
+    setSelectedStory({ ...story, storyOwnerName: group?.name || 'WorldLink Member' });
+    setStoryViewerVisible(true);
+  };
+
+  const openStoryOptions = () => {
+    if (!selectedStory) return;
+    Alert.alert('Story options', 'Choose an action for this story.', [
+      {
+        text: "Why you're seeing this story",
+        onPress: () => Alert.alert(
+          "Why you're seeing this story",
+          'This story is shared by a WorldLink member and appears in the stories rail so you can discover recent moments from the community.'
+        ),
+      },
+      {
+        text: 'Report story',
+        style: 'destructive',
+        onPress: () => Alert.alert('Report this story?', 'Send this story to WorldLink for review.', [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Report',
+            style: 'destructive',
+            onPress: async () => {
+              try {
+                const { error } = await supabase.from('worldlink_story_reports').insert({
+                  reporter_id: currentUserId,
+                  story_id: selectedStory.id,
+                  reported_user_id: selectedStory.user_id,
+                  reason: 'inappropriate',
+                });
+                if (error) throw error;
+                Alert.alert('Report submitted', 'WorldLink has received this story report.');
+              } catch (error) {
+                Alert.alert('Report failed', error.message || 'Please try again.');
+              }
+            },
+          },
+        ]),
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const openMyStory = () => {
@@ -1484,8 +1524,44 @@ export default function HomeScreen({ navigation }) {
           </View>
         </View>
       </Modal>
+      <Modal
+        visible={storyViewerVisible}
+        animationType="fade"
+        onRequestClose={() => setStoryViewerVisible(false)}
+        statusBarTranslucent
+      >
+        <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}>
+          {selectedStory?.media_type === 'video' ? (
+            <StoryFeedVideo uri={selectedStory.media_url} />
+          ) : selectedStory?.media_url ? (
+            <Image source={{ uri: selectedStory.media_url }} style={{ width: '100%', height: '100%' }} resizeMode="contain" />
+          ) : null}
+          {!!selectedStory?.caption && (
+            <View style={{ position: 'absolute', bottom: 48, left: 20, right: 20 }}>
+              <Text style={{ color: '#fff', textAlign: 'center', fontSize: 16, fontWeight: '600' }}>{selectedStory.caption}</Text>
+            </View>
+          )}
+          <View style={{ position: 'absolute', top: Platform.OS === 'android' ? 42 : 58, left: 16, right: 16, flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#fff', fontSize: 15, fontWeight: '800' }}>{selectedStory?.storyOwnerName || 'WorldLink Member'}</Text>
+              <Text style={{ color: '#ddd', fontSize: 11, marginTop: 3 }}>WorldLink story</Text>
+            </View>
+            <TouchableOpacity onPress={openStoryOptions} style={{ padding: 10 }}>
+              <Ionicons name="ellipsis-horizontal" size={25} color="#fff" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setStoryViewerVisible(false)} style={{ padding: 10 }}>
+              <Ionicons name="close" size={27} color="#fff" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
+}
+
+function StoryFeedVideo({ uri }) {
+  const player = useVideoPlayer({ uri }, instance => { instance.loop = true; instance.play(); });
+  return <VideoView player={player} style={{ width: '100%', height: '100%' }} contentFit="contain" nativeControls />;
 }
 
 const styles = StyleSheet.create({
