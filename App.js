@@ -131,9 +131,12 @@ export default function App() {
     }
   };
 
+  const routingUserRef = useRef(null);
   const routeAuthenticatedUser = async userId => {
     setCurrentUserId(userId || null);
     if (!userId) { setScreen('Login'); return; }
+    if (routingUserRef.current === userId) return;
+    routingUserRef.current = userId;
     try {
       const storedPin = await SecureStore.getItemAsync(`worldlink_pin_${userId}`);
       if (storedPin) {
@@ -154,6 +157,8 @@ export default function App() {
     } catch (error) {
       console.warn('WorldLink secure unlock unavailable:', error.message);
       setScreen('PinUnlock');
+    } finally {
+      if (routingUserRef.current === userId) routingUserRef.current = null;
     }
   };
 
@@ -242,8 +247,15 @@ export default function App() {
     let active = true;
     const loadAvatar = async () => {
       const { data, error } = await supabase.from('profiles')
-        .select('avatar_url').eq('id', currentUserId).maybeSingle();
-      if (!error && active) setProfileAvatarUrl(data?.avatar_url || null);
+        .select('avatar_url, preferred_language').eq('id', currentUserId).maybeSingle();
+      if (!error && active) {
+        setProfileAvatarUrl(data?.avatar_url || null);
+        const profileLanguage = data?.preferred_language;
+        if (profileLanguage && ['en-US','en-GB','pt','es','fr','sw','ar','de','hi','zh'].includes(profileLanguage)) {
+          setSelectedLanguage(profileLanguage);
+          SecureStore.setItemAsync('worldlink_language', profileLanguage).catch(() => {});
+        }
+      }
     };
     loadAvatar();
     const channel = supabase.channel('bottom-profile-avatar-' + currentUserId)
@@ -391,7 +403,7 @@ export default function App() {
         setTab('Home');
       } else {
         onboardingInProgress.current = false;
-        showError('Email confirmation required', 'Account creation did not return a login session. Check the Supabase Email provider and turn off Confirm email to enable direct entry.');
+        showError('Confirm your email', 'Your WorldLink account has been created. Check your inbox for the confirmation link, then return here and log in.');
         setAuthMode('login');
       }
     } catch (error) {
@@ -408,8 +420,14 @@ export default function App() {
   const saveLanguageAndContinue = async () => {
     try {
       await SecureStore.setItemAsync('worldlink_language', selectedLanguage);
+      if (currentUserId) {
+        const { error } = await supabase.from('profiles')
+          .update({ preferred_language: selectedLanguage })
+          .eq('id', currentUserId);
+        if (error) throw error;
+      }
       setScreen('TermsOnboarding');
-    } catch (error) { showError('Could not save language', error.message); }
+    } catch (error) { showError('Could not save language', error.message || 'Please try again.'); }
   };
 
   const acceptTermsAndContinue = async () => {
