@@ -71,6 +71,7 @@ export default function App() {
   const [session, setSession] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
   const [profileAvatarUrl, setProfileAvatarUrl] = useState(null);
+  const [savedLoginEmail, setSavedLoginEmail] = useState('');
 
   const [screen, setScreen] = useState('Login');
   const [tab, setTab] = useState('Home');
@@ -180,6 +181,8 @@ export default function App() {
       try {
         const savedLanguage = await SecureStore.getItemAsync('worldlink_language');
         if (savedLanguage) setSelectedLanguage(savedLanguage);
+        const rememberedEmail = await SecureStore.getItemAsync('worldlink_saved_login_email');
+        if (rememberedEmail) { setSavedLoginEmail(rememberedEmail); setEmail(rememberedEmail); }
         // Check actual connectivity because getSession can succeed from local storage while offline.
         await fetch('https://tsserwonobwoolkfqhxl.supabase.co/auth/v1/health');
         const { data, error } = await supabase.auth.getSession();
@@ -309,7 +312,21 @@ export default function App() {
       await routeAuthenticatedUser(data.user.id);
       setTab('Home');
 
-      Alert.alert('Welcome to WorldLink', 'Login successful.');
+      Alert.alert(
+        'Save your login information?',
+        'Save your email on this device for quicker sign-in next time? Your password will never be saved here.',
+        [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Save', onPress: async () => {
+            try {
+              await SecureStore.setItemAsync('worldlink_saved_login_email', email.trim());
+              setSavedLoginEmail(email.trim());
+            } catch (saveError) {
+              showError('Could not save login information', saveError.message);
+            }
+          } },
+        ],
+      );
     } catch (error) {
       showError('Login unsuccessful', error.message);
     } finally {
@@ -1077,8 +1094,15 @@ export default function App() {
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.background} />
       <View style={{ flex: 1, justifyContent: 'center', padding: 26 }}>
-        <Ionicons name="lock-closed" size={52} color={C.blue} style={{ alignSelf: 'center' }} />
-        <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', textAlign: 'center', marginTop: 16 }}>Welcome back</Text>
+        {profileAvatarUrl ? (
+          <Image source={{ uri: profileAvatarUrl }} style={{ width: 92, height: 92, borderRadius: 46, alignSelf: 'center', borderWidth: 3, borderColor: C.blue, marginBottom: 14 }} />
+        ) : (
+          <View style={{ width: 92, height: 92, borderRadius: 46, alignSelf: 'center', backgroundColor: C.card, borderWidth: 2, borderColor: C.blue, alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
+            <Ionicons name="person" size={42} color={C.muted} />
+          </View>
+        )}
+        <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', textAlign: 'center', marginTop: 4 }}>Welcome back</Text>
+        {!!savedLoginEmail && <Text style={{ color: C.muted, textAlign: 'center', marginTop: 5 }}>{savedLoginEmail}</Text>}
         <Text style={{ color: C.muted, textAlign: 'center', marginTop: 8, marginBottom: 26 }}>Enter your six-digit WorldLink PIN to continue.</Text>
         <TextInput value={unlockPin} onChangeText={v => setUnlockPin(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" placeholderTextColor={C.muted} style={styles.input} />
         <TouchableOpacity disabled={unlockPin.length !== 6 || unlockBusy} onPress={async () => {
@@ -1096,6 +1120,39 @@ export default function App() {
           finally { setUnlockBusy(false); }
         }} style={[styles.errorButton, { opacity: unlockPin.length === 6 && !unlockBusy ? 1 : 0.5 }]}>
           {unlockBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.errorButtonText}>Unlock</Text>}
+        </TouchableOpacity>
+        <TouchableOpacity
+          onPress={async () => {
+            try {
+              const enabled = await SecureStore.getItemAsync(`worldlink_biometric_${currentUserId}`);
+              if (enabled !== 'true') {
+                Alert.alert('Biometric unlock is off', 'Enable fingerprint or face unlock in your WorldLink security settings.');
+                return;
+              }
+              const hardware = await LocalAuthentication.hasHardwareAsync();
+              const enrolled = await LocalAuthentication.isEnrolledAsync();
+              if (!hardware || !enrolled) {
+                Alert.alert('Biometrics unavailable', 'Set up fingerprint or face unlock in your phone settings, then try again.');
+                return;
+              }
+              const result = await LocalAuthentication.authenticateAsync({
+                promptMessage: 'Unlock WorldLink',
+                cancelLabel: 'Use six-digit PIN',
+                disableDeviceFallback: true,
+              });
+              if (result.success) {
+                setUnlockPin('');
+                setScreen('App');
+                setTab('Home');
+              }
+            } catch (biometricError) {
+              showError('Biometric unlock unavailable', biometricError.message);
+            }
+          }}
+          style={{ padding: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 9 }}
+        >
+          <Ionicons name="finger-print" size={24} color={C.blue} />
+          <Text style={{ color: C.blue, fontWeight: '800' }}>Use fingerprint or face unlock</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => Alert.alert('Forgot app PIN?', 'Sign out and sign in again with your WorldLink account password to set up a new app PIN.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => supabase.auth.signOut() }])} style={{ padding: 16 }}>
           <Text style={{ color: C.blue, textAlign: 'center', fontWeight: '700' }}>Forgot PIN?</Text>
