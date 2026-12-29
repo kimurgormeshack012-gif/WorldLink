@@ -316,7 +316,10 @@ export default function App() {
         'Save your login information?',
         'Save your email on this device for quicker sign-in next time? Your password will never be saved here.',
         [
-          { text: 'Not now', style: 'cancel' },
+          { text: 'Not now', style: 'cancel', onPress: async () => {
+            await SecureStore.deleteItemAsync('worldlink_saved_login_email');
+            setSavedLoginEmail('');
+          } },
           { text: 'Save', onPress: async () => {
             try {
               await SecureStore.setItemAsync('worldlink_saved_login_email', email.trim());
