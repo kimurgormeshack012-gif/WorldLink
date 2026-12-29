@@ -71,6 +71,7 @@ export default function CreateScreen({
   const [uploading, setUploading] = useState(false);
   const [location, setLocation] = useState('');
   const [liveAudience, setLiveAudience] = useState('Followers');
+  const [storyAudience, setStoryAudience] = useState('everyone');
   const [drafts, setDrafts] = useState([]);
   const [draftLoading, setDraftLoading] = useState(false);
   const [storyOptions, setStoryOptions] = useState([]);
@@ -89,6 +90,7 @@ export default function CreateScreen({
       setStoryTextOverlay(existingStoryFromHome.editor_data?.textOverlay || '');
       setStorySticker(existingStoryFromHome.editor_data?.sticker || '');
       setStoryFilter(existingStoryFromHome.editor_data?.filter || 'none');
+      setStoryAudience(existingStoryFromHome.audience || 'everyone');
       setStoryStrokes(Array.isArray(existingStoryFromHome.editor_data?.strokes) ? existingStoryFromHome.editor_data.strokes : []);
       if (existingStoryFromHome.music_track_id) setSelectedMusic({ trackId: existingStoryFromHome.music_track_id, trackName: existingStoryFromHome.music_title, artistName: existingStoryFromHome.music_artist, collectionName: existingStoryFromHome.music_album, artworkUrl100: existingStoryFromHome.music_artwork_url, previewUrl: existingStoryFromHome.music_preview_url, trackTimeMillis: existingStoryFromHome.music_duration_ms });
       if (existingStoryFromHome.audio_url) setAudio({ uri: existingStoryFromHome.audio_url, name: existingStoryFromHome.audio_name || 'Saved audio', mimeType: existingStoryFromHome.audio_mime_type || 'audio/mpeg' });
@@ -590,6 +592,7 @@ export default function CreateScreen({
         media_type:
           mediaType === 'video' ? 'video' : 'photo',
         caption: caption.trim() || null,
+        audience: storyAudience,
         audio_url: audioData?.audio_url || null,
         audio_name: audioData?.audio_name || null,
         audio_mime_type: audioData?.audio_mime_type || null,
@@ -735,6 +738,7 @@ export default function CreateScreen({
       } else if (type === 'Story') {
         if (editingStoryId) {
           const { error } = await supabase.from('stories').update({ media_url: mediaUrl, media_type: mediaType === 'video' ? 'video' : 'photo', caption: caption.trim() || null,
+            audience: storyAudience,
             audio_url: audioData?.audio_url || null, audio_name: audioData?.audio_name || null, audio_mime_type: audioData?.audio_mime_type || null,
             music_provider: selectedMusic ? 'itunes' : null, music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
             music_title: selectedMusic?.trackName || null, music_artist: selectedMusic?.artistName || null, music_album: selectedMusic?.collectionName || null,
@@ -1187,17 +1191,21 @@ export default function CreateScreen({
             Audience
           </Text>
 
-          <View style={styles.audienceRow}>
-            <Ionicons
-              name="globe-outline"
-              size={20}
-              color={C.blue}
-            />
-
-            <Text style={styles.audienceText}>
-              Public
-            </Text>
-          </View>
+          <TouchableOpacity style={styles.audienceRow} onPress={() => {
+            if (type !== 'Story') {
+              Alert.alert('Audience', 'Post and Reel audience settings are managed by your account privacy settings.');
+              return;
+            }
+            Alert.alert('Story audience', 'Choose who can view this story.', [
+              { text: 'Everyone', onPress: () => setStoryAudience('everyone') },
+              { text: 'Close friends', onPress: () => setStoryAudience('close_friends') },
+              { text: 'Cancel', style: 'cancel' },
+            ]);
+          }}>
+            <Ionicons name={storyAudience === 'close_friends' && type === 'Story' ? 'people-outline' : 'globe-outline'} size={20} color={C.blue} />
+            <Text style={styles.audienceText}>{type === 'Story' ? (storyAudience === 'close_friends' ? 'Close friends' : 'Everyone') : 'Public'}</Text>
+            <Ionicons name="chevron-down" size={17} color={C.muted} />
+          </TouchableOpacity>
 
           {type !== 'Highlight' && (
           <TouchableOpacity style={[styles.saveDraftButton, uploading && { opacity: 0.6 }]} onPress={saveDraft} disabled={uploading}>
