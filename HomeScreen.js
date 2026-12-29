@@ -2227,7 +2227,7 @@ const styles = StyleSheet.create({
 
   storyProgressTrack: {
     position: 'absolute',
-    top: Platform.OS === 'android' ? 12 : 28,
+    top: 12,
     left: 10,
     right: 10,
     height: 3,
@@ -2242,7 +2242,7 @@ const styles = StyleSheet.create({
   },
   storyViewerHeader: {
     position: 'absolute',
-    top: Platform.OS === 'android' ? 28 : 44,
+    top: 28,
     left: 14,
     right: 12,
     flexDirection: 'row',
