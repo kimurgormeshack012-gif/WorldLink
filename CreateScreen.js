@@ -98,7 +98,7 @@ export default function CreateScreen({
   useEffect(() => {
     const selected = createType || initialType;
 
-    if (selected) {
+    if (selected && !existingStoryFromHome?.id) {
       const normalized =
         selected.charAt(0).toUpperCase() +
         selected.slice(1).toLowerCase();
