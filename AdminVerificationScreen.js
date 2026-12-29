@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, ScrollView, StyleSheet,
+  View, Text as NativeText, TouchableOpacity, ScrollView, StyleSheet,
   ActivityIndicator, RefreshControl, Alert, Linking
 } from 'react-native';
+import { LocalizedText as Text } from './translations';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
