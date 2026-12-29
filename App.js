@@ -715,6 +715,7 @@ export default function App() {
     if (destination === 'Create') {
       if (params?.initialType || params?.type) {
         setCreateType(params.initialType || params.type);
+        setRouteParams({});
         setCreateMenuVisible(false);
         setTab('Create');
         setScreen('App');
@@ -742,6 +743,7 @@ export default function App() {
   };
 
   const openCreate = (type) => {
+    setRouteParams({});
     setCreateMenuVisible(false);
     setTab('Create');
     setScreen('App');
