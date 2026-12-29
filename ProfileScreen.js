@@ -267,6 +267,7 @@ export default function ProfileScreen({
       });
 
       setAvatar(loadedProfile.avatar_url || null);
+      onAvatarChange?.(loadedProfile.avatar_url || null);
 
       await Promise.all([
         loadPosts(),
@@ -801,39 +802,6 @@ export default function ProfileScreen({
             </TouchableOpacity>
           </View>
         </View>
-
-        {/* NOTES */}
-
-        <TouchableOpacity
-          style={styles.notesCard}
-          onPress={() =>
-            Alert.alert(
-              'WorldLink Notes',
-              'Your Notes feature can be connected to its own Supabase table.'
-            )
-          }
-        >
-          <View style={styles.noteIcon}>
-            <Ionicons
-              name="chatbubble-ellipses-outline"
-              size={22}
-              color={C.white}
-            />
-          </View>
-
-          <View style={{ flex: 1 }}>
-            <Text style={styles.notesTitle}>Share a note</Text>
-            <Text style={styles.notesDescription}>
-              Share a short update with your followers.
-            </Text>
-          </View>
-
-          <Ionicons
-            name="chevron-forward"
-            size={20}
-            color={C.muted}
-          />
-        </TouchableOpacity>
 
         {/* CREATE SHORTCUTS */}
 
