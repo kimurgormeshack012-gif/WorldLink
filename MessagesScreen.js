@@ -1307,9 +1307,9 @@ export default function MessagesScreen({ currentUserId, navigation }) {
 
         <Modal visible={!!activeMessage} transparent animationType="slide" onRequestClose={() => setActiveMessage(null)}>
           <TouchableOpacity activeOpacity={1} onPress={() => setActiveMessage(null)} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.58)' }}>
-            <TouchableOpacity activeOpacity={1} style={{ backgroundColor: '#111A2B', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 28 }} {...sheetPanResponder.panHandlers}>
-              <View style={{ alignSelf: 'center', width: 42, height: 5, borderRadius: 4, backgroundColor: '#74809A', marginBottom: 17 }} />
-              <Text style={{ color: '#AAB6D0', fontSize: 12, marginBottom: 12 }}>React to this message</Text>
+            <TouchableOpacity activeOpacity={1} style={{ backgroundColor: '#111A33', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 30, borderTopWidth: 1, borderColor: '#263455' }} {...sheetPanResponder.panHandlers}>
+              <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 4, backgroundColor: '#8B4DFF', marginBottom: 18 }} />
+              <Text style={{ color: '#9BA8C7', fontSize: 12, fontWeight: '700', marginBottom: 12 }}>React to this message</Text>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 18 }}>
                 {['❤️','😂','😮','😢','👍','🔥'].map(emoji => <TouchableOpacity key={emoji} onPress={() => reactToMessage(activeMessage, emoji)} style={{ padding: 7 }}><Text style={{ fontSize: 27 }}>{emoji}</Text></TouchableOpacity>)}
               </View>
@@ -1318,9 +1318,9 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                 { label: 'Copy', icon: 'copy-outline', action: () => copyMessage(activeMessage) },
                 ...(activeMessage?.sender_id === currentUserId ? [{ label: 'Unsend', icon: 'trash-outline', danger: true, action: () => unsendMessage(activeMessage) }] : []),
               ].map(option => (
-                <TouchableOpacity key={option.label} onPress={option.action} style={{ minHeight: 51, flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: 1, borderTopColor: '#26334A' }}>
-                  <Ionicons name={option.icon} size={21} color={option.danger ? '#FF6B78' : '#fff'} />
-                  <Text style={{ color: option.danger ? '#FF6B78' : '#fff', fontSize: 15, fontWeight: '600' }}>{option.label}</Text>
+                <TouchableOpacity key={option.label} onPress={option.action} style={{ minHeight: 51, flexDirection: 'row', alignItems: 'center', gap: 14, borderTopWidth: 1, borderTopColor: '#263455' }}>
+                  <Ionicons name={option.icon} size={21} color={option.danger ? '#FF6B78' : '#8B4DFF'} />
+                  <Text style={{ color: option.danger ? '#FF6B78' : '#FFFFFF', fontSize: 15, fontWeight: '600' }}>{option.label}</Text>
                 </TouchableOpacity>
               ))}
             </TouchableOpacity>
@@ -1329,8 +1329,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
 
         <Modal visible={!!conversationMenu} transparent animationType="slide" onRequestClose={() => setConversationMenu(null)}>
           <TouchableOpacity activeOpacity={1} onPress={() => setConversationMenu(null)} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.58)' }}>
-            <TouchableOpacity activeOpacity={1} style={{ backgroundColor: '#111A2B', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 28 }} {...sheetPanResponder.panHandlers}>
-              <View style={{ alignSelf: 'center', width: 42, height: 5, borderRadius: 4, backgroundColor: '#74809A', marginBottom: 17 }} />
+            <TouchableOpacity activeOpacity={1} style={{ backgroundColor: '#111A33', borderTopLeftRadius: 26, borderTopRightRadius: 26, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 30, borderTopWidth: 1, borderColor: '#263455' }} {...sheetPanResponder.panHandlers}>
+              <View style={{ alignSelf: 'center', width: 44, height: 5, borderRadius: 4, backgroundColor: '#8B4DFF', marginBottom: 18 }} />
               <Text style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginBottom: 12 }}>{conversationMenu?.displayName || conversationMenu?.username || 'Conversation'}</Text>
               <TouchableOpacity onPress={() => { const target = conversationMenu; setConversationMenu(null); removeConversationFromInbox(target); }} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 13, borderTopWidth: 1, borderTopColor: '#26334A' }}>
                 <Ionicons name="trash-outline" size={22} color="#FF6B78" />
