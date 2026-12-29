@@ -41,6 +41,7 @@ import AdminVerificationScreen from './AdminVerificationScreen';
 import TermsScreen from './TermsScreen';
 import MusicSearchScreen from './MusicSearchScreen';
 import NotesScreen from './NotesScreen';
+import LinkAIScreen from './LinkAIScreen';
 
 const C = {
   background: '#080D20',
@@ -774,6 +775,9 @@ export default function App() {
       case 'Notes':
         return <NotesScreen currentUserId={currentUserId} navigation={navigation} />;
 
+      case 'LinkAI':
+        return <LinkAIScreen navigation={navigation} />;
+
       case 'Messages':
         return (
           <MessagesScreen
@@ -1114,7 +1118,7 @@ export default function App() {
         backgroundColor={C.background}
       />
 
-      {tab !== 'Home' && tab !== 'Messages' && <Header />}
+      {tab !== 'Home' && tab !== 'Messages' && tab !== 'LinkAI' && <Header />}
 
       <View style={styles.screenContainer}>
         {renderScreen()}
@@ -1125,7 +1129,8 @@ export default function App() {
         tab !== 'Security' &&
         tab !== 'AdminVerification' &&
         tab !== 'Menu' &&
-        tab !== 'Terms' && (
+        tab !== 'Terms' &&
+        tab !== 'LinkAI' && (
           <BottomNavigation />
         )}
 
