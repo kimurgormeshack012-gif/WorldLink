@@ -45,6 +45,7 @@ export default function CreateScreen({
   navigation,
   initialType,
   createType,
+  selectedMusicFromSearch,
 }) {
   const [type, setType] = useState(
     createType || initialType || 'Post'
@@ -55,6 +56,7 @@ export default function CreateScreen({
   const [mediaType, setMediaType] = useState(null);
 
   const [audio, setAudio] = useState(null);
+  const [selectedMusic, setSelectedMusic] = useState(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioUploading, setAudioUploading] = useState(false);
 
@@ -68,6 +70,14 @@ export default function CreateScreen({
 
 
   const audioPlayer = useAudioPlayer(null);
+
+  useEffect(() => {
+    if (selectedMusicFromSearch?.trackId) {
+      setSelectedMusic(selectedMusicFromSearch);
+      setAudio(null);
+      setAudioPlaying(false);
+    }
+  }, [selectedMusicFromSearch]);
 
   useEffect(() => {
     const selected = createType || initialType;
@@ -550,6 +560,28 @@ export default function CreateScreen({
         audio_url: audioData?.audio_url || null,
         audio_name: audioData?.audio_name || null,
         audio_mime_type: audioData?.audio_mime_type || null,
+        music_provider: selectedMusic ? 'itunes' : null,
+        music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
+        music_title: selectedMusic?.trackName || null,
+        music_artist: selectedMusic?.artistName || null,
+        music_album: selectedMusic?.collectionName || null,
+        music_artwork_url: selectedMusic?.artworkUrl100 || null,
+        music_preview_url: selectedMusic?.previewUrl || null,
+        music_start_ms: selectedMusic ? 0 : null,
+        music_duration_ms: selectedMusic?.trackTimeMillis || null,
+        music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
+        editor_data: selectedMusic ? {
+          version: 1,
+          musicSticker: {
+            provider: 'itunes',
+            trackId: String(selectedMusic.trackId),
+            title: selectedMusic.trackName,
+            artist: selectedMusic.artistName,
+            album: selectedMusic.collectionName || null,
+            artworkUrl: selectedMusic.artworkUrl100 || null,
+            startMs: 0,
+          },
+        } : {},
       });
 
     if (error) throw error;
@@ -690,6 +722,7 @@ export default function CreateScreen({
       setMedia(null);
       setMediaType(null);
       setLocation('');
+      setSelectedMusic(null);
       clearAudio();
 
       navigation?.navigate('Home');
@@ -958,6 +991,30 @@ export default function CreateScreen({
               </Text>
             </View>
           </View>
+
+          <TouchableOpacity
+            style={[styles.audioChooseButton, { marginBottom: 10 }]}
+            onPress={() => navigation?.navigate?.('Music')}
+          >
+            <Ionicons name="search" size={20} color={C.white} />
+            <Text style={styles.audioChooseText}>Search music catalogue</Text>
+          </TouchableOpacity>
+
+          {selectedMusic ? (
+            <View style={styles.selectedAudio}>
+              <View style={styles.selectedAudioInfo}>
+                {selectedMusic.artworkUrl100 ? <Image source={{ uri: selectedMusic.artworkUrl100 }} style={{ width: 44, height: 44, borderRadius: 8 }} /> : <Ionicons name="musical-note" size={24} color={C.blue} />}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.selectedAudioName} numberOfLines={1}>{selectedMusic.trackName}</Text>
+                  <Text style={styles.audioDescription} numberOfLines={1}>{selectedMusic.artistName} · Music sticker</Text>
+                </View>
+              </View>
+              <TouchableOpacity onPress={() => setSelectedMusic(null)} style={styles.removeAudioButton}>
+                <Ionicons name="close-circle-outline" size={20} color="#FF7777" />
+                <Text style={styles.removeAudioText}>Remove</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
 
           {!audio ? (
             <TouchableOpacity
