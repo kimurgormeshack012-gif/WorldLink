@@ -955,6 +955,7 @@ export default function App() {
             currentUserId={currentUserId}
             navigation={navigation}
             onLogout={handleLogout}
+            onLanguageChange={async code => { setSelectedLanguage(code); await SecureStore.setItemAsync('worldlink_language', code); Alert.alert('Language saved', 'Your language preference has been saved. Full translation of every screen is still being rolled out.'); }}
           />
         );
 
