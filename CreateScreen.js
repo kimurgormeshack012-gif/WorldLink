@@ -465,12 +465,7 @@ export default function CreateScreen({
             PermissionsAndroid.PERMISSIONS.CAMERA,
             PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
           ];
-          const result = await PermissionsAndroid.requestMultiple(permissions, {
-            title: 'WorldLink Live permissions',
-            message: 'WorldLink needs camera and microphone access to prepare a live broadcast. You can choose an available Android permission option or deny access.',
-            buttonPositive: 'Continue',
-            buttonNegative: 'Cancel',
-          });
+          const result = await PermissionsAndroid.requestMultiple(permissions);
           const denied = permissions.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
           if (denied) {
             Alert.alert('Permissions needed', 'Allow camera and microphone access in Android settings before starting a live broadcast.');
