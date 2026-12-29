@@ -39,6 +39,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
   const [groupSearch, setGroupSearch] = useState('');
   const [selectedGroupMembers, setSelectedGroupMembers] = useState([]);
   const [groupLoading, setGroupLoading] = useState(false);
+  const [attachmentVisible, setAttachmentVisible] = useState(false);
+  const [stickerVisible, setStickerVisible] = useState(false);
   const [callSession, setCallSession] = useState(null);
   const [incomingCall, setIncomingCall] = useState(null);
   const [callChannelReady, setCallChannelReady] = useState(false);
@@ -509,22 +511,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
     { text: 'Cancel', style: 'cancel' },
   ]);
 
-  const openStickerPicker = () => Alert.alert('Quick stickers', 'Tap an emoji to add it to your message.', [
-    { text: '❤️', onPress: () => setMessageText(value => value + ' ❤️') },
-    { text: '😂', onPress: () => setMessageText(value => value + ' 😂') },
-    { text: '🥰', onPress: () => setMessageText(value => value + ' 🥰') },
-    { text: '🌸', onPress: () => setMessageText(value => value + ' 🌸') },
-    { text: '👍', onPress: () => setMessageText(value => value + ' 👍') },
-    { text: '✨', onPress: () => setMessageText(value => value + ' ✨') },
-  ]);
-
-  const openAttachments = () => Alert.alert('Add to message', 'Choose an attachment.', [
-    { text: 'Take a photo', onPress: takePhoto },
-    { text: 'Gallery', onPress: chooseFromGallery },
-    { text: 'Voice message', onPress: toggleVoiceRecording },
-    { text: 'Chat theme', onPress: openThemePicker },
-    { text: 'Cancel', style: 'cancel' },
-  ]);
+  const openStickerPicker = () => setStickerVisible(true);
+  const openAttachments = () => setAttachmentVisible(true);
 
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
@@ -1243,6 +1231,42 @@ export default function MessagesScreen({ currentUserId, navigation }) {
               </TouchableOpacity>
             </View>
           </View>
+        </Modal>
+
+        <Modal visible={attachmentVisible} transparent animationType="slide" onRequestClose={() => setAttachmentVisible(false)}>
+          <TouchableOpacity activeOpacity={1} onPress={() => setAttachmentVisible(false)} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+            <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ backgroundColor: '#242426', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 22, paddingTop: 12, paddingBottom: 30 }}>
+              <View style={{ width: 42, height: 5, borderRadius: 3, backgroundColor: '#9A9AA0', alignSelf: 'center', marginBottom: 20 }} />
+              <Text style={{ color: '#fff', fontSize: 19, fontWeight: '700', marginBottom: 8 }}>Add to message</Text>
+              <Text style={{ color: '#D2D2D7', fontSize: 14, marginBottom: 22 }}>Choose an attachment.</Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                {[
+                  { label: 'Take a photo', icon: 'camera-outline', action: () => { setAttachmentVisible(false); takePhoto(); } },
+                  { label: 'Gallery', icon: 'images-outline', action: () => { setAttachmentVisible(false); chooseFromGallery(); } },
+                  { label: 'Voice message', icon: 'mic-outline', action: () => { setAttachmentVisible(false); toggleVoiceRecording(); } },
+                ].map(item => <TouchableOpacity key={item.label} onPress={item.action} style={{ alignItems: 'center', flex: 1, paddingVertical: 8 }}>
+                  <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: '#34343A', alignItems: 'center', justifyContent: 'center', marginBottom: 9 }}>
+                    <Ionicons name={item.icon} size={25} color="#fff" />
+                  </View>
+                  <Text style={{ color: '#fff', fontSize: 11, textAlign: 'center' }}>{item.label}</Text>
+                </TouchableOpacity>)}
+              </View>
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Modal>
+
+        <Modal visible={stickerVisible} transparent animationType="slide" onRequestClose={() => setStickerVisible(false)}>
+          <TouchableOpacity activeOpacity={1} onPress={() => setStickerVisible(false)} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.55)' }}>
+            <TouchableOpacity activeOpacity={1} onPress={() => {}} style={{ height: 330, backgroundColor: '#242426', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20 }}>
+              <View style={{ width: 42, height: 5, borderRadius: 3, backgroundColor: '#9A9AA0', alignSelf: 'center', marginBottom: 18 }} />
+              <TextInput placeholder="Search stickers" placeholderTextColor="#92929A" style={{ backgroundColor: '#34343A', color: '#fff', borderRadius: 12, paddingHorizontal: 14, height: 46, marginBottom: 18 }} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around' }}>
+                {['❤️','😂','🥰','🌸','👍','✨','🔥','👏','😭','😍','⚽','🎉'].map(emoji => <TouchableOpacity key={emoji} onPress={() => { setMessageText(value => value + ' ' + emoji); setStickerVisible(false); }} style={{ width: '24%', height: 62, alignItems: 'center', justifyContent: 'center' }}>
+                  <Text style={{ fontSize: 31 }}>{emoji}</Text>
+                </TouchableOpacity>)}
+              </View>
+            </TouchableOpacity>
+          </TouchableOpacity>
         </Modal>
 
         <Modal visible={viewingProfile} animationType="slide" onRequestClose={() => setViewingProfile(false)}>
