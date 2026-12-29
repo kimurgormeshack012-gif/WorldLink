@@ -2,7 +2,7 @@
 import React from 'react';
 import {
   View,
-  Text,
+  Text as NativeText,
   ScrollView,
   StyleSheet,
   SafeAreaView,
@@ -10,6 +10,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
+import { LocalizedText as Text } from './translations';
 
 const termsSections = [
   {
