@@ -1653,6 +1653,7 @@ const styles = StyleSheet.create({
   feedModeOptionText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600', flex: 1 },
   notificationBellButton: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center', position: 'relative' },
   notificationRedDot: { position: 'absolute', top: 3, right: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF3040', borderWidth: 1.5, borderColor: '#000000' },
+  legacyHeader: {
     minHeight: 54,
     paddingHorizontal: 16,
     flexDirection: 'row',
