@@ -27,6 +27,7 @@ export default function NotificationScreen() {
   const [busyIds, setBusyIds] = useState([]);
   const [activityFilter, setActivityFilter] = useState('all');
   const [followingActorIds, setFollowingActorIds] = useState([]);
+  const [acceptedRequests, setAcceptedRequests] = useState([]);
 
   const loadData = useCallback(async () => {
     try {
@@ -281,6 +282,7 @@ export default function NotificationScreen() {
       setRequests((previous) =>
         previous.filter((item) => item.id !== request.id)
       );
+      setAcceptedRequests(previous => [...previous.filter(item => item.id !== request.id), request]);
 
       Alert.alert('Success', 'Follow request accepted.');
     } catch (error) {
@@ -288,6 +290,25 @@ export default function NotificationScreen() {
     } finally {
       stopBusy(request.id);
     }
+  }
+
+  async function followBack(request) {
+    if (!user || !request?.follower_id) return;
+    startBusy(request.id);
+    try {
+      const { error } = await supabase.from('follows').upsert({
+        follower_id: user.id,
+        following_id: request.follower_id,
+        status: 'accepted',
+      }, { onConflict: 'follower_id,following_id' });
+      if (error) throw error;
+      await createNotification(request.follower_id, 'follow_back', 'followed you back.');
+      setAcceptedRequests(previous => previous.filter(item => item.id !== request.id));
+      Alert.alert('Following back', 'You are now following this member.');
+      await loadData();
+    } catch (error) {
+      Alert.alert('Could not follow back', error.message || 'Please try again.');
+    } finally { stopBusy(request.id); }
   }
 
   async function declineRequest(request) {
@@ -467,6 +488,18 @@ export default function NotificationScreen() {
               Follow requests ({requests.length})
             </Text>
 
+            {acceptedRequests.map(request => (
+              <View key={'accepted-' + request.id} style={styles.requestRow}>
+                {avatar(request.profile)}
+                <View style={styles.personInfo}>
+                  <Text style={styles.personName}>{request.profile?.display_name || request.profile?.username || 'WorldLink member'}</Text>
+                  <Text style={styles.personUsername}>Accepted your follow request</Text>
+                </View>
+                <TouchableOpacity style={styles.followButton} disabled={busyIds.includes(request.id)} onPress={() => followBack(request)}>
+                  {busyIds.includes(request.id) ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.followText}>Follow back</Text>}
+                </TouchableOpacity>
+              </View>
+            ))}
             {requests.length === 0 ? (
               <View style={styles.empty}>
                 <Ionicons
