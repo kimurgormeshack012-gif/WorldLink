@@ -12,6 +12,8 @@ import {
   Alert,
   ActivityIndicator,
   StatusBar,
+  PermissionsAndroid,
+  Platform,
 } from 'react-native';
 
 import { Ionicons } from '@expo/vector-icons';
@@ -457,9 +459,31 @@ export default function CreateScreen({
     }
 
     if (type === 'Live') {
+      if (Platform.OS === 'android') {
+        try {
+          const permissions = [
+            PermissionsAndroid.PERMISSIONS.CAMERA,
+            PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
+          ];
+          const result = await PermissionsAndroid.requestMultiple(permissions, {
+            title: 'WorldLink Live permissions',
+            message: 'WorldLink needs camera and microphone access to prepare a live broadcast. You can choose an available Android permission option or deny access.',
+            buttonPositive: 'Continue',
+            buttonNegative: 'Cancel',
+          });
+          const denied = permissions.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
+          if (denied) {
+            Alert.alert('Permissions needed', 'Allow camera and microphone access in Android settings before starting a live broadcast.');
+            return;
+          }
+        } catch (error) {
+          Alert.alert('Permission error', error?.message || 'Could not request camera and microphone access.');
+          return;
+        }
+      }
       Alert.alert(
         'Live streaming',
-        'Live streaming is not connected yet. A streaming provider and broadcasting implementation are required.'
+        'Camera and microphone permissions are ready. Live broadcasting still needs its streaming connection before you can go live.'
       );
       return;
     }
