@@ -54,7 +54,7 @@ const C = {
 };
 
 const NAV_ITEMS = [
-  { name: 'Home', icon: 'home-outline', activeIcon: 'home-outline' },
+  { name: 'Home', icon: 'home', activeIcon: 'home' },
   { name: 'Reels', icon: 'play-outline', activeIcon: 'play' },
   { name: 'Messages', icon: 'chatbubble-outline', activeIcon: 'chatbubble' },
   { name: 'Discover', icon: 'search-outline', activeIcon: 'search' },
