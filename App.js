@@ -603,20 +603,16 @@ export default function App() {
           <Ionicons name="heart-outline" size={24} color={C.white} />
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigate('Menu')}
-          accessibilityLabel="Open settings and activity"
-        >
-          <Ionicons name="settings-outline" size={25} color={C.white} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.headerButton}
-          onPress={() => navigate('Menu')}
-          accessibilityLabel="Open menu"
-        >
-          <Ionicons name="menu-outline" size={26} color={C.white} />
-        </TouchableOpacity>
+        {tab === 'Profile' && (
+          <>
+            <TouchableOpacity style={styles.headerButton} onPress={() => navigate('Menu')} accessibilityLabel="Open settings and activity">
+              <Ionicons name="settings-outline" size={25} color={C.white} />
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.headerButton} onPress={() => navigate('Menu')} accessibilityLabel="Open menu">
+              <Ionicons name="menu-outline" size={26} color={C.white} />
+            </TouchableOpacity>
+          </>
+        )}
       </View>
     </View>
   );
