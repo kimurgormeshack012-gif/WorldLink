@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { translate, setTranslationLanguage } from './translations';
 
 
 import {
@@ -7,8 +6,8 @@ import {
   Image,
   AppState,
   SafeAreaView,
-  Text,
-  TextInput,
+  Text as NativeText,
+  TextInput as NativeTextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -19,6 +18,7 @@ import {
   Platform,
   Modal,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 
