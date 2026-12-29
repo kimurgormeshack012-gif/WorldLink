@@ -1,6 +1,6 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
-import { ActivityIndicator, FlatList, Image, Linking, SafeAreaView, StyleSheet, Text as NativeText, TextInput as NativeTextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Image, Linking, PanResponder, SafeAreaView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -8,6 +8,18 @@ const SEARCH_URL = 'https://itunes.apple.com/search';
 
 export default function MusicSearchScreen({ navigation, onSelectTrack }) {
   const [query, setQuery] = useState('');
+  const sheetY = useRef(new Animated.Value(0)).current;
+  const closeSheet = useCallback(() => {
+    Animated.timing(sheetY, { toValue: 900, duration: 190, useNativeDriver: true }).start(() => navigation?.goBack?.());
+  }, [navigation, sheetY]);
+  const panResponder = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 7 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+    onPanResponderMove: (_, gesture) => { if (gesture.dy > 0) sheetY.setValue(gesture.dy); },
+    onPanResponderRelease: (_, gesture) => {
+      if (gesture.dy > 105 || gesture.vy > 1.1) closeSheet();
+      else Animated.spring(sheetY, { toValue: 0, useNativeDriver: true, bounciness: 3 }).start();
+    },
+  }), [closeSheet, sheetY]);
   const [tracks, setTracks] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -15,8 +27,8 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
   const [playingTrackId, setPlayingTrackId] = useState(null);
   const previewPlayer = useAudioPlayer(null);
 
-  const search = useCallback(async () => {
-    const term = query.trim();
+  const search = useCallback(async (searchTerm = query) => {
+    const term = searchTerm.trim();
     if (!term) return;
     setLoading(true);
     setError('');
@@ -34,6 +46,8 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
       setLoading(false);
     }
   }, [query]);
+
+  useEffect(() => { search('top songs'); }, []);
 
   const playPreview = async item => {
     if (!item.previewUrl) return;
@@ -66,10 +80,16 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation?.goBack?.()} style={styles.back}><Ionicons name="arrow-back" size={23} color="#10284b" /></TouchableOpacity>
-        <View><Text style={styles.heading}>Music catalogue</Text><Text style={styles.subheading}>Find tracks and listen to available previews</Text></View>
-      </View>
+      <Animated.View style={[styles.sheet, { transform: [{ translateY: sheetY }] }]}>
+        <View {...panResponder.panHandlers} style={styles.dragArea}>
+          <View style={styles.handle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.heading}>Add music</Text>
+            <TouchableOpacity onPress={closeSheet} style={styles.closeButton}><Ionicons name="close" size={22} color="#10284b" /></TouchableOpacity>
+          </View>
+          <Text style={styles.subheading}>Choose a song for your WorldLink story</Text>
+        </View>
+
       <View style={styles.searchRow}>
         <Ionicons name="search" size={20} color="#64748b" />
         <TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} placeholder="Search songs, artists or albums" placeholderTextColor="#94a3b8" returnKeyType="search" style={styles.input} />
@@ -79,15 +99,19 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
       {error ? <Text style={styles.message}>{error}</Text> : null}
       {!loading && searched && !error && tracks.length === 0 ? <Text style={styles.message}>No tracks found. Try another search.</Text> : null}
       <FlatList data={tracks} keyExtractor={item => String(item.trackId)} renderItem={renderTrack} contentContainerStyle={styles.list} />
-      <Text style={styles.disclaimer}>Catalogue results and preview clips are provided by the Apple iTunes Search API. Preview availability varies. Previews are for listening only; they do not grant rights to download, repost, remix or use music in WorldLink videos.</Text>
+      <Text style={styles.disclaimer}>Song previews are provided by the Apple iTunes Search API. Preview availability varies; previews do not grant rights to repost or use music in videos.</Text>
+      </Animated.View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f5f8fd' },
-  header: { flexDirection: 'row', alignItems: 'center', padding: 18, gap: 12 },
-  back: { padding: 7 },
+  screen: { flex: 1, backgroundColor: 'rgba(5,10,25,0.68)', justifyContent: 'flex-end' },
+  sheet: { height: '94%', backgroundColor: '#f5f8fd', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
+  dragArea: { paddingTop: 9, paddingHorizontal: 18, paddingBottom: 12, backgroundColor: '#f5f8fd' },
+  handle: { width: 42, height: 5, borderRadius: 4, backgroundColor: '#9aa6b7', alignSelf: 'center', marginBottom: 14 },
+  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#e7edf6', alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: 21, fontWeight: '800', color: '#10284b' },
   subheading: { color: '#64748b', fontSize: 12, marginTop: 3 },
   searchRow: { marginHorizontal: 16, marginBottom: 10, backgroundColor: '#fff', borderRadius: 15, paddingLeft: 13, paddingRight: 7, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#dce6f3' },
