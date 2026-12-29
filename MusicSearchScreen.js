@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
 import { ActivityIndicator, FlatList, Image, Linking, SafeAreaView, StyleSheet, Text as NativeText, TextInput as NativeTextInput, TouchableOpacity, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +12,8 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [searched, setSearched] = useState(false);
+  const [playingTrackId, setPlayingTrackId] = useState(null);
+  const previewPlayer = useAudioPlayer(null);
 
   const search = useCallback(async () => {
     const term = query.trim();
@@ -19,7 +22,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
     setError('');
     setSearched(true);
     try {
-      const url = SEARCH_URL + '?term=' + encodeURIComponent(term) + '&media=music&entity=song&limit=30&country=KE';
+      const url = SEARCH_URL + '?term=' + encodeURIComponent(term) + '&media=music&entity=song&limit=30';
       const response = await fetch(url);
       if (!response.ok) throw new Error('Music catalogue is temporarily unavailable.');
       const data = await response.json();
@@ -32,6 +35,15 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
     }
   }, [query]);
 
+  const playPreview = async item => {
+    if (!item.previewUrl) return;
+    try {
+      await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
+      if (playingTrackId === item.trackId) { previewPlayer.pause(); setPlayingTrackId(null); return; }
+      previewPlayer.replace(item.previewUrl); previewPlayer.play(); setPlayingTrackId(item.trackId);
+    } catch (e) { setError(e.message || 'Preview could not be played.'); }
+  };
+
   const renderTrack = ({ item }) => (
     <View style={styles.track}>
       <Image source={{ uri: item.artworkUrl100 }} style={styles.artwork} />
@@ -40,9 +52,9 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
         <Text style={styles.artist} numberOfLines={1}>{item.artistName} · {item.collectionName || 'Single'}</Text>
         <View style={styles.actions}>
           {item.previewUrl ? (
-            <TouchableOpacity style={styles.preview} onPress={() => Linking.openURL(item.previewUrl)}>
-              <Ionicons name="play" size={15} color="#fff" />
-              <Text style={styles.previewText}>Preview</Text>
+            <TouchableOpacity style={styles.preview} onPress={() => playPreview(item)}>
+              <Ionicons name={playingTrackId === item.trackId ? 'pause' : 'play'} size={15} color="#fff" />
+              <Text style={styles.previewText}>{playingTrackId === item.trackId ? 'Pause' : 'Preview'}</Text>
             </TouchableOpacity>
           ) : <Text style={styles.noPreview}>No preview available</Text>}
           <TouchableOpacity onPress={() => Linking.openURL(item.trackViewUrl)}><Text style={styles.store}>View in store</Text></TouchableOpacity>
