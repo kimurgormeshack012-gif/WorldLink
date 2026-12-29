@@ -1132,6 +1132,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
         {callSession?.phase === 'active' && (
           <CallOverlay
             conversationId={selectedConversation?.id || callSession.conversationId}
+            callId={callSession.callId}
             callType={callSession.callType}
             peerName={callSession.peerName || 'WorldLink member'}
             onEnd={endCall}

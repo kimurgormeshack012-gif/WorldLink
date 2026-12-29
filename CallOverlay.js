@@ -18,7 +18,7 @@ import {
 } from 'react-native-agora';
 import { supabase } from './supabase';
 
-export default function CallOverlay({ conversationId, callType = 'video', peerName = 'WorldLink member', onEnd }) {
+export default function CallOverlay({ conversationId, callId, callType = 'video', peerName = 'WorldLink member', onEnd }) {
   const engineRef = useRef(null);
   const handlerRef = useRef(null);
   const endingRef = useRef(false);
@@ -48,8 +48,9 @@ export default function CallOverlay({ conversationId, callType = 'video', peerNa
           throw new Error('Your session has expired. Sign in again to call.');
         }
 
+        if (!callId) throw new Error('The call ID is missing. Please end this call and try again.');
         const { data: tokenData, error: tokenError } = await supabase.functions.invoke('agora-token', {
-          body: { conversationId },
+          body: { conversationId, callId, callType },
         });
         if (tokenError) throw tokenError;
         if (!tokenData?.token || !tokenData?.appId || !tokenData?.channelName || !tokenData?.uid) {
