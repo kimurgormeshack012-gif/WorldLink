@@ -12,6 +12,7 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
+  PermissionsAndroid,
   Alert,
   RefreshControl,
   Modal,
@@ -657,7 +658,36 @@ export default function MessagesScreen({ currentUserId, navigation }) {
     return true;
   };
 
+  const requestCallPermissions = async (type) => {
+    if (Platform.OS !== 'android') return true;
+    const requested = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
+    if (type === 'video') requested.push(PermissionsAndroid.PERMISSIONS.CAMERA);
+    try {
+      const result = await PermissionsAndroid.requestMultiple(requested, {
+        title: type === 'video' ? 'WorldLink video call permissions' : 'WorldLink microphone permission',
+        message: type === 'video'
+          ? 'WorldLink needs your microphone and camera to make this video call. You can choose an available Android permission option or deny access.'
+          : 'WorldLink needs your microphone to make this voice call. You can choose an available Android permission option or deny access.',
+        buttonPositive: 'Continue',
+        buttonNegative: 'Cancel',
+      });
+      const denied = requested.some(permission => result[permission] !== PermissionsAndroid.RESULTS.GRANTED);
+      if (denied) {
+        Alert.alert('Permission needed', type === 'video'
+          ? 'Allow camera and microphone access in Android settings to make video calls.'
+          : 'Allow microphone access in Android settings to make voice calls.');
+        return false;
+      }
+      return true;
+    } catch (error) {
+      Alert.alert('Permission error', error?.message || 'Could not request call permissions.');
+      return false;
+    }
+  };
+
   const startCall = async (type) => {
+    const permissionsGranted = await requestCallPermissions(type);
+    if (!permissionsGranted) return;
     if (!selectedConversation?.otherUserId || callSession || incomingCall) return;
     const callId = `${currentUserId}-${Date.now()}`;
     const invitation = {
@@ -686,6 +716,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
 
   const acceptIncomingCall = async () => {
     if (!incomingCall) return;
+    const permissionsGranted = await requestCallPermissions(incomingCall.callType);
+    if (!permissionsGranted) return;
     const accepted = await sendCallSignal('call-accepted', {
       callId: incomingCall.callId,
       fromUserId: currentUserId,
