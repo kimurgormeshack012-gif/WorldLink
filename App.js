@@ -54,7 +54,7 @@ const C = {
 };
 
 const NAV_ITEMS = [
-  { name: 'Home', icon: 'home', activeIcon: 'home' },
+  { name: 'Home', icon: 'home-outline', activeIcon: 'home-outline' },
   { name: 'Reels', icon: 'play-outline', activeIcon: 'play' },
   { name: 'Messages', icon: 'chatbubble-outline', activeIcon: 'chatbubble' },
   { name: 'Discover', icon: 'search-outline', activeIcon: 'search' },
@@ -697,7 +697,7 @@ export default function App() {
           >
             {item.name === 'Reels' ? (
               <View style={[styles.reelsNavSquare, active && styles.reelsNavSquareActive]}>
-                <Ionicons name={active ? item.activeIcon : item.icon} size={20} color={active ? '#65A5FF' : C.white} />
+                <Ionicons name={active ? item.activeIcon : item.icon} size={16} color={active ? '#65A5FF' : C.white} />
               </View>
             ) : item.name === 'Profile' ? (
               <View style={styles.bottomProfileAvatarWrap}>
@@ -1292,9 +1292,9 @@ const styles = StyleSheet.create({
   },
 
   reelsNavSquare: {
-    width: 26,
-    height: 26,
-    borderRadius: 7,
+    width: 22,
+    height: 22,
+    borderRadius: 5,
     borderWidth: 1.5,
     borderColor: '#7D879B',
     alignItems: 'center',
