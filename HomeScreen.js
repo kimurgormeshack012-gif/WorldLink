@@ -1555,6 +1555,8 @@ export default function HomeScreen({ navigation }) {
           <View style={styles.storyProgressTrack}>
             <View style={styles.storyProgressFill} />
           </View>
+          {!!selectedStory?.editor_data?.textOverlay && <Text style={{ position: 'absolute', top: '42%', left: 20, right: 20, color: '#FFFFFF', textAlign: 'center', fontSize: 27, fontWeight: '900', textShadowColor: '#000', textShadowRadius: 8 }}>{selectedStory.editor_data.textOverlay}</Text>}
+          {!!selectedStory?.editor_data?.sticker && <Text style={{ position: 'absolute', top: '20%', alignSelf: 'center', fontSize: 42 }}>{selectedStory.editor_data.sticker}</Text>}
           {!!selectedStory?.caption && (
             <View style={{ position: 'absolute', bottom: 48, left: 20, right: 20 }}>
               <Text style={{ color: '#fff', textAlign: 'center', fontSize: 16, fontWeight: '600' }}>{selectedStory.caption}</Text>
