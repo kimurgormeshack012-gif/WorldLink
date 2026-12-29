@@ -46,6 +46,7 @@ export default function CreateScreen({
   initialType,
   createType,
   selectedMusicFromSearch,
+  existingStoryFromHome,
 }) {
   const [type, setType] = useState(
     createType || initialType || 'Post'
@@ -57,6 +58,9 @@ export default function CreateScreen({
 
   const [audio, setAudio] = useState(null);
   const [selectedMusic, setSelectedMusic] = useState(null);
+  const [editingStoryId, setEditingStoryId] = useState(null);
+  const [storyTextOverlay, setStoryTextOverlay] = useState('');
+  const [storySticker, setStorySticker] = useState('');
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioUploading, setAudioUploading] = useState(false);
 
@@ -70,6 +74,18 @@ export default function CreateScreen({
 
 
   const audioPlayer = useAudioPlayer(null);
+
+  useEffect(() => {
+    if (existingStoryFromHome?.id) {
+      setType('Story'); setEditingStoryId(existingStoryFromHome.id);
+      setMedia(existingStoryFromHome.media_url || null);
+      setMediaType(existingStoryFromHome.media_type === 'video' ? 'video' : 'image');
+      setCaption(existingStoryFromHome.caption || '');
+      setStoryTextOverlay(existingStoryFromHome.editor_data?.textOverlay || '');
+      setStorySticker(existingStoryFromHome.editor_data?.sticker || '');
+      if (existingStoryFromHome.music_track_id) setSelectedMusic({ trackId: existingStoryFromHome.music_track_id, trackName: existingStoryFromHome.music_title, artistName: existingStoryFromHome.music_artist, collectionName: existingStoryFromHome.music_album, artworkUrl100: existingStoryFromHome.music_artwork_url, previewUrl: existingStoryFromHome.music_preview_url, trackTimeMillis: existingStoryFromHome.music_duration_ms });
+    }
+  }, [existingStoryFromHome]);
 
   useEffect(() => {
     if (selectedMusicFromSearch?.trackId) {
@@ -570,18 +586,8 @@ export default function CreateScreen({
         music_start_ms: selectedMusic ? 0 : null,
         music_duration_ms: selectedMusic?.trackTimeMillis || null,
         music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
-        editor_data: selectedMusic ? {
-          version: 1,
-          musicSticker: {
-            provider: 'itunes',
-            trackId: String(selectedMusic.trackId),
-            title: selectedMusic.trackName,
-            artist: selectedMusic.artistName,
-            album: selectedMusic.collectionName || null,
-            artworkUrl: selectedMusic.artworkUrl100 || null,
-            startMs: 0,
-          },
-        } : {},
+        editor_data: { version: 1, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null,
+          musicSticker: selectedMusic ? { provider: 'itunes', trackId: String(selectedMusic.trackId), title: selectedMusic.trackName, artist: selectedMusic.artistName, album: selectedMusic.collectionName || null, artworkUrl: selectedMusic.artworkUrl100 || null, startMs: 0 } : null },
       });
 
     if (error) throw error;
@@ -710,7 +716,17 @@ export default function CreateScreen({
       } else if (type === 'Reel') {
         await publishReel(mediaUrl, audioData);
       } else if (type === 'Story') {
-        await publishStory(mediaUrl, audioData);
+        if (editingStoryId) {
+          const { error } = await supabase.from('stories').update({ media_url: mediaUrl, media_type: mediaType === 'video' ? 'video' : 'photo', caption: caption.trim() || null,
+            music_provider: selectedMusic ? 'itunes' : null, music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
+            music_title: selectedMusic?.trackName || null, music_artist: selectedMusic?.artistName || null, music_album: selectedMusic?.collectionName || null,
+            music_artwork_url: selectedMusic?.artworkUrl100 || null, music_preview_url: selectedMusic?.previewUrl || null,
+            music_start_ms: selectedMusic ? 0 : null, music_duration_ms: selectedMusic?.trackTimeMillis || null,
+            music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
+            editor_data: { version: 1, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null },
+          }).eq('id', editingStoryId).eq('user_id', currentUserId);
+          if (error) throw error;
+        } else await publishStory(mediaUrl, audioData);
       }
 
       Alert.alert(
@@ -722,7 +738,7 @@ export default function CreateScreen({
       setMedia(null);
       setMediaType(null);
       setLocation('');
-      setSelectedMusic(null);
+      setSelectedMusic(null); setEditingStoryId(null); setStoryTextOverlay(''); setStorySticker('');
       clearAudio();
 
       navigation?.navigate('Home');
@@ -793,11 +809,11 @@ export default function CreateScreen({
     return (
       <View style={styles.previewContainer}>
         {mediaType === 'image' ? (
-          <Image
-            source={{ uri: media }}
-            style={styles.preview}
-            resizeMode="cover"
-          />
+          <View style={{ width: '100%', height: 290 }}>
+            <Image source={{ uri: media }} style={styles.preview} resizeMode="cover" />
+            {!!storyTextOverlay && <Text style={{ position: 'absolute', top: '42%', left: 16, right: 16, color: '#FFFFFF', fontSize: 27, fontWeight: '900', textAlign: 'center', textShadowColor: '#000', textShadowRadius: 8 }}>{storyTextOverlay}</Text>}
+            {!!storySticker && <Text style={{ position: 'absolute', top: '20%', alignSelf: 'center', fontSize: 42 }}>{storySticker}</Text>}
+          </View>
         ) : (
           <View style={styles.videoPreview}>
             <Ionicons
@@ -954,6 +970,14 @@ export default function CreateScreen({
         keyboardShouldPersistTaps="handled"
       >
         <MediaPreview />
+
+        {type === 'Story' && <View style={{ marginHorizontal: 14, marginTop: 12, padding: 13, borderRadius: 15, backgroundColor: C.card, borderWidth: 1, borderColor: C.border }}>
+          <Text style={{ color: C.white, fontWeight: '900', fontSize: 15, marginBottom: 10 }}>Story editor tools</Text>
+          <TextInput value={storyTextOverlay} onChangeText={setStoryTextOverlay} placeholder="Add text to your story" placeholderTextColor={C.muted} style={{ color: C.white, backgroundColor: C.surface, borderRadius: 10, padding: 11, marginBottom: 10 }} maxLength={100} />
+          <Text style={{ color: C.muted, fontSize: 11, marginBottom: 7 }}>Stickers</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{['❤️','😂','🔥','⭐','🎉','🌍','⚽','✨'].map(item => <TouchableOpacity key={item} onPress={() => setStorySticker(item)} style={{ padding: 8, borderRadius: 9, backgroundColor: storySticker === item ? C.blue : C.surface }}><Text style={{ fontSize: 22 }}>{item}</Text></TouchableOpacity>)}<TouchableOpacity onPress={() => setStorySticker('')} style={{ padding: 8, justifyContent: 'center' }}><Text style={{ color: '#FF8888', fontSize: 11 }}>Clear</Text></TouchableOpacity></View>
+          <Text style={{ color: C.muted, fontSize: 10 }}>Text and stickers are saved with your story. Drawing tools still need a dedicated drawing component.</Text>
+        </View>}
 
         <View style={styles.galleryTypeDock}>
           {types.filter(item => item.name !== 'Live').map((item) => (
