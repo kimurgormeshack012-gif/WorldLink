@@ -2280,7 +2280,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 30,
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 30 : 24,
+    paddingBottom: 24,
   },
   storyOptionsHandle: {
     alignSelf: 'center',
@@ -2351,7 +2351,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 30,
     paddingHorizontal: 24,
     paddingTop: 12,
-    paddingBottom: Platform.OS === 'ios' ? 30 : 24,
+    paddingBottom: 24,
     borderTopWidth: 1,
     borderColor: '#292D31',
     minHeight: 390,
