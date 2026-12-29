@@ -77,6 +77,8 @@ export default function App() {
   const [offline, setOffline] = useState(false);
   const [onboardingPin, setOnboardingPin] = useState('');
   const [onboardingPinConfirm, setOnboardingPinConfirm] = useState('');
+  const [unlockPin, setUnlockPin] = useState('');
+  const [unlockBusy, setUnlockBusy] = useState(false);
   const [onboardingPinBusy, setOnboardingPinBusy] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en-US');
   const [contentRulesAccepted, setContentRulesAccepted] = useState(false);
@@ -123,6 +125,32 @@ export default function App() {
     }
   };
 
+  const routeAuthenticatedUser = async userId => {
+    setCurrentUserId(userId || null);
+    if (!userId) { setScreen('Login'); return; }
+    try {
+      const storedPin = await SecureStore.getItemAsync(`worldlink_pin_${userId}`);
+      if (storedPin) {
+        const biometricEnabled = await SecureStore.getItemAsync(`worldlink_biometric_${userId}`);
+        if (biometricEnabled === 'true') {
+          const available = await LocalAuthentication.hasHardwareAsync();
+          const enrolled = await LocalAuthentication.isEnrolledAsync();
+          if (available && enrolled) {
+            const result = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock WorldLink', cancelLabel: 'Use PIN', disableDeviceFallback: true });
+            if (result.success) { setScreen('App'); setTab('Home'); return; }
+          }
+        }
+        setUnlockPin('');
+        setScreen('PinUnlock');
+      } else {
+        setScreen('App');
+      }
+    } catch (error) {
+      console.warn('WorldLink secure unlock unavailable:', error.message);
+      setScreen('PinUnlock');
+    }
+  };
+
   // ----------------------------------
   // SUPABASE AUTHENTICATION
   // ----------------------------------
@@ -158,7 +186,8 @@ export default function App() {
         if (activeSession) rememberAccountSession(activeSession);
         setCurrentUserId(activeSession?.user?.id || null);
 
-        setScreen(activeSession?.user ? 'App' : 'Login');
+        if (activeSession?.user) await routeAuthenticatedUser(activeSession.user.id);
+        else setScreen('Login');
         setOffline(false);
       } catch (error) {
         console.log('WorldLink authentication error:', error.message);
@@ -183,7 +212,8 @@ export default function App() {
       setCurrentUserId(newSession?.user?.id || null);
       if (newSession) rememberAccountSession(newSession);
 
-      setScreen(newSession?.user ? 'App' : 'Login');
+      if (newSession?.user) routeAuthenticatedUser(newSession.user.id);
+      else setScreen('Login');
       setOffline(false);
     });
 
@@ -269,7 +299,7 @@ export default function App() {
       setSession(data.session);
       await rememberAccountSession(data.session);
       setCurrentUserId(data.user.id);
-      setScreen('App');
+      await routeAuthenticatedUser(data.user.id);
       setTab('Home');
 
       Alert.alert('Welcome to WorldLink', 'Login successful.');
@@ -1030,6 +1060,37 @@ export default function App() {
     </SafeAreaView>
   );
 
+  const PinUnlockScreen = () => (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="light-content" backgroundColor={C.background} />
+      <View style={{ flex: 1, justifyContent: 'center', padding: 26 }}>
+        <Ionicons name="lock-closed" size={52} color={C.blue} style={{ alignSelf: 'center' }} />
+        <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', textAlign: 'center', marginTop: 16 }}>Welcome back</Text>
+        <Text style={{ color: C.muted, textAlign: 'center', marginTop: 8, marginBottom: 26 }}>Enter your six-digit WorldLink PIN to continue.</Text>
+        <TextInput value={unlockPin} onChangeText={v => setUnlockPin(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" placeholderTextColor={C.muted} style={styles.input} />
+        <TouchableOpacity disabled={unlockPin.length !== 6 || unlockBusy} onPress={async () => {
+          setUnlockBusy(true);
+          try {
+            const raw = await SecureStore.getItemAsync(`worldlink_pin_${currentUserId}`);
+            if (!raw) throw new Error('No app PIN is saved on this device.');
+            const saved = JSON.parse(raw);
+            const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${saved.salt}:${unlockPin}`);
+            if (hash !== saved.hash) throw new Error('That PIN is not correct. Please try again.');
+            setUnlockPin('');
+            setScreen('App');
+            setTab('Home');
+          } catch (error) { showError('Could not unlock WorldLink', error.message); }
+          finally { setUnlockBusy(false); }
+        }} style={[styles.errorButton, { opacity: unlockPin.length === 6 && !unlockBusy ? 1 : 0.5 }]}>
+          {unlockBusy ? <ActivityIndicator color="#fff" /> : <Text style={styles.errorButtonText}>Unlock</Text>}
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => Alert.alert('Forgot app PIN?', 'Sign out and sign in again with your WorldLink account password to set up a new app PIN.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Sign out', style: 'destructive', onPress: () => supabase.auth.signOut() }])} style={{ padding: 16 }}>
+          <Text style={{ color: C.blue, textAlign: 'center', fontWeight: '700' }}>Forgot PIN?</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
+
   const PinSetupScreen = () => (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.background} />
@@ -1294,6 +1355,7 @@ export default function App() {
   }
   if (screen === 'ContentPledge') return <ContentPledgeScreen />;
   if (screen === 'PinSetup') return <PinSetupScreen />;
+  if (screen === 'PinUnlock') return <PinUnlockScreen />;
   if (screen === 'Splash' || offline) return <OfflineSplash />;
 
   // ----------------------------------
