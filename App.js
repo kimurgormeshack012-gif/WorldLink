@@ -943,6 +943,7 @@ export default function App() {
             navigation={navigation}
             initialType={createType}
             createType={createType}
+            selectedMusicFromSearch={routeParams?.selectedMusic}
           />
         );
 
@@ -973,7 +974,15 @@ export default function App() {
         );
 
       case 'Music':
-        return <MusicSearchScreen navigation={navigation} />;
+        return (
+          <MusicSearchScreen
+            navigation={navigation}
+            onSelectTrack={track => {
+              setRouteParams(current => ({ ...current, selectedMusic: track }));
+              setTab('Create');
+            }}
+          />
+        );
 
       case 'Notes':
         return <NotesScreen currentUserId={currentUserId} navigation={navigation} />;
