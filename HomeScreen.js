@@ -156,6 +156,9 @@ export default function HomeScreen({ navigation }) {
   const [username, setUsername] = useState('Explorer');
   const [currentUserId, setCurrentUserId] = useState(null);
   const [myAvatar, setMyAvatar] = useState(null);
+  const [feedMode, setFeedMode] = useState('all');
+  const [feedModeMenuVisible, setFeedModeMenuVisible] = useState(false);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const [commentModal, setCommentModal] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
@@ -297,6 +300,9 @@ export default function HomeScreen({ navigation }) {
       );
 
       setMyAvatar(profile?.avatar_url || null);
+      const { count: unreadCount, error: unreadError } = await supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', user.id).eq('is_read', false);
+      if (unreadError) console.log('Notification badge error:', unreadError.message);
+      setUnreadNotifications(unreadCount || 0);
 
       await loadStories(user.id);
 
@@ -465,6 +471,7 @@ export default function HomeScreen({ navigation }) {
         { event: '*', schema: 'public', table: 'stories' },
         () => loadHome()
       )
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => loadHome())
       .subscribe();
 
     return () => {
@@ -1172,23 +1179,21 @@ export default function HomeScreen({ navigation }) {
         }
       >
         <View style={styles.instagramTopBar}>
-          <View style={styles.instagramBrandGroup}>
-            <TouchableOpacity
-              onPress={() => openScreen('Create')}
-              accessibilityRole="button"
-              accessibilityLabel="Create post"
-              style={styles.instagramCreateButton}
-            >
-              <Ionicons name="add" size={27} color="#FFFFFF" />
+          <TouchableOpacity onPress={() => openScreen('Create')} accessibilityRole="button" accessibilityLabel="Create post" style={styles.instagramCreateButton}><Ionicons name="add" size={29} color="#FFFFFF" /></TouchableOpacity>
+          <View style={styles.brandDropdownAnchor}>
+            <TouchableOpacity style={styles.instagramBrandGroup} onPress={() => setFeedModeMenuVisible(value => !value)} accessibilityRole="button">
+              <Text style={styles.instagramWordmark}>WorldLink</Text><Ionicons name="chevron-down" size={20} color="#FFFFFF" />
             </TouchableOpacity>
-            <Text style={styles.instagramWordmark}>WorldLink</Text>
+            {feedModeMenuVisible && <View style={styles.feedModeMenu}>
+              <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('following'); setFeedModeMenuVisible(false); }}><Ionicons name="people-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>Following</Text>{feedMode === 'following' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
+              <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('favourites'); setFeedModeMenuVisible(false); }}><Ionicons name="star-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>Favourites</Text>{feedMode === 'favourites' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
+              <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('all'); setFeedModeMenuVisible(false); }}><Ionicons name="globe-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>For you</Text>{feedMode === 'all' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
+            </View>}
           </View>
           <View style={styles.instagramTopActions}>
-            <TouchableOpacity onPress={() => openScreen('Notifications')} accessibilityLabel="Notifications">
-              <Ionicons name="heart-outline" size={26} color="#FFFFFF" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => openScreen('Messages')} accessibilityLabel="Messages">
-              <Ionicons name="paper-plane-outline" size={25} color="#FFFFFF" />
+            <TouchableOpacity onPress={() => openScreen('Notifications')} accessibilityLabel="Notifications" style={styles.notificationBellButton}>
+              <Ionicons name="heart-outline" size={27} color="#FFFFFF" />
+              {unreadNotifications > 0 && <View style={styles.notificationRedDot} />}
             </TouchableOpacity>
           </View>
         </View>
@@ -1255,7 +1260,7 @@ export default function HomeScreen({ navigation }) {
               color={COLORS.purple}
               style={{ marginTop: 35 }}
             />
-          ) : posts.length === 0 ? (
+          ) : (feedMode === 'following' ? posts.filter(post => post.isFollowing) : feedMode === 'favourites' ? posts.filter(post => post.saved) : posts).length === 0 ? (
             <View style={styles.emptyFeed}>
               <Ionicons
                 name="planet-outline"
@@ -1278,7 +1283,7 @@ export default function HomeScreen({ navigation }) {
               </TouchableOpacity>
             </View>
           ) : (
-            posts.map(renderPost)
+            (feedMode === 'following' ? posts.filter(post => post.isFollowing) : feedMode === 'favourites' ? posts.filter(post => post.saved) : posts).map(renderPost)
           )}
         </View>
 
@@ -1613,6 +1618,15 @@ const styles = StyleSheet.create({
   },
 
   instagramTopBar: {
+    minHeight: 58, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#000000', borderBottomWidth: 0.5, borderBottomColor: '#242424', zIndex: 20, elevation: 8,
+  },
+  brandDropdownAnchor: { position: 'relative', flex: 1, alignItems: 'center' },
+  feedModeMenu: { position: 'absolute', zIndex: 50, elevation: 12, top: 39, left: '50%', marginLeft: -108, width: 216, backgroundColor: '#202126', borderRadius: 20, paddingVertical: 8, shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
+  feedModeOption: { minHeight: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 16 },
+  feedModeOptionText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600', flex: 1 },
+  notificationBellButton: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center', position: 'relative' },
+  notificationRedDot: { position: 'absolute', top: 3, right: 0, width: 10, height: 10, borderRadius: 5, backgroundColor: '#FF3040', borderWidth: 1.5, borderColor: '#000000' },
     minHeight: 54,
     paddingHorizontal: 16,
     flexDirection: 'row',
@@ -1623,20 +1637,9 @@ const styles = StyleSheet.create({
     borderBottomColor: '#242424',
   },
 
-  instagramBrandGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  instagramBrandGroup: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 
-  instagramCreateButton: {
-    width: 39,
-    height: 39,
-    borderRadius: 20,
-    backgroundColor: '#18213A',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  instagramCreateButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
 
   instagramWordmark: {
     color: '#FFFFFF',
