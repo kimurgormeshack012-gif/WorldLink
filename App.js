@@ -467,7 +467,8 @@ export default function App() {
       if (error) throw error;
       setSession(data.session);
       setCurrentUserId(data.session?.user?.id || null);
-      setScreen(data.session?.user ? 'App' : 'Login');
+      if (data.session?.user) await routeAuthenticatedUser(data.session.user.id);
+      else setScreen('Login');
       setOffline(false);
     } catch (error) {
       setOffline(true);
