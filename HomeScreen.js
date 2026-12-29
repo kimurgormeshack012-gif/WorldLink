@@ -1582,6 +1582,7 @@ export default function HomeScreen({ navigation }) {
               <Text style={styles.storyHeaderName}>{selectedStory?.storyOwnerName || 'WorldLink Member'}</Text>
               <Text style={styles.storyHeaderTime}>{selectedStory?.created_at ? timeAgo(selectedStory.created_at) : 'WorldLink story'}</Text>
             </View>
+            {selectedStory?.user_id === currentUserId && <TouchableOpacity onPress={() => { setStoryOptionsVisible(false); setStoryViewerVisible(false); openScreen('Create', { initialType: 'Story', existingStory: selectedStory }); }} style={{ padding: 10 }}><Ionicons name="create-outline" size={23} color="#FFFFFF" /></TouchableOpacity>}
             <TouchableOpacity onPress={openStoryOptions} style={{ padding: 10 }}>
               <View style={styles.postMenuTwoLines}>
                 <View style={styles.postMenuLine} />
