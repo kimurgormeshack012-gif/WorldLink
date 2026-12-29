@@ -1179,7 +1179,17 @@ export default function HomeScreen({ navigation }) {
         }
       >
         <View style={styles.instagramTopBar}>
-          <TouchableOpacity onPress={() => openScreen('Create')} accessibilityRole="button" accessibilityLabel="Create post" style={styles.instagramCreateButton}><Ionicons name="add" size={29} color="#FFFFFF" /></TouchableOpacity>
+          <View style={styles.leftHeaderActions}>
+            <TouchableOpacity onPress={() => openScreen('Create')} accessibilityRole="button" accessibilityLabel="Create post" style={styles.instagramCreateButton}>
+              <Ionicons name="add" size={29} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => openScreen('LinkAI')} accessibilityRole="button" accessibilityLabel="Open Link AI assistant" style={styles.linkAiButton}>
+              <LinearGradient colors={['#38D6D0', '#397BFF', '#985BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.linkAiMark}>
+                <Ionicons name="git-network" size={19} color="#FFFFFF" />
+                <View style={styles.linkAiSparkle}><Ionicons name="sparkles" size={10} color="#FFFFFF" /></View>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
           <View style={styles.brandDropdownAnchor}>
             <TouchableOpacity style={styles.instagramBrandGroup} onPress={() => setFeedModeMenuVisible(value => !value)} accessibilityRole="button">
               <Text style={styles.instagramWordmark}>WorldLink</Text><Ionicons name="chevron-down" size={20} color="#FFFFFF" />
@@ -1636,6 +1646,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.5,
     borderBottomColor: '#242424',
   },
+
+  leftHeaderActions: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  linkAiButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  linkAiMark: { width: 31, height: 31, borderRadius: 11, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#FFFFFF55', shadowColor: '#6C83FF', shadowOpacity: 0.35, shadowRadius: 7, shadowOffset: { width: 0, height: 2 } },
+  linkAiSparkle: { position: 'absolute', top: -4, right: -5, width: 15, height: 15, borderRadius: 8, backgroundColor: '#9B7CFF', borderWidth: 1.5, borderColor: '#000000', alignItems: 'center', justifyContent: 'center' },
 
   instagramBrandGroup: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
 
