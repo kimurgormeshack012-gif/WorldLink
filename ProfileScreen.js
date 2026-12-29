@@ -184,6 +184,7 @@ export default function ProfileScreen({
   currentUserId,
   navigation,
   onSwitchAccount,
+  onAvatarChange,
 }) {
   const [profile, setProfile] = useState(null);
   const [verifiedBadge, setVerifiedBadge] = useState(null);
@@ -468,6 +469,7 @@ export default function ProfileScreen({
 
       setProfile(data);
       setAvatar(data.avatar_url);
+      onAvatarChange?.(data.avatar_url || null);
       setEditVisible(false);
 
       Alert.alert(

@@ -46,6 +46,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
   const [headerNotes, setHeaderNotes] = useState([]);
   const [headerStories, setHeaderStories] = useState([]);
   const [headerProfile, setHeaderProfile] = useState(null);
+  const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [messageText, setMessageText] = useState('');
 
   const [loading, setLoading] = useState(true);
@@ -155,6 +156,44 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       Alert.alert('Messaging error', error.message);
     }
   }, [currentUserId]);
+
+
+  // Keep online indicators fresh for people in search and conversations.
+  const refreshOnlineUsers = useCallback(async () => {
+    const ids = [...new Set([
+      ...conversations.map(item => item.otherUserId).filter(Boolean),
+      ...users.map(item => item.id).filter(Boolean),
+      selectedConversation?.otherUserId,
+    ].filter(id => id && id !== currentUserId))];
+    if (!ids.length) {
+      setOnlineUserIds([]);
+      return;
+    }
+    const cutoff = new Date(Date.now() - 2 * 60 * 1000).toISOString();
+    const { data, error } = await supabase.from('worldlink_presence')
+      .select('user_id,is_online,last_seen')
+      .in('user_id', ids).eq('is_online', true).gte('last_seen', cutoff);
+    if (error) {
+      console.warn('Online users could not be loaded:', error.message);
+      return;
+    }
+    setOnlineUserIds((data || []).map(row => row.user_id));
+  }, [currentUserId, conversations, users, selectedConversation?.otherUserId]);
+
+  useEffect(() => {
+    refreshOnlineUsers();
+    const channel = supabase.channel('worldlink-online-status-' + currentUserId)
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'worldlink_presence',
+      }, refreshOnlineUsers).subscribe();
+    const staleCheck = setInterval(refreshOnlineUsers, 60000);
+    return () => {
+      clearInterval(staleCheck);
+      supabase.removeChannel(channel);
+    };
+  }, [currentUserId, refreshOnlineUsers]);
+
+  const isUserOnline = userId => !!userId && onlineUserIds.includes(userId);
 
   // Load Notes and Stories for the Instagram-style Messages header.
   const loadSocialHeader = useCallback(async () => {
@@ -771,9 +810,12 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                     {selectedConversation.displayName || selectedConversation.username}
                   </Text>
                 </TouchableOpacity>
-                <Text style={styles.headerHandle} numberOfLines={1}>
-                  @{selectedConversation.username}
-                </Text>
+                <View style={styles.chatPresenceLine}>
+                  <View style={[styles.onlineDot, !isUserOnline(selectedConversation.otherUserId) && styles.offlineDot]} />
+                  <Text style={styles.headerHandle} numberOfLines={1}>
+                    {isUserOnline(selectedConversation.otherUserId) ? 'Active now' : 'Offline'}
+                  </Text>
+                </View>
               </View>
 
               <TouchableOpacity style={styles.headerAction} onPress={() => startCall('audio')}>
@@ -958,7 +1000,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                     style={styles.userRow}
                     onPress={() => openUserChat(user)}
                   >
-                    <Avatar uri={user.avatar_url} label={user.display_name || user.username} size={48} />
+                    <AvatarWithStatus uri={user.avatar_url} label={user.display_name || user.username} size={48} online={isUserOnline(user.id)} />
 
                     <Text style={styles.username}>
                       {user.username}
@@ -1067,7 +1109,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                     loadMessages(item.id);
                   }}
                 >
-                  <Avatar uri={item.avatarUrl} label={item.displayName || item.username} size={54} />
+                  <AvatarWithStatus uri={item.avatarUrl} label={item.displayName || item.username} size={54} online={isUserOnline(item.otherUserId)} />
 
                   <View style={styles.conversationInfo}>
                     <Text style={styles.username}>
@@ -1190,6 +1232,20 @@ export default function MessagesScreen({ currentUserId, navigation }) {
 }
 
 // Keeps content below the Android status bar
+function AvatarWithStatus({ uri, label, size = 48, online = false }) {
+  return (
+    <View style={{ width: size, height: size }}>
+      <Avatar uri={uri} label={label} size={size} />
+      <View style={[
+        styles.onlineDot,
+        styles.avatarOnlineDot,
+        { width: Math.max(11, size * 0.23), height: Math.max(11, size * 0.23), borderRadius: size },
+        !online && styles.offlineDot,
+      ]} />
+    </View>
+  );
+}
+
 function Avatar({ uri, label, size = 48 }) {
   const initials = (label || '?').trim().slice(0, 1).toUpperCase();
   return (
@@ -1479,6 +1535,10 @@ const styles = StyleSheet.create({
   disabledButton: {
     opacity: 0.45,
   },
+  onlineDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#35D16D' },
+  offlineDot: { backgroundColor: '#707780' },
+  avatarOnlineDot: { position: 'absolute', right: -1, bottom: -1, borderWidth: 2, borderColor: '#000' },
+  chatPresenceLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   avatarFrame: {
     backgroundColor: '#2c2c32',
     borderWidth: 1,

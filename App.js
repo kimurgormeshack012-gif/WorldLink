@@ -706,6 +706,7 @@ export default function App() {
             currentUserId={currentUserId}
             navigation={navigation}
             onSwitchAccount={handleSwitchAccount}
+            onAvatarChange={setProfileAvatarUrl}
           />
         );
 
