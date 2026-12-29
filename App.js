@@ -22,6 +22,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { supabase } from './supabase';
 import * as SecureStore from 'expo-secure-store';
+import * as Crypto from 'expo-crypto';
+import * as LocalAuthentication from 'expo-local-authentication';
 
 // EXISTING WORLDLINK SCREENS
 import HomeScreen from './HomeScreen';
@@ -72,6 +74,10 @@ export default function App() {
   const [routeParams, setRouteParams] = useState({});
 
   const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
+  const [onboardingPin, setOnboardingPin] = useState('');
+  const [onboardingPinConfirm, setOnboardingPinConfirm] = useState('');
+  const [onboardingPinBusy, setOnboardingPinBusy] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [errorDialog, setErrorDialog] = useState({ visible: false, title: '', message: '' });
 
@@ -136,12 +142,13 @@ export default function App() {
         setCurrentUserId(activeSession?.user?.id || null);
 
         setScreen(activeSession?.user ? 'App' : 'Login');
+        setOffline(false);
       } catch (error) {
         console.log('WorldLink authentication error:', error.message);
 
         if (mounted) {
-          setScreen('Login');
-          showError('Connection problem', error.message || 'WorldLink could not connect. Check your internet connection and try again.');
+          setScreen('Splash');
+          setOffline(true);
         }
       } finally {
         if (mounted) setLoading(false);
@@ -160,6 +167,7 @@ export default function App() {
       if (newSession) rememberAccountSession(newSession);
 
       setScreen(newSession?.user ? 'App' : 'Login');
+      setOffline(false);
     });
 
     return () => {
@@ -304,20 +312,93 @@ export default function App() {
         setSession(data.session);
         await rememberAccountSession(data.session);
         setCurrentUserId(data.user.id);
-        setScreen('App');
+        setScreen('TermsOnboarding');
         setTab('Home');
       } else {
-        Alert.alert(
-          'Registration successful',
-          'Check your email to verify your account before logging in.'
-        );
-
+        showError('Email confirmation required', 'Account creation did not return a login session. Check the Supabase Email provider and turn off Confirm email to enable direct entry.');
         setAuthMode('login');
       }
     } catch (error) {
-      showError('Registration unsuccessful', error.message);
+      if (/network|fetch|internet|offline|timeout/i.test(error.message || '')) {
+        setOffline(true);
+        setScreen('Splash');
+      } else showError('Registration unsuccessful', error.message);
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const acceptTermsAndContinue = async () => {
+    if (!currentUserId) {
+      showError('Account session missing', 'Please sign in again before continuing.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.from('worldlink_terms_acceptances').upsert({
+        user_id: currentUserId,
+        terms_version: '2026-12-29',
+        accepted_at: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
+      if (error) throw error;
+      setScreen('PinSetup');
+    } catch (error) {
+      showError('Could not save acceptance', error.message || 'Please try again.');
+    } finally {
+      setAuthLoading(false);
+    }
+  };
+
+  const saveOnboardingPin = async () => {
+    if (!/^[0-9]{6}$/.test(onboardingPin)) {
+      showError('Invalid passcode', 'Choose exactly six digits for your WorldLink app PIN.');
+      return;
+    }
+    if (onboardingPin !== onboardingPinConfirm) {
+      showError('Passcodes do not match', 'Enter the same six digits in both fields.');
+      return;
+    }
+    setOnboardingPinBusy(true);
+    try {
+      const randomBytes = await Crypto.getRandomBytesAsync(16);
+      const salt = Array.from(randomBytes).map(byte => byte.toString(16).padStart(2, '0')).join('');
+      const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${salt}:${onboardingPin}`);
+      await SecureStore.setItemAsync(`worldlink_pin_${currentUserId}`, JSON.stringify({ salt, hash }));
+      const hardware = await LocalAuthentication.hasHardwareAsync();
+      const enrolled = await LocalAuthentication.isEnrolledAsync();
+      if (hardware && enrolled) {
+        const result = await LocalAuthentication.authenticateAsync({
+          promptMessage: 'Enable fingerprint or face unlock for WorldLink',
+          cancelLabel: 'Skip for now',
+          disableDeviceFallback: false,
+        });
+        if (result.success) await SecureStore.setItemAsync(`worldlink_biometric_${currentUserId}`, 'true');
+      }
+      setOnboardingPin('');
+      setOnboardingPinConfirm('');
+      setScreen('App');
+      setTab('Home');
+      Alert.alert('Welcome to WorldLink', 'Your account and app security are ready.');
+    } catch (error) {
+      showError('Could not set up security', error.message || 'Please try again.');
+    } finally {
+      setOnboardingPinBusy(false);
+    }
+  };
+
+  const retryConnection = async () => {
+    setLoading(true);
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      setSession(data.session);
+      setCurrentUserId(data.session?.user?.id || null);
+      setScreen(data.session?.user ? 'App' : 'Login');
+      setOffline(false);
+    } catch (error) {
+      setOffline(true);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -844,6 +925,42 @@ export default function App() {
     }
   };
 
+  const OfflineSplash = () => (
+    <SafeAreaView style={styles.loadingScreen}>
+      <StatusBar barStyle="light-content" backgroundColor={C.background} />
+      <Text style={{ fontSize: 54 }}>🌍</Text>
+      <Text style={{ color: C.white, fontSize: 30, fontWeight: '900', marginTop: 12 }}>WorldLink</Text>
+      <Text style={{ color: C.muted, fontSize: 14, marginTop: 8, textAlign: 'center' }}>CONNECT BEYOND BORDERS</Text>
+      <Ionicons name="cloud-offline-outline" size={34} color={C.blue} style={{ marginTop: 42 }} />
+      <Text style={{ color: C.white, fontSize: 17, fontWeight: '800', marginTop: 15 }}>You're offline</Text>
+      <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center', marginTop: 8, paddingHorizontal: 34 }}>Connect to the internet to continue using WorldLink.</Text>
+      <TouchableOpacity style={[styles.errorButton, { width: 190, marginTop: 26 }]} onPress={retryConnection}>
+        <Text style={styles.errorButtonText}>Try again</Text>
+      </TouchableOpacity>
+    </SafeAreaView>
+  );
+
+  const PinSetupScreen = () => (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="light-content" backgroundColor={C.background} />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}>
+        <View style={{ alignItems: 'center', marginBottom: 28 }}>
+          <Ionicons name="shield-checkmark" size={54} color={C.blue} />
+          <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', marginTop: 14 }}>Secure your WorldLink</Text>
+          <Text style={{ color: C.muted, textAlign: 'center', marginTop: 8, lineHeight: 21 }}>Create a six-digit app PIN. You can use your phone's fingerprint or face unlock next time when available.</Text>
+        </View>
+        <Text style={styles.inputLabel}>Create six-digit PIN</Text>
+        <TextInput style={styles.input} value={onboardingPin} onChangeText={v => setOnboardingPin(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" placeholderTextColor={C.muted} />
+        <Text style={styles.inputLabel}>Confirm six-digit PIN</Text>
+        <TextInput style={styles.input} value={onboardingPinConfirm} onChangeText={v => setOnboardingPinConfirm(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" placeholderTextColor={C.muted} />
+        <TouchableOpacity style={styles.errorButton} disabled={onboardingPinBusy} onPress={saveOnboardingPin}>
+          {onboardingPinBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.errorButtonText}>Save PIN and continue</Text>}
+        </TouchableOpacity>
+        <Text style={{ color: C.muted, fontSize: 11, textAlign: 'center', marginTop: 14 }}>This is a device app PIN with optional biometrics, not a platform passkey. Your PIN is stored securely on this device.</Text>
+      </ScrollView>
+    </SafeAreaView>
+  );
+
   // ----------------------------------
   // AUTHENTICATION SCREEN
   // ----------------------------------
@@ -1080,6 +1197,12 @@ export default function App() {
       </Modal>
     </SafeAreaView>
   );
+
+  if (screen === 'TermsOnboarding') {
+    return <TermsScreen onAgree={acceptTermsAndContinue} busy={authLoading} />;
+  }
+  if (screen === 'PinSetup') return <PinSetupScreen />;
+  if (screen === 'Splash' || offline) return <OfflineSplash />;
 
   // ----------------------------------
   // LOADING
