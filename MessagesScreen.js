@@ -21,6 +21,7 @@ import {
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
+import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
@@ -881,7 +882,6 @@ export default function MessagesScreen({ currentUserId, navigation }) {
   const copyMessage = async (message) => {
     if (!message?.content) return;
     try {
-      const Clipboard = require('expo-clipboard');
       await Clipboard.setStringAsync(message.content);
       setActiveMessage(null);
     } catch (_) {
