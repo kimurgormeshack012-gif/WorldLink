@@ -61,6 +61,10 @@ export default function CreateScreen({
   const [editingStoryId, setEditingStoryId] = useState(null);
   const [storyTextOverlay, setStoryTextOverlay] = useState('');
   const [storySticker, setStorySticker] = useState('');
+  const [storyFilter, setStoryFilter] = useState('none');
+  const [storyStrokes, setStoryStrokes] = useState([]);
+  const [activeStroke, setActiveStroke] = useState(null);
+  const [brushColor, setBrushColor] = useState('#FFFFFF');
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioUploading, setAudioUploading] = useState(false);
 
@@ -83,6 +87,8 @@ export default function CreateScreen({
       setCaption(existingStoryFromHome.caption || '');
       setStoryTextOverlay(existingStoryFromHome.editor_data?.textOverlay || '');
       setStorySticker(existingStoryFromHome.editor_data?.sticker || '');
+      setStoryFilter(existingStoryFromHome.editor_data?.filter || 'none');
+      setStoryStrokes(Array.isArray(existingStoryFromHome.editor_data?.strokes) ? existingStoryFromHome.editor_data.strokes : []);
       if (existingStoryFromHome.music_track_id) setSelectedMusic({ trackId: existingStoryFromHome.music_track_id, trackName: existingStoryFromHome.music_title, artistName: existingStoryFromHome.music_artist, collectionName: existingStoryFromHome.music_album, artworkUrl100: existingStoryFromHome.music_artwork_url, previewUrl: existingStoryFromHome.music_preview_url, trackTimeMillis: existingStoryFromHome.music_duration_ms });
     }
   }, [existingStoryFromHome]);
@@ -586,7 +592,7 @@ export default function CreateScreen({
         music_start_ms: selectedMusic ? 0 : null,
         music_duration_ms: selectedMusic?.trackTimeMillis || null,
         music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
-        editor_data: { version: 1, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null,
+        editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, filter: storyFilter, strokes: storyStrokes,
           musicSticker: selectedMusic ? { provider: 'itunes', trackId: String(selectedMusic.trackId), title: selectedMusic.trackName, artist: selectedMusic.artistName, album: selectedMusic.collectionName || null, artworkUrl: selectedMusic.artworkUrl100 || null, startMs: 0 } : null },
       });
 
@@ -723,7 +729,7 @@ export default function CreateScreen({
             music_artwork_url: selectedMusic?.artworkUrl100 || null, music_preview_url: selectedMusic?.previewUrl || null,
             music_start_ms: selectedMusic ? 0 : null, music_duration_ms: selectedMusic?.trackTimeMillis || null,
             music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
-            editor_data: { version: 1, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null },
+            editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, filter: storyFilter, strokes: storyStrokes },
           }).eq('id', editingStoryId).eq('user_id', currentUserId);
           if (error) throw error;
         } else await publishStory(mediaUrl, audioData);
@@ -811,6 +817,10 @@ export default function CreateScreen({
         {mediaType === 'image' ? (
           <View style={{ width: '100%', height: 290 }}>
             <Image source={{ uri: media }} style={styles.preview} resizeMode="cover" />
+            {storyFilter !== 'none' && <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: ({ warm: 'rgba(255,145,65,0.20)', cool: 'rgba(55,135,255,0.18)', mono: 'rgba(25,25,25,0.38)', fade: 'rgba(255,255,255,0.25)' })[storyFilter] || 'transparent' }]} />}
+            <View style={StyleSheet.absoluteFillObject} onTouchStart={(event) => { const { locationX, locationY } = event.nativeEvent; setActiveStroke({ color: brushColor, points: [{ x: locationX, y: locationY }] }); }} onTouchMove={(event) => { const { locationX, locationY } = event.nativeEvent; setActiveStroke(previous => previous ? { ...previous, points: [...previous.points, { x: locationX, y: locationY }] } : null); }} onTouchEnd={() => { if (activeStroke?.points?.length) setStoryStrokes(previous => [...previous, activeStroke]); setActiveStroke(null); }}>
+              {[...storyStrokes, ...(activeStroke ? [activeStroke] : [])].map((stroke, strokeIndex) => stroke.points.slice(1).map((point, pointIndex) => { const previous = stroke.points[pointIndex]; const dx = point.x - previous.x; const dy = point.y - previous.y; const length = Math.sqrt(dx * dx + dy * dy); const angle = Math.atan2(dy, dx) * 180 / Math.PI; return <View key={`${strokeIndex}-${pointIndex}`} pointerEvents="none" style={{ position: 'absolute', left: previous.x, top: previous.y, width: length, height: 4, borderRadius: 3, backgroundColor: stroke.color, transform: [{ rotate: `${angle}deg` }], transformOrigin: 'left center' }} />; }))}
+            </View>
             {!!storyTextOverlay && <Text style={{ position: 'absolute', top: '42%', left: 16, right: 16, color: '#FFFFFF', fontSize: 27, fontWeight: '900', textAlign: 'center', textShadowColor: '#000', textShadowRadius: 8 }}>{storyTextOverlay}</Text>}
             {!!storySticker && <Text style={{ position: 'absolute', top: '20%', alignSelf: 'center', fontSize: 42 }}>{storySticker}</Text>}
           </View>
@@ -976,7 +986,11 @@ export default function CreateScreen({
           <TextInput value={storyTextOverlay} onChangeText={setStoryTextOverlay} placeholder="Add text to your story" placeholderTextColor={C.muted} style={{ color: C.white, backgroundColor: C.surface, borderRadius: 10, padding: 11, marginBottom: 10 }} maxLength={100} />
           <Text style={{ color: C.muted, fontSize: 11, marginBottom: 7 }}>Stickers</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{['❤️','😂','🔥','⭐','🎉','🌍','⚽','✨'].map(item => <TouchableOpacity key={item} onPress={() => setStorySticker(item)} style={{ padding: 8, borderRadius: 9, backgroundColor: storySticker === item ? C.blue : C.surface }}><Text style={{ fontSize: 22 }}>{item}</Text></TouchableOpacity>)}<TouchableOpacity onPress={() => setStorySticker('')} style={{ padding: 8, justifyContent: 'center' }}><Text style={{ color: '#FF8888', fontSize: 11 }}>Clear</Text></TouchableOpacity></View>
-          <Text style={{ color: C.muted, fontSize: 10 }}>Text and stickers are saved with your story. Drawing tools still need a dedicated drawing component.</Text>
+          <Text style={{ color: C.muted, fontSize: 11, marginBottom: 7 }}>Photo filters</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 }}>{[{id:'none',label:'Original'},{id:'warm',label:'Warm'},{id:'cool',label:'Cool'},{id:'mono',label:'B&W'},{id:'fade',label:'Fade'}].map(item => <TouchableOpacity key={item.id} onPress={() => setStoryFilter(item.id)} style={{ paddingHorizontal: 11, paddingVertical: 8, borderRadius: 9, backgroundColor: storyFilter === item.id ? C.blue : C.surface }}><Text style={{ color: C.white, fontSize: 12 }}>{item.label}</Text></TouchableOpacity>)}</View>
+          <Text style={{ color: C.muted, fontSize: 11, marginBottom: 7 }}>Draw on your photo</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 9, marginBottom: 10 }}>{['#FFFFFF','#FF4D67','#FFD84D','#38D98B','#48A7FF'].map(color => <TouchableOpacity key={color} onPress={() => setBrushColor(color)} style={{ width: 27, height: 27, borderRadius: 14, backgroundColor: color, borderWidth: brushColor === color ? 3 : 1, borderColor: brushColor === color ? C.blue : '#FFFFFF' }} />)}<TouchableOpacity onPress={() => setStoryStrokes([])}><Text style={{ color: '#FF8888', fontSize: 12 }}>Clear drawing</Text></TouchableOpacity></View>
+          <Text style={{ color: C.muted, fontSize: 10 }}>Draw directly on the photo preview. Text, stickers, drawing and filter settings are saved with your story.</Text>
         </View>}
 
         <View style={styles.galleryTypeDock}>
