@@ -844,24 +844,23 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                 <Ionicons name="arrow-back" size={26} color="#fff" />
               </TouchableOpacity>
 
-              <TouchableOpacity onPress={openPublicProfile} activeOpacity={0.8}>
-                <Avatar
-                  uri={selectedConversation.avatarUrl}
-                  label={selectedConversation.displayName || selectedConversation.username}
-                  size={42}
-                />
+              <TouchableOpacity onPress={() => selectedConversation.isGroup ? Alert.alert('Group members', (selectedConversation.groupMembers || []).map(person => '@' + (person.username || 'member')).join('\n')) : openPublicProfile()} activeOpacity={0.8}>
+                {selectedConversation.isGroup ? (
+                  <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: '#263455', alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="people" size={22} color="#fff" />
+                  </View>
+                ) : (
+                  <Avatar uri={selectedConversation.avatarUrl} label={selectedConversation.displayName || selectedConversation.username} size={42} />
+                )}
               </TouchableOpacity>
 
               <View style={styles.chatHeaderText}>
-                <TouchableOpacity onPress={openPublicProfile}>
-                  <Text style={styles.headerName} numberOfLines={1}>
-                    {selectedConversation.displayName || selectedConversation.username}
-                  </Text>
+                <TouchableOpacity onPress={() => selectedConversation.isGroup ? Alert.alert('Group members', (selectedConversation.groupMembers || []).map(person => '@' + (person.username || 'member')).join('\n')) : openPublicProfile()}>
+                  <Text style={styles.headerName} numberOfLines={1}>{selectedConversation.displayName || selectedConversation.username}</Text>
                 </TouchableOpacity>
                 <View style={styles.chatPresenceLine}>
-                  <View style={[styles.onlineDot, !isUserOnline(selectedConversation.otherUserId) && styles.offlineDot]} />
                   <Text style={styles.headerHandle} numberOfLines={1}>
-                    {isUserOnline(selectedConversation.otherUserId) ? 'Active now' : 'Offline'}
+                    {selectedConversation.isGroup ? `Group · ${(selectedConversation.groupMembers || []).length + 1} members` : isUserOnline(selectedConversation.otherUserId) ? 'Active now' : 'Offline'}
                   </Text>
                 </View>
               </View>
@@ -884,23 +883,19 @@ export default function MessagesScreen({ currentUserId, navigation }) {
               contentContainerStyle={styles.messageList}
               ListHeaderComponent={
                 <View style={styles.profileIntro}>
-                  <Avatar
-                    uri={selectedConversation.avatarUrl}
-                    label={selectedConversation.displayName || selectedConversation.username}
-                    size={124}
-                  />
-                  <Text style={styles.profileDisplayName}>
-                    {selectedConversation.displayName || selectedConversation.username}
-                  </Text>
-                  <Text style={styles.profileUsername}>
-                    @{selectedConversation.username}
-                  </Text>
-                  <Text style={styles.profileJoined}>
-                    {selectedConversation.joinedAt
-                      ? `WorldLink member · Joined ${new Date(selectedConversation.joinedAt).toLocaleDateString([], { month: 'short', year: 'numeric' })}`
-                      : 'WorldLink member'}
-                  </Text>
-                  <View style={styles.profileActions}>
+                  {selectedConversation.isGroup ? (
+                    <View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: '#263455', alignItems: 'center', justifyContent: 'center' }}>
+                      <Ionicons name="people" size={46} color="#fff" />
+                    </View>
+                  ) : (
+                    <Avatar uri={selectedConversation.avatarUrl} label={selectedConversation.displayName || selectedConversation.username} size={124} />
+                  )}
+                  <Text style={styles.profileDisplayName}>{selectedConversation.displayName || selectedConversation.username}</Text>
+                  <Text style={styles.profileUsername}>{selectedConversation.isGroup ? `Group · ${(selectedConversation.groupMembers || []).length + 1} members` : '@' + selectedConversation.username}</Text>
+                  {!selectedConversation.isGroup && <Text style={styles.profileJoined}>
+                    {selectedConversation.joinedAt ? `WorldLink member · Joined ${new Date(selectedConversation.joinedAt).toLocaleDateString([], { month: 'short', year: 'numeric' })}` : 'WorldLink member'}
+                  </Text>}
+                  {!selectedConversation.isGroup && <View style={styles.profileActions}>
                     <TouchableOpacity
                       style={styles.profileAction}
                       onPress={openPublicProfile}
@@ -922,7 +917,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                       <Ionicons name="ban-outline" size={23} color="#fff" />
                       <Text style={styles.profileActionText}>Block</Text>
                     </TouchableOpacity>
-                  </View>
+                  </View>}
                   <View style={styles.dayDivider}>
                     <Text style={styles.dayDividerText}>MESSAGES</Text>
                   </View>
