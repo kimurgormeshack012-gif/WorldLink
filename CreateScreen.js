@@ -87,7 +87,7 @@ export default function CreateScreen({
         selected.charAt(0).toUpperCase() +
         selected.slice(1).toLowerCase();
 
-      setType(normalized);
+      setType(normalized === 'Edit story' ? 'Story' : normalized);
       setMedia(null);
       setMediaType(null);
       setCaption('');
