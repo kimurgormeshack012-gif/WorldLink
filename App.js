@@ -78,6 +78,8 @@ export default function App() {
   const [onboardingPin, setOnboardingPin] = useState('');
   const [onboardingPinConfirm, setOnboardingPinConfirm] = useState('');
   const [onboardingPinBusy, setOnboardingPinBusy] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState('en-US');
+  const [contentRulesAccepted, setContentRulesAccepted] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [errorDialog, setErrorDialog] = useState({ visible: false, title: '', message: '' });
 
@@ -327,7 +329,7 @@ export default function App() {
         setSession(data.session);
         await rememberAccountSession(data.session);
         setCurrentUserId(data.user.id);
-        setScreen('TermsOnboarding');
+        setScreen('LanguageOnboarding');
         setTab('Home');
       } else {
         showError('Email confirmation required', 'Account creation did not return a login session. Check the Supabase Email provider and turn off Confirm email to enable direct entry.');
@@ -343,6 +345,13 @@ export default function App() {
     }
   };
 
+  const saveLanguageAndContinue = async () => {
+    try {
+      await SecureStore.setItemAsync('worldlink_language', selectedLanguage);
+      setScreen('TermsOnboarding');
+    } catch (error) { showError('Could not save language', error.message); }
+  };
+
   const acceptTermsAndContinue = async () => {
     if (!currentUserId) {
       showError('Account session missing', 'Please sign in again before continuing.');
@@ -356,12 +365,32 @@ export default function App() {
         accepted_at: new Date().toISOString(),
       }, { onConflict: 'user_id' });
       if (error) throw error;
-      setScreen('PinSetup');
+      setScreen('ContentPledge');
     } catch (error) {
       showError('Could not save acceptance', error.message || 'Please try again.');
     } finally {
       setAuthLoading(false);
     }
+  };
+
+  const acceptContentRules = async () => {
+    if (!contentRulesAccepted) {
+      showError('Please confirm', 'Confirm that you will follow the WorldLink content rules before continuing.');
+      return;
+    }
+    setAuthLoading(true);
+    try {
+      const { error } = await supabase.from('worldlink_content_acceptances').upsert({
+        user_id: currentUserId,
+        policy_version: '2026-12-29',
+        accepted_at: new Date().toISOString(),
+        no_nudity_confirmed: true,
+      }, { onConflict: 'user_id' });
+      if (error) throw error;
+      setScreen('PinSetup');
+    } catch (error) {
+      showError('Could not save confirmation', error.message || 'Please try again.');
+    } finally { setAuthLoading(false); }
   };
 
   const saveOnboardingPin = async () => {
@@ -955,6 +984,52 @@ export default function App() {
     </SafeAreaView>
   );
 
+  const LanguageOnboardingScreen = () => {
+    const languages = [
+      ['en-US', 'English (US)'], ['en-GB', 'English (UK)'],
+      ['pt', 'Português'], ['es', 'Español'], ['fr', 'Français'],
+      ['sw', 'Kiswahili'], ['ar', 'العربية'], ['de', 'Deutsch'],
+      ['hi', 'हिन्दी'], ['zh', '中文'],
+    ];
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar barStyle="light-content" backgroundColor={C.background} />
+        <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
+          <Ionicons name="globe-outline" size={48} color={C.blue} style={{ alignSelf: 'center' }} />
+          <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', textAlign: 'center', marginTop: 15 }}>Choose your language</Text>
+          <Text style={{ color: C.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 24 }}>Select the language you want to use as you continue setting up WorldLink.</Text>
+          {languages.map(([code, label]) => (
+            <TouchableOpacity key={code} onPress={() => setSelectedLanguage(code)} style={{ minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: selectedLanguage === code ? C.blue : C.border, backgroundColor: selectedLanguage === code ? '#142B55' : C.surface, paddingHorizontal: 15, marginBottom: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={{ color: C.white, fontSize: 15, fontWeight: selectedLanguage === code ? '800' : '500' }}>{label}</Text>
+              <Ionicons name={selectedLanguage === code ? 'radio-button-on' : 'radio-button-off'} size={21} color={selectedLanguage === code ? C.blue : C.muted} />
+            </TouchableOpacity>
+          ))}
+          <TouchableOpacity style={[styles.errorButton, { marginTop: 12 }]} onPress={saveLanguageAndContinue}>
+            <Text style={styles.errorButtonText}>Continue</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  };
+
+  const ContentPledgeScreen = () => (
+    <SafeAreaView style={styles.safe}>
+      <StatusBar barStyle="light-content" backgroundColor={C.background} />
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 24 }}>
+        <Ionicons name="shield-checkmark-outline" size={54} color={C.blue} style={{ alignSelf: 'center' }} />
+        <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', textAlign: 'center', marginTop: 16 }}>Keep WorldLink safe</Text>
+        <Text style={{ color: C.muted, fontSize: 14, textAlign: 'center', lineHeight: 22, marginTop: 10, marginBottom: 22 }}>Before continuing, please confirm that you will not post or share nude or sexually explicit photos or videos, and that you will respect other people and follow WorldLink's Community Guidelines.</Text>
+        <TouchableOpacity onPress={() => setContentRulesAccepted(value => !value)} activeOpacity={0.8} style={{ flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: contentRulesAccepted ? C.blue : C.border }}>
+          <Ionicons name={contentRulesAccepted ? 'checkbox' : 'square-outline'} size={25} color={contentRulesAccepted ? C.blue : C.muted} />
+          <Text style={{ color: C.white, flex: 1, marginLeft: 12, fontSize: 14, lineHeight: 21 }}>I confirm that I will not post nude or sexually explicit images or videos on WorldLink.</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[styles.errorButton, { marginTop: 22, opacity: contentRulesAccepted && !authLoading ? 1 : 0.5 }]} disabled={!contentRulesAccepted || authLoading} onPress={acceptContentRules}>
+          {authLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.errorButtonText}>Agree and continue</Text>}
+        </TouchableOpacity>
+      </ScrollView>
+    </SafeAreaView>
+  );
+
   const PinSetupScreen = () => (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={C.background} />
@@ -1213,9 +1288,11 @@ export default function App() {
     </SafeAreaView>
   );
 
+  if (screen === 'LanguageOnboarding') return <LanguageOnboardingScreen />;
   if (screen === 'TermsOnboarding') {
     return <TermsScreen onAgree={acceptTermsAndContinue} busy={authLoading} />;
   }
+  if (screen === 'ContentPledge') return <ContentPledgeScreen />;
   if (screen === 'PinSetup') return <PinSetupScreen />;
   if (screen === 'Splash' || offline) return <OfflineSplash />;
 
