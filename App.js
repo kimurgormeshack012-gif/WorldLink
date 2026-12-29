@@ -949,9 +949,9 @@ export default function App() {
           <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', marginTop: 14 }}>Secure your WorldLink</Text>
           <Text style={{ color: C.muted, textAlign: 'center', marginTop: 8, lineHeight: 21 }}>Create a six-digit app PIN. You can use your phone's fingerprint or face unlock next time when available.</Text>
         </View>
-        <Text style={styles.inputLabel}>Create six-digit PIN</Text>
+        <Text style={{ color: C.white, fontSize: 13, fontWeight: '700', marginBottom: 7 }}>Create six-digit PIN</Text>
         <TextInput style={styles.input} value={onboardingPin} onChangeText={v => setOnboardingPin(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" placeholderTextColor={C.muted} />
-        <Text style={styles.inputLabel}>Confirm six-digit PIN</Text>
+        <Text style={{ color: C.white, fontSize: 13, fontWeight: '700', marginBottom: 7 }}>Confirm six-digit PIN</Text>
         <TextInput style={styles.input} value={onboardingPinConfirm} onChangeText={v => setOnboardingPinConfirm(v.replace(/[^0-9]/g, '').slice(0, 6))} keyboardType="number-pad" secureTextEntry maxLength={6} placeholder="••••••" placeholderTextColor={C.muted} />
         <TouchableOpacity style={styles.errorButton} disabled={onboardingPinBusy} onPress={saveOnboardingPin}>
           {onboardingPinBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.errorButtonText}>Save PIN and continue</Text>}
