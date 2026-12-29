@@ -18,7 +18,7 @@ import {
   Platform,
   Modal,
 } from 'react-native';
-import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
+import { translate, setTranslationLanguage, LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 
