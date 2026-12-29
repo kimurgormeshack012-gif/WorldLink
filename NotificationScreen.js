@@ -25,6 +25,8 @@ export default function NotificationScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [busyIds, setBusyIds] = useState([]);
+  const [activityFilter, setActivityFilter] = useState('all');
+  const [followingActorIds, setFollowingActorIds] = useState([]);
 
   const loadData = useCallback(async () => {
     try {
@@ -84,6 +86,9 @@ export default function NotificationScreen() {
       const notificationRows = notificationResult.data || [];
       const requestRows = requestResult.data || [];
       const relationships = relationshipResult.data || [];
+      setFollowingActorIds(relationships
+        .filter(item => item.follower_id === currentUser.id && item.status === 'accepted')
+        .map(item => item.following_id));
       const profiles = profileResult.data || [];
 
       const relatedIds = new Set();
@@ -384,80 +389,28 @@ export default function NotificationScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.brand}>WORLDLINK</Text>
-          <Text style={styles.title}>Notifications</Text>
-          <Text style={styles.subtitle}>
-            Stay connected with your community.
-          </Text>
-        </View>
-
-        <View style={styles.bell}>
-          <Ionicons
-            name="notifications"
-            size={25}
-            color="#fff"
-          />
-          {unreadCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </Text>
-            </View>
-          )}
-        </View>
-      </View>
-
-      <View style={styles.tabs}>
-        <TouchableOpacity
-          style={[styles.tab, tab === 'activity' && styles.activeTab]}
-          onPress={() => setTab('activity')}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              tab === 'activity' && styles.activeTabText,
-            ]}
-          >
-            Activity
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tab, tab === 'requests' && styles.activeTab]}
-          onPress={() => setTab('requests')}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              tab === 'requests' && styles.activeTabText,
-            ]}
-          >
-            Requests
-          </Text>
-          {requests.length > 0 && (
-            <View style={styles.requestBadge}>
-              <Text style={styles.requestBadgeText}>
-                {requests.length}
-              </Text>
-            </View>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.tab, tab === 'suggestions' && styles.activeTab]}
-          onPress={() => setTab('suggestions')}
-        >
-          <Text
-            style={[
-              styles.tabText,
-              tab === 'suggestions' && styles.activeTabText,
-            ]}
-          >
-            Suggestions
-          </Text>
+        <Text style={styles.title}>Notifications</Text>
+        <TouchableOpacity style={styles.requestShortcut} onPress={() => setTab('requests')}>
+          <Ionicons name="person-add-outline" size={18} color="#fff" />
+          <Text style={styles.requestShortcutText}>Follow requests</Text>
+          {requests.length > 0 && <View style={styles.requestShortcutBadge}><Text style={styles.requestBadgeText}>{requests.length}</Text></View>}
         </TouchableOpacity>
       </View>
+
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroller} contentContainerStyle={styles.filterRow}>
+        {[
+          { key: 'all', label: 'All' },
+          { key: 'following', label: 'People you follow' },
+          { key: 'comments', label: 'Comments' },
+          { key: 'follows', label: 'Follows' },
+          { key: 'tags', label: 'Tags and mentions' },
+        ].map(item => (
+          <TouchableOpacity key={item.key} onPress={() => { setTab('activity'); setActivityFilter(item.key); }}
+            style={[styles.filterChip, tab === 'activity' && activityFilter === item.key && styles.filterChipActive]}>
+            <Text style={[styles.filterChipText, tab === 'activity' && activityFilter === item.key && styles.filterChipTextActive]}>{item.label}</Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -474,56 +427,37 @@ export default function NotificationScreen() {
       >
         {tab === 'activity' && (
           <View style={styles.content}>
-            <Text style={styles.sectionTitle}>Recent activity</Text>
-
-            {notifications.length === 0 ? (
-              <View style={styles.empty}>
-                <Ionicons
-                  name="notifications-off-outline"
-                  size={48}
-                  color="#8E79CA"
-                />
-                <Text style={styles.emptyTitle}>
-                  You're all caught up
-                </Text>
-                <Text style={styles.emptyText}>
-                  New WorldLink activity will appear here.
-                </Text>
-              </View>
-            ) : (
-              notifications.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.notificationRow,
-                    !item.is_read && styles.unreadRow,
-                  ]}
-                  activeOpacity={0.8}
-                  onPress={() => markRead(item)}
-                >
+            <Text style={styles.sectionTitle}>Today</Text>
+            {(() => {
+              const visibleNotifications = notifications.filter(item => {
+                const kind = String(item.type || '').toLowerCase();
+                if (activityFilter === 'following') return followingActorIds.includes(item.actor_id);
+                if (activityFilter === 'comments') return kind.includes('comment') || kind.includes('reply');
+                if (activityFilter === 'follows') return kind.includes('follow');
+                if (activityFilter === 'tags') return kind.includes('tag') || kind.includes('mention');
+                return true;
+              });
+              if (!visibleNotifications.length) return (
+                <View style={styles.empty}>
+                  <Ionicons name="notifications-off-outline" size={46} color="#8E98B5" />
+                  <Text style={styles.emptyTitle}>{activityFilter === 'all' ? "You're all caught up" : 'No activity here yet'}</Text>
+                  <Text style={styles.emptyText}>New WorldLink activity will appear here.</Text>
+                </View>
+              );
+              return visibleNotifications.map(item => (
+                <TouchableOpacity key={item.id} style={[styles.notificationRow, !item.is_read && styles.unreadRow]} activeOpacity={0.8} onPress={() => markRead(item)}>
                   {avatar(item.actor)}
-
                   <View style={styles.notificationTextArea}>
                     <Text style={styles.notificationText}>
-                      <Text style={styles.actorName}>
-                        {item.actor?.display_name ||
-                          item.actor?.username ||
-                          'A WorldLink member'}
-                      </Text>
+                      <Text style={styles.actorName}>{item.actor?.display_name || item.actor?.username || 'A WorldLink member'}</Text>
                       {' '}{item.message}
                     </Text>
-
-                    <Text style={styles.time}>
-                      {timeAgo(item.created_at)}
-                    </Text>
+                    <Text style={styles.time}>{timeAgo(item.created_at)}</Text>
                   </View>
-
-                  {!item.is_read && (
-                    <View style={styles.unreadDot} />
-                  )}
+                  {!item.is_read && <View style={styles.unreadDot} />}
                 </TouchableOpacity>
-              ))
-            )}
+              ));
+            })()}
           </View>
         )}
 
@@ -674,25 +608,31 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   header: {
-    paddingTop: 25,
-    paddingHorizontal: 19,
-    paddingBottom: 22,
+    minHeight: 66,
+    paddingTop: 18,
+    paddingHorizontal: 20,
+    paddingBottom: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  requestShortcut: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: '#252B3C', borderRadius: 18, paddingHorizontal: 12, paddingVertical: 9 },
+  requestShortcutText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  requestShortcutBadge: { backgroundColor: '#536BFF', minWidth: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  filterScroller: { flexGrow: 0, marginBottom: 8 },
+  filterRow: { paddingHorizontal: 20, gap: 9, alignItems: 'center' },
+  filterChip: { paddingHorizontal: 15, height: 39, borderRadius: 12, backgroundColor: '#242936', alignItems: 'center', justifyContent: 'center' },
+  filterChipActive: { backgroundColor: '#fff' },
+  filterChipText: { color: '#E2E5EC', fontSize: 12, fontWeight: '700' },
+  filterChipTextActive: { color: '#151820' },
+
   brand: {
     color: '#A98AFF',
     fontWeight: '900',
     fontSize: 12,
     letterSpacing: 3,
   },
-  title: {
-    color: '#fff',
-    fontWeight: '900',
-    fontSize: 27,
-    marginTop: 8,
-  },
+  title: { color: '#fff', fontWeight: '800', fontSize: 25 },
   subtitle: {
     color: '#A9A1BE',
     fontSize: 12,
