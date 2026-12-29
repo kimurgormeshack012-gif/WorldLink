@@ -60,6 +60,11 @@ export default function CreateScreen({
   const [uploading, setUploading] = useState(false);
   const [location, setLocation] = useState('');
   const [liveAudience, setLiveAudience] = useState('Followers');
+  const [drafts, setDrafts] = useState([]);
+  const [draftLoading, setDraftLoading] = useState(false);
+  const [storyOptions, setStoryOptions] = useState([]);
+  const [selectedStoryIds, setSelectedStoryIds] = useState([]);
+
 
   const audioPlayer = useAudioPlayer(null);
 
@@ -175,6 +180,102 @@ export default function CreateScreen({
       Alert.alert('Camera error', error.message || 'Could not open the camera.');
     }
   };
+
+  const loadDrafts = async () => {
+    if (!currentUserId) return [];
+    setDraftLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('worldlink_content_drafts')
+        .select('*')
+        .eq('user_id', currentUserId)
+        .order('updated_at', { ascending: false });
+      if (error) throw error;
+      setDrafts(data || []);
+      return data || [];
+    } catch (error) {
+      Alert.alert('Drafts unavailable', error.message || 'Could not load drafts.');
+      return [];
+    } finally {
+      setDraftLoading(false);
+    }
+  };
+
+  const openDrafts = async () => {
+    const rows = await loadDrafts();
+    if (!rows.length) {
+      Alert.alert('Drafts', 'You have no saved drafts yet.');
+      return;
+    }
+    Alert.alert('Your drafts', 'Choose a draft to continue editing.', [
+      ...rows.slice(0, 4).map(draft => ({
+        text: `${draft.content_type} · ${(draft.caption || 'Untitled').slice(0, 25)}`,
+        onPress: () => {
+          setType(draft.content_type);
+          setCaption(draft.caption || '');
+          setMedia(draft.media_url || null);
+          setMediaType(draft.media_type || null);
+          setLocation(draft.location || '');
+          setAudio(draft.audio_url ? { uri: draft.audio_url, name: draft.audio_name || 'Saved audio', mimeType: draft.audio_mime_type || 'audio/mpeg' } : null);
+          if (draft.audio_url) audioPlayer.replace(draft.audio_url);
+        },
+      })),
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+
+  const saveDraft = async () => {
+    if (!currentUserId) {
+      Alert.alert('Sign in required', 'Sign in to save a draft.');
+      return;
+    }
+    setUploading(true);
+    try {
+      const mediaUrl = media ? (media.startsWith('http') ? media : await uploadMedia()) : null;
+      const audioData = audio ? (audio.uri.startsWith('http') ? {
+        audio_url: audio.uri, audio_name: audio.name, audio_mime_type: audio.mimeType,
+      } : await uploadAudio()) : null;
+      const payload = {
+        user_id: currentUserId,
+        content_type: type,
+        caption: caption.trim() || null,
+        media_url: mediaUrl,
+        media_type: mediaType,
+        location: location.trim() || null,
+        audio_url: audioData?.audio_url || null,
+        audio_name: audioData?.audio_name || null,
+        audio_mime_type: audioData?.audio_mime_type || null,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await supabase.from('worldlink_content_drafts').insert(payload);
+      if (error) throw error;
+      Alert.alert('Draft saved', 'Your work is saved in Drafts.');
+      await loadDrafts();
+    } catch (error) {
+      Alert.alert('Could not save draft', error.message || 'Please try again.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const loadOwnStories = async () => {
+    if (!currentUserId) return;
+    const { data, error } = await supabase
+      .from('stories')
+      .select('id,media_url,media_type,caption,created_at')
+      .eq('user_id', currentUserId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) {
+      Alert.alert('Stories unavailable', error.message || 'Could not load your stories.');
+      return;
+    }
+    setStoryOptions(data || []);
+  };
+
+  useEffect(() => {
+    if (type === 'Highlight') loadOwnStories();
+  }, [type, currentUserId]);
 
   // SELECT AUDIO
 
@@ -308,6 +409,7 @@ export default function CreateScreen({
   // UPLOAD PHOTO OR VIDEO
 
   const uploadMedia = async () => {
+    if (media?.startsWith('http')) return media;
     if (!media || !currentUserId) {
       throw new Error('Select media and sign in first.');
     }
@@ -360,6 +462,7 @@ export default function CreateScreen({
 
   const uploadAudio = async () => {
     if (!audio) return null;
+    if (audio.uri?.startsWith('http')) return { audio_url: audio.uri, audio_name: audio.name, audio_mime_type: audio.mimeType };
 
     if (!currentUserId) {
       throw new Error('Sign in before uploading audio.');
@@ -485,6 +588,29 @@ export default function CreateScreen({
       return;
     }
 
+    if (type === 'Highlight') {
+      if (!selectedStoryIds.length) {
+        Alert.alert('Choose stories', 'Select at least one of your stories for this highlight.');
+        return;
+      }
+      const chosen = storyOptions.filter(story => selectedStoryIds.includes(story.id));
+      const { error } = await supabase.from('story_highlights').insert({
+        user_id: currentUserId,
+        title: caption.trim().slice(0, 60) || 'My Highlight',
+        cover_url: chosen[0]?.media_url || null,
+        story_ids: selectedStoryIds,
+      });
+      if (error) {
+        Alert.alert('Highlight failed', error.message || 'Could not create highlight.');
+        return;
+      }
+      Alert.alert('Highlight created', 'Your selected stories are now saved in a profile highlight.');
+      setSelectedStoryIds([]);
+      setCaption('');
+      navigation?.navigate('Profile');
+      return;
+    }
+
     if (type === 'Live') {
       if (Platform.OS === 'android') {
         try {
@@ -584,12 +710,37 @@ export default function CreateScreen({
     { name: 'Post', icon: 'images-outline' },
     { name: 'Reel', icon: 'play-circle-outline' },
     { name: 'Story', icon: 'add-circle-outline' },
+    { name: 'Highlight', icon: 'star-outline' },
     { name: 'Live', icon: 'radio-outline' },
   ];
 
   // MEDIA PREVIEW
 
   const MediaPreview = () => {
+    if (type === 'Highlight') {
+      return (
+        <View style={styles.highlightPicker}>
+          <Text style={styles.highlightTitle}>Choose stories for your highlight</Text>
+          <Text style={styles.highlightHint}>Select one or more stories you have shared.</Text>
+          {storyOptions.length === 0 ? (
+            <Text style={styles.highlightHint}>No stories found yet. Publish a story first.</Text>
+          ) : storyOptions.map(story => {
+            const selected = selectedStoryIds.includes(story.id);
+            return (
+              <TouchableOpacity key={story.id} style={styles.highlightStoryRow} onPress={() => setSelectedStoryIds(previous => selected ? previous.filter(id => id !== story.id) : [...previous, story.id])}>
+                <Image source={{ uri: story.media_url }} style={styles.highlightStoryThumb} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.highlightStoryText} numberOfLines={1}>{story.caption || 'Your story'}</Text>
+                  <Text style={styles.highlightHint}>{new Date(story.created_at).toLocaleDateString()}</Text>
+                </View>
+                <Ionicons name={selected ? 'checkbox' : 'square-outline'} size={25} color={selected ? C.blue : C.muted} />
+              </TouchableOpacity>
+            );
+          })}
+          <Text style={styles.highlightHint}>{selectedStoryIds.length} stories selected</Text>
+        </View>
+      );
+    }
     if (!media) {
       return (
         <View style={styles.galleryEmptyArea}>
@@ -733,11 +884,16 @@ export default function CreateScreen({
       </View>
 
       <View style={styles.galleryQuickActions}>
-        <TouchableOpacity style={styles.galleryQuickButton} onPress={() => Alert.alert('Drafts', 'Your saved creation drafts will appear here.')}>
+        <TouchableOpacity style={styles.galleryQuickButton} onPress={openDrafts}>
           <Ionicons name="scan-outline" size={27} color="#FFFFFF" />
           <Text style={styles.galleryQuickText}>Drafts</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.galleryQuickButton} onPress={() => Alert.alert('Templates', 'WorldLink creation templates will appear here.')}>
+        <TouchableOpacity style={styles.galleryQuickButton} onPress={() => Alert.alert('Caption templates', 'Choose a caption starter.', [
+          { text: 'A moment worth sharing ✨', onPress: () => setCaption('A moment worth sharing ✨') },
+          { text: 'New memories, new beginnings 🌍', onPress: () => setCaption('New memories, new beginnings 🌍') },
+          { text: 'Behind the scenes 🎬', onPress: () => setCaption('Behind the scenes 🎬') },
+          { text: 'Cancel', style: 'cancel' },
+        ])}>
           <Ionicons name="copy-outline" size={27} color="#FFFFFF" />
           <Text style={styles.galleryQuickText}>Templates</Text>
         </TouchableOpacity>
@@ -750,7 +906,7 @@ export default function CreateScreen({
           { text: 'Videos', onPress: () => chooseMedia('video') },
           { text: 'Cancel', style: 'cancel' },
         ])}>
-          <Text style={styles.galleryRecentsText}>Recents</Text>
+          <Text style={styles.galleryRecentsText}>{type === 'Highlight' ? 'Your stories' : 'Recents'}</Text>
           <Ionicons name="chevron-down" size={21} color="#FFFFFF" />
         </TouchableOpacity>
         <TouchableOpacity style={styles.gallerySelectButton} onPress={() => chooseMedia(type === 'Reel' ? 'video' : 'all')}>
@@ -885,7 +1041,7 @@ export default function CreateScreen({
 
         <View style={styles.form}>
           <Text style={styles.label}>
-            Write a caption
+            {type === 'Highlight' ? 'Highlight name' : 'Write a caption'}
           </Text>
 
           <TextInput
@@ -939,6 +1095,12 @@ export default function CreateScreen({
             </Text>
           </View>
 
+          {type !== 'Highlight' && (
+          <TouchableOpacity style={[styles.saveDraftButton, uploading && { opacity: 0.6 }]} onPress={saveDraft} disabled={uploading}>
+            <Ionicons name="bookmark-outline" size={19} color={C.white} />
+            <Text style={styles.saveDraftText}>Save to Drafts</Text>
+          </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={[
               styles.publishButton,
@@ -951,7 +1113,7 @@ export default function CreateScreen({
               <ActivityIndicator color={C.white} />
             ) : (
               <Text style={styles.publishText}>
-                Publish {type}
+                {type === 'Highlight' ? 'Create Highlight' : `Publish ${type}`}
               </Text>
             )}
           </TouchableOpacity>
@@ -990,6 +1152,15 @@ const styles = StyleSheet.create({
   galleryTypeText: { color: '#777A80', fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
   galleryTypeTextActive: { color: '#FFFFFF' },
   galleryTypeUnderline: { width: 25, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF' },
+
+  highlightPicker: { marginHorizontal: 14, padding: 16, backgroundColor: '#171A1D', borderRadius: 16, gap: 12 },
+  highlightTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  highlightHint: { color: '#A5A9B2', fontSize: 12 },
+  highlightStoryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#303238' },
+  highlightStoryThumb: { width: 54, height: 66, borderRadius: 8, backgroundColor: '#303238' },
+  highlightStoryText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  saveDraftButton: { marginTop: 12, borderRadius: 12, padding: 14, backgroundColor: '#293044', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
+  saveDraftText: { color: '#FFFFFF', fontWeight: '800' },
 
   header: {
     height: 60,
