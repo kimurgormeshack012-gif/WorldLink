@@ -582,19 +582,7 @@ export default function App() {
       </TouchableOpacity>
 
       <View style={styles.headerActions}>
-        <TouchableOpacity
-          style={[styles.headerButton, styles.buyDataHeaderButton]}
-          onPress={() => navigate('Buy Data')}
-        >
-          <View style={styles.buyDataHeaderAction}>
-            <View style={{width:25,height:22,justifyContent:'flex-end',flexDirection:'row',alignItems:'flex-end',gap:3}}>
-              <View style={{width:5,height:8,backgroundColor:'#55A5FF',borderRadius:2}} />
-              <View style={{width:5,height:14,backgroundColor:'#55A5FF',borderRadius:2}} />
-              <View style={{width:5,height:20,backgroundColor:'#55A5FF',borderRadius:2}} />
-            </View>
-            <Text style={styles.buyDataHeaderText}>BuyData</Text>
-          </View>
-        </TouchableOpacity>
+
 
         <TouchableOpacity
           style={styles.headerButton}
