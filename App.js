@@ -1229,9 +1229,9 @@ const styles = StyleSheet.create({
   },
 
   reelsNavSquare: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
+    width: 42,
+    height: 42,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#7D879B',
     alignItems: 'center',
