@@ -131,12 +131,12 @@ export default function App() {
     }
   };
 
-  const routingUserRef = useRef(null);
+  const routedUserRef = useRef(null);
   const routeAuthenticatedUser = async userId => {
     setCurrentUserId(userId || null);
-    if (!userId) { setScreen('Login'); return; }
-    if (routingUserRef.current === userId) return;
-    routingUserRef.current = userId;
+    if (!userId) { routedUserRef.current = null; setScreen('Login'); return; }
+    if (routedUserRef.current === userId) return;
+    routedUserRef.current = userId;
     try {
       const storedPin = await SecureStore.getItemAsync(`worldlink_pin_${userId}`);
       if (storedPin) {
@@ -157,8 +157,6 @@ export default function App() {
     } catch (error) {
       console.warn('WorldLink secure unlock unavailable:', error.message);
       setScreen('PinUnlock');
-    } finally {
-      if (routingUserRef.current === userId) routingUserRef.current = null;
     }
   };
 
@@ -228,7 +226,7 @@ export default function App() {
       if (newSession) rememberAccountSession(newSession);
 
       if (newSession?.user) routeAuthenticatedUser(newSession.user.id);
-      else setScreen('Login');
+      else { routedUserRef.current = null; setScreen('Login'); }
       setOffline(false);
     });
 
