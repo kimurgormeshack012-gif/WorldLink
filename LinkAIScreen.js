@@ -1,10 +1,11 @@
 
 import React, { useState } from 'react';
 import {
-  View, Text, TextInput, TouchableOpacity,
+  View, Text as NativeText, TextInput as NativeTextInput, TouchableOpacity,
   ScrollView, StyleSheet, ActivityIndicator,
   KeyboardAvoidingView, Platform, Alert
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
