@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { translate } from './translations';
+
 
 import {
   View,
@@ -57,11 +59,11 @@ const C = {
 };
 
 const NAV_ITEMS = [
-  { name: 'Home', icon: 'home-outline', activeIcon: 'home-outline' },
-  { name: 'Reels', icon: 'play-outline', activeIcon: 'play' },
-  { name: 'Messages', icon: 'chatbubble-outline', activeIcon: 'chatbubble' },
-  { name: 'Discover', icon: 'search-outline', activeIcon: 'search' },
-  { name: 'Profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+  { name: 'Home', labelKey: 'home', icon: 'home-outline', activeIcon: 'home-outline' },
+  { name: 'Reels', labelKey: 'reels', icon: 'play-outline', activeIcon: 'play' },
+  { name: 'Messages', labelKey: 'messages', icon: 'chatbubble-outline', activeIcon: 'chatbubble' },
+  { name: 'Discover', labelKey: 'discover', icon: 'search-outline', activeIcon: 'search' },
+  { name: 'Profile', labelKey: 'profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
 ];
 
 export default function App() {
@@ -82,6 +84,7 @@ export default function App() {
   const [unlockBusy, setUnlockBusy] = useState(false);
   const [onboardingPinBusy, setOnboardingPinBusy] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en-US');
+  const t = key => translate(selectedLanguage, key);
   const [contentRulesAccepted, setContentRulesAccepted] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [errorDialog, setErrorDialog] = useState({ visible: false, title: '', message: '' });
@@ -963,7 +966,7 @@ export default function App() {
             currentUserId={currentUserId}
             navigation={navigation}
             onLogout={handleLogout}
-            onLanguageChange={async code => { setSelectedLanguage(code); await SecureStore.setItemAsync('worldlink_language', code); Alert.alert('Language saved', 'Your language preference has been saved. Full translation of every screen is still being rolled out.'); }}
+            onLanguageChange={async code => { setSelectedLanguage(code); await SecureStore.setItemAsync('worldlink_language', code); Alert.alert(translate(code, 'languageSaved'), translate(code, 'languageSavedText')); }}
           />
         );
 
@@ -1013,12 +1016,12 @@ export default function App() {
       <StatusBar barStyle="light-content" backgroundColor={C.background} />
       <Text style={{ fontSize: 54 }}>🌍</Text>
       <Text style={{ color: C.white, fontSize: 30, fontWeight: '900', marginTop: 12 }}>WorldLink</Text>
-      <Text style={{ color: C.muted, fontSize: 14, marginTop: 8, textAlign: 'center' }}>CONNECT BEYOND BORDERS</Text>
+      <Text style={{ color: C.muted, fontSize: 14, marginTop: 8, textAlign: 'center' }}>{t('connect')}</Text>
       <Ionicons name="cloud-offline-outline" size={34} color={C.blue} style={{ marginTop: 42 }} />
-      <Text style={{ color: C.white, fontSize: 17, fontWeight: '800', marginTop: 15 }}>You're offline</Text>
-      <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center', marginTop: 8, paddingHorizontal: 34 }}>Connect to the internet to continue using WorldLink.</Text>
+      <Text style={{ color: C.white, fontSize: 17, fontWeight: '800', marginTop: 15 }}>{t('offline')}</Text>
+      <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center', marginTop: 8, paddingHorizontal: 34 }}>{t('connectInternet')}</Text>
       <TouchableOpacity style={[styles.errorButton, { width: 190, marginTop: 26 }]} onPress={retryConnection}>
-        <Text style={styles.errorButtonText}>Try again</Text>
+        <Text style={styles.errorButtonText}>{t('tryAgain')}</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
@@ -1035,8 +1038,8 @@ export default function App() {
         <StatusBar barStyle="light-content" backgroundColor={C.background} />
         <ScrollView contentContainerStyle={{ flexGrow: 1, padding: 24, justifyContent: 'center' }}>
           <Ionicons name="globe-outline" size={48} color={C.blue} style={{ alignSelf: 'center' }} />
-          <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', textAlign: 'center', marginTop: 15 }}>Choose your language</Text>
-          <Text style={{ color: C.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 24 }}>Select the language you want to use as you continue setting up WorldLink.</Text>
+          <Text style={{ color: C.white, fontSize: 25, fontWeight: '900', textAlign: 'center', marginTop: 15 }}>{t('chooseLanguage')}</Text>
+          <Text style={{ color: C.muted, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 24 }}>{t('languageHelp')}</Text>
           {languages.map(([code, label]) => (
             <TouchableOpacity key={code} onPress={() => setSelectedLanguage(code)} style={{ minHeight: 52, borderRadius: 12, borderWidth: 1, borderColor: selectedLanguage === code ? C.blue : C.border, backgroundColor: selectedLanguage === code ? '#142B55' : C.surface, paddingHorizontal: 15, marginBottom: 9, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={{ color: C.white, fontSize: 15, fontWeight: selectedLanguage === code ? '800' : '500' }}>{label}</Text>
@@ -1044,7 +1047,7 @@ export default function App() {
             </TouchableOpacity>
           ))}
           <TouchableOpacity style={[styles.errorButton, { marginTop: 12 }]} onPress={saveLanguageAndContinue}>
-            <Text style={styles.errorButtonText}>Continue</Text>
+            <Text style={styles.errorButtonText}>{t('continue')}</Text>
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
@@ -1256,7 +1259,7 @@ export default function App() {
                 )}
                 <TextInput
                   style={styles.input}
-                  placeholder="Email address"
+                  placeholder={t('email')}
                   placeholderTextColor={C.muted}
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -1266,7 +1269,7 @@ export default function App() {
                 <View style={styles.passwordInputWrap}>
                   <TextInput
                     style={styles.passwordInput}
-                    placeholder="Password"
+                    placeholder={t('password')}
                     placeholderTextColor={C.muted}
                     secureTextEntry={!showPassword}
                     autoCapitalize="none"
@@ -1303,7 +1306,7 @@ export default function App() {
                 <Text style={styles.authButtonText}>
                   {authMethod === 'phone'
                     ? (otpSent ? 'VERIFY CODE' : 'SEND SMS CODE')
-                    : (authMode === 'login' ? 'LOG IN' : 'CREATE ACCOUNT')}
+                    : (authMode === 'login' ? t('login') : t('createAccount'))}
                 </Text>
               )}
             </TouchableOpacity>
@@ -1319,8 +1322,8 @@ export default function App() {
             >
               <Text style={styles.switchAuthText}>
                 {authMode === 'login'
-                  ? 'New to WorldLink? Create account'
-                  : 'Already registered? Log in'}
+                  ? t('newUser')
+                  : t('existingUser')}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1379,7 +1382,7 @@ export default function App() {
         <ActivityIndicator size="large" color={C.blue} />
 
         <Text style={styles.loadingText}>
-          Connecting to WorldLink...
+          {t('connecting')}
         </Text>
       </SafeAreaView>
     );
