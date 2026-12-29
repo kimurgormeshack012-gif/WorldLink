@@ -149,6 +149,33 @@ export default function CreateScreen({
     }
   };
 
+  const takeCreationPhoto = async () => {
+    try {
+      const permission = await ImagePicker.requestCameraPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert('Camera permission', 'Allow WorldLink to use your camera.');
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: type === 'Reel' ? ['videos'] : ['images', 'videos'],
+        allowsEditing: true,
+        quality: 0.9,
+        videoMaxDuration: 180,
+      });
+      if (result.canceled || !result.assets?.length) return;
+      const asset = result.assets[0];
+      const isVideo = asset.type === 'video' || asset.mimeType?.startsWith('video/');
+      if (type === 'Reel' && !isVideo) {
+        Alert.alert('Video required', 'Please record or choose a video for your Reel.');
+        return;
+      }
+      setMedia(asset.uri);
+      setMediaType(isVideo ? 'video' : 'image');
+    } catch (error) {
+      Alert.alert('Camera error', error.message || 'Could not open the camera.');
+    }
+  };
+
   // SELECT AUDIO
 
   const chooseAudio = async () => {
@@ -565,32 +592,16 @@ export default function CreateScreen({
   const MediaPreview = () => {
     if (!media) {
       return (
-        <TouchableOpacity
-          style={styles.mediaPlaceholder}
-          onPress={() =>
-            chooseMedia(type === 'Reel' ? 'video' : 'all')
-          }
-        >
-          <Ionicons
-            name="cloud-upload-outline"
-            size={55}
-            color={C.blue}
-          />
-
-          <Text style={styles.mediaTitle}>
-            Add photos or videos
-          </Text>
-
-          <Text style={styles.mediaDescription}>
-            Select media from your device
-          </Text>
-
-          <View style={styles.selectButton}>
-            <Text style={styles.selectButtonText}>
-              Select from gallery
-            </Text>
-          </View>
-        </TouchableOpacity>
+        <View style={styles.galleryEmptyArea}>
+          <TouchableOpacity style={styles.galleryCameraTile} onPress={takeCreationPhoto} accessibilityLabel="Open camera">
+            <Ionicons name="camera" size={39} color="#FFFFFF" />
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.galleryOpenPhoneButton} onPress={() => chooseMedia(type === 'Reel' ? 'video' : 'all')}>
+            <Ionicons name="images-outline" size={22} color="#FFFFFF" />
+            <Text style={styles.galleryOpenPhoneText}>Choose from phone</Text>
+          </TouchableOpacity>
+          <Text style={styles.mediaDescription}>Your phone's photo and video picker will open.</Text>
+        </View>
       );
     }
 
@@ -711,32 +722,40 @@ export default function CreateScreen({
     <View style={styles.container}>
       <StatusBar barStyle="light-content" />
 
-      <View style={styles.header}>
-        <TouchableOpacity
-          onPress={() => navigation?.goBack()}
-        >
-          <Ionicons
-            name="close"
-            size={28}
-            color={C.white}
-          />
+      <View style={styles.galleryHeader}>
+        <TouchableOpacity onPress={() => navigation?.goBack()} style={styles.galleryHeaderIcon} accessibilityLabel="Close media picker">
+          <Ionicons name="close" size={31} color="#FFFFFF" />
         </TouchableOpacity>
+        <Text style={styles.galleryHeading}>New {type.toLowerCase()}</Text>
+        <TouchableOpacity onPress={handlePublish} disabled={uploading} style={styles.galleryHeaderAction}>
+          {uploading ? <ActivityIndicator color={C.blue} /> : <Text style={styles.nextText}>Share</Text>}
+        </TouchableOpacity>
+      </View>
 
-        <Text style={styles.heading}>
-          Create {type}
-        </Text>
+      <View style={styles.galleryQuickActions}>
+        <TouchableOpacity style={styles.galleryQuickButton} onPress={() => Alert.alert('Drafts', 'Your saved creation drafts will appear here.')}>
+          <Ionicons name="scan-outline" size={27} color="#FFFFFF" />
+          <Text style={styles.galleryQuickText}>Drafts</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.galleryQuickButton} onPress={() => Alert.alert('Templates', 'WorldLink creation templates will appear here.')}>
+          <Ionicons name="copy-outline" size={27} color="#FFFFFF" />
+          <Text style={styles.galleryQuickText}>Templates</Text>
+        </TouchableOpacity>
+      </View>
 
-        <TouchableOpacity
-          onPress={handlePublish}
-          disabled={uploading}
-        >
-          {uploading ? (
-            <ActivityIndicator color={C.blue} />
-          ) : (
-            <Text style={styles.nextText}>
-              Share
-            </Text>
-          )}
+      <View style={styles.galleryRecentsRow}>
+        <TouchableOpacity style={styles.galleryRecentsButton} onPress={() => Alert.alert('Choose media', 'Choose what to browse on your phone.', [
+          { text: 'All recent media', onPress: () => chooseMedia('all') },
+          { text: 'Photos', onPress: () => chooseMedia('image') },
+          { text: 'Videos', onPress: () => chooseMedia('video') },
+          { text: 'Cancel', style: 'cancel' },
+        ])}>
+          <Text style={styles.galleryRecentsText}>Recents</Text>
+          <Ionicons name="chevron-down" size={21} color="#FFFFFF" />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.gallerySelectButton} onPress={() => chooseMedia(type === 'Reel' ? 'video' : 'all')}>
+          <Ionicons name="copy-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.gallerySelectText}>Select</Text>
         </TouchableOpacity>
       </View>
 
@@ -744,45 +763,21 @@ export default function CreateScreen({
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.typeSelector}
-        >
-          {types.map((item) => (
-            <TouchableOpacity
-              key={item.name}
-              style={[
-                styles.typeButton,
-                type === item.name && styles.activeType,
-              ]}
-              onPress={() => {
-                setType(item.name);
-                setMedia(null);
-                setMediaType(null);
-              }}
-            >
-              <Ionicons
-                name={item.icon}
-                size={19}
-                color={
-                  type === item.name ? C.white : C.muted
-                }
-              />
+        <MediaPreview />
 
-              <Text
-                style={[
-                  styles.typeText,
-                  type === item.name && styles.activeTypeText,
-                ]}
-              >
-                {item.name}
-              </Text>
+        <View style={styles.galleryTypeDock}>
+          {types.filter(item => item.name !== 'Live').map((item) => (
+            <TouchableOpacity key={item.name} style={styles.galleryTypeTab} onPress={() => {
+              setType(item.name);
+              setMedia(null);
+              setMediaType(null);
+              setCaption('');
+            }}>
+              <Text style={[styles.galleryTypeText, type === item.name && styles.galleryTypeTextActive]}>{item.name.toUpperCase()}</Text>
+              {type === item.name && <View style={styles.galleryTypeUnderline} />}
             </TouchableOpacity>
           ))}
-        </ScrollView>
-
-        <MediaPreview />
+        </View>
 
         {/* AUDIO SELECTION */}
 
@@ -973,6 +968,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: C.background,
   },
+
+  galleryHeader: { height: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 17, backgroundColor: '#000000' },
+  galleryHeaderIcon: { width: 48, height: 48, alignItems: 'flex-start', justifyContent: 'center' },
+  galleryHeading: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
+  galleryHeaderAction: { minWidth: 48, alignItems: 'flex-end', justifyContent: 'center' },
+  galleryQuickActions: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingTop: 13, paddingBottom: 19, backgroundColor: '#000000' },
+  galleryQuickButton: { minWidth: 145, height: 57, borderRadius: 17, backgroundColor: '#202124', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 13, paddingHorizontal: 16 },
+  galleryQuickText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+  galleryRecentsRow: { height: 75, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#000000' },
+  galleryRecentsButton: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  galleryRecentsText: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  gallerySelectButton: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#202124', borderRadius: 28, paddingHorizontal: 16, paddingVertical: 11 },
+  gallerySelectText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  galleryEmptyArea: { minHeight: 250, marginHorizontal: 2, backgroundColor: '#171A1D', alignItems: 'center', justifyContent: 'center', gap: 15 },
+  galleryCameraTile: { width: '100%', minHeight: 210, alignItems: 'center', justifyContent: 'center', backgroundColor: '#171A1D' },
+  galleryOpenPhoneButton: { position: 'absolute', bottom: 22, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#287BFF', paddingHorizontal: 18, paddingVertical: 12, borderRadius: 24 },
+  galleryOpenPhoneText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  galleryTypeDock: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', minHeight: 56, marginHorizontal: 8, marginTop: 16, marginBottom: 8, borderRadius: 28, backgroundColor: '#171A1D' },
+  galleryTypeTab: { minWidth: 75, height: 52, alignItems: 'center', justifyContent: 'center', gap: 5 },
+  galleryTypeText: { color: '#777A80', fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
+  galleryTypeTextActive: { color: '#FFFFFF' },
+  galleryTypeUnderline: { width: 25, height: 3, borderRadius: 2, backgroundColor: '#FFFFFF' },
 
   header: {
     height: 60,
