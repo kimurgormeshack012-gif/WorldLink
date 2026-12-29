@@ -203,6 +203,7 @@ export default function ProfileScreen({
   const [following, setFollowing] = useState(0);
 
   const [avatar, setAvatar] = useState(null);
+  const [storyHighlights, setStoryHighlights] = useState([]);
 
   const [editForm, setEditForm] = useState({
     full_name: '',
@@ -300,6 +301,13 @@ export default function ProfileScreen({
       if (error) throw error;
 
       setPosts(data || []);
+      const { data: highlightData, error: highlightError } = await supabase
+        .from('story_highlights')
+        .select('id,title,cover_url,story_ids,created_at')
+        .eq('user_id', currentUserId)
+        .order('created_at', { ascending: false });
+      if (highlightError) throw highlightError;
+      setStoryHighlights(highlightData || []);
     } catch (error) {
       console.log('Posts loading error:', error.message);
     }
@@ -855,11 +863,23 @@ export default function ProfileScreen({
           </TouchableOpacity>
         </View>
 
-        {/* STORY HIGHLIGHTS LABEL */}
+        {/* STORY HIGHLIGHTS */}
         <View style={styles.highlightIntro}>
           <Text style={styles.highlightTitle}>Story highlights</Text>
           <Text style={styles.highlightSubtitle}>Keep your favourite stories on your profile</Text>
         </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.highlightList}>
+          <TouchableOpacity style={styles.highlightItem} onPress={() => openCreate('Highlight')}>
+            <View style={styles.addHighlightCircle}><Ionicons name="add" size={30} color={C.white} /></View>
+            <Text style={styles.highlightItemLabel}>New</Text>
+          </TouchableOpacity>
+          {storyHighlights.map(item => (
+            <TouchableOpacity key={item.id} style={styles.highlightItem} onPress={() => Alert.alert(item.title, `${item.story_ids?.length || 0} stories saved in this highlight.`)}>
+              {item.cover_url ? <Image source={{ uri: item.cover_url }} style={styles.highlightCircle} /> : <View style={styles.highlightCircle}><Ionicons name="images-outline" size={25} color={C.white} /></View>}
+              <Text style={styles.highlightItemLabel} numberOfLines={1}>{item.title}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
 
         {/* PROFILE TABS */}
 
@@ -1230,6 +1250,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
+  highlightList: { paddingHorizontal: 12, paddingVertical: 8, gap: 16 },
+  highlightItem: { width: 68, alignItems: 'center', gap: 6 },
+  addHighlightCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
+  highlightCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  highlightItemLabel: { color: C.white, fontSize: 11, maxWidth: 68 },
   highlightIntro: { marginTop: 20, marginBottom: 10, paddingHorizontal: 2 },
   highlightTitle: { color: C.white, fontSize: 15, fontWeight: '800' },
   highlightSubtitle: { color: C.muted, fontSize: 11, marginTop: 3 },
