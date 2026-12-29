@@ -118,6 +118,7 @@ export default function MenuScreen({
   onClose,
   currentUser,
   onLogout,
+  onLanguageChange,
 }) {
   const [user, setUser] = useState(currentUser || null);
   const [activeModal, setActiveModal] = useState(null);
@@ -1235,6 +1236,7 @@ function WorldLinkConnectionModal({ visible, route, userId, onClose }) {
                     items: [
                       ['Blocked', 'ban-outline', 'Manage accounts you have blocked.'],
                       ['Story, live and location', 'eye-off-outline', 'Manage story visibility, live preferences and location permissions.'],
+                      ['Language', 'language-outline', 'Choose the language WorldLink should use.'],
                       ['Activity in Friends feed', 'people-outline', 'Manage which of your activities appear in the friends feed.'],
                     ],
                   },
@@ -1274,7 +1276,19 @@ function WorldLinkConnectionModal({ visible, route, userId, onClose }) {
                           borderBottomColor: COLORS.border,
                           gap: 15,
                         }}
-                        onPress={() => Alert.alert(label, description)}
+                        onPress={() => label === 'Language' ? Alert.alert('Choose language', 'Select your preferred WorldLink language.', [
+                          { text: 'English (US)', onPress: () => onLanguageChange?.('en-US') },
+                          { text: 'English (UK)', onPress: () => onLanguageChange?.('en-GB') },
+                          { text: 'Português', onPress: () => onLanguageChange?.('pt') },
+                          { text: 'Español', onPress: () => onLanguageChange?.('es') },
+                          { text: 'Français', onPress: () => onLanguageChange?.('fr') },
+                          { text: 'Kiswahili', onPress: () => onLanguageChange?.('sw') },
+                          { text: 'العربية', onPress: () => onLanguageChange?.('ar') },
+                          { text: 'Deutsch', onPress: () => onLanguageChange?.('de') },
+                          { text: 'हिन्दी', onPress: () => onLanguageChange?.('hi') },
+                          { text: '中文', onPress: () => onLanguageChange?.('zh') },
+                          { text: 'Cancel', style: 'cancel' },
+                        ]) : Alert.alert(label, description)}
                         activeOpacity={0.7}
                       >
                         <Ionicons name={icon} size={25} color={COLORS.text} />
