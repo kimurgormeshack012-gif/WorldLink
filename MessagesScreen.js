@@ -127,24 +127,21 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       if (messageError) throw messageError;
 
       const result = ids.map(id => {
-        const participant = participants.find(
-          p => p.conversation_id === id &&
-               p.user_id !== currentUserId
-        );
-
-        const profile = profiles.find(
-          p => p.id === participant?.user_id
-        );
-
-        const latestMessage = recentMessages?.find(
-          m => m.conversation_id === id
-        );
-
+        const memberIds = participants.filter(p => p.conversation_id === id && p.user_id !== currentUserId).map(p => p.user_id);
+        const memberProfiles = profiles.filter(p => memberIds.includes(p.id));
+        const participant = participants.find(p => p.conversation_id === id && p.user_id !== currentUserId);
+        const profile = memberProfiles[0];
+        const latestMessage = recentMessages?.find(message => message.conversation_id === id);
+        const isGroup = memberIds.length > 1;
+        const groupTitle = memberProfiles.map(person => person.display_name || person.username || 'Member').slice(0, 3).join(', ') + (memberProfiles.length > 3 ? ` +${memberProfiles.length - 3}` : '');
         return {
           id,
-          otherUserId: participant?.user_id,
-          username: profile?.username || 'Unknown user',
-          displayName: profile?.display_name || profile?.username || 'WorldLink member',
+          otherUserId: isGroup ? null : participant?.user_id,
+          memberIds,
+          groupMembers: memberProfiles,
+          isGroup,
+          username: isGroup ? groupTitle : profile?.username || 'Unknown user',
+          displayName: isGroup ? groupTitle : profile?.display_name || profile?.username || 'WorldLink member',
           avatarUrl: profile?.avatar_url || null,
           joinedAt: profile?.created_at || null,
           lastMessage: latestMessage?.content || 'Start a conversation',
@@ -1226,8 +1223,25 @@ export default function MessagesScreen({ currentUserId, navigation }) {
               </TouchableOpacity>; }}
             />}
             <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: '#263455' }}>
-              <TouchableOpacity disabled={selectedGroupMembers.length < 2} onPress={() => Alert.alert('Group conversation', 'Member selection is ready. Group creation needs the WorldLink group-conversation database support to be confirmed before messages are created.')} style={{ height: 48, borderRadius: 13, backgroundColor: selectedGroupMembers.length < 2 ? '#303447' : '#287BFF', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Next</Text>
+              <TouchableOpacity disabled={selectedGroupMembers.length < 2 || groupLoading} onPress={async () => {
+                setGroupLoading(true);
+                try {
+                  const { data: conversationId, error } = await supabase.rpc('worldlink_create_group_conversation', {
+                    p_member_ids: selectedGroupMembers.map(person => person.id),
+                  });
+                  if (error) throw error;
+                  if (!conversationId) throw new Error('Group conversation could not be created.');
+                  const groupMembers = selectedGroupMembers.slice();
+                  const groupTitle = groupMembers.map(person => person.display_name || person.username || 'Member').slice(0, 3).join(', ') + (groupMembers.length > 3 ? ` +${groupMembers.length - 3}` : '');
+                  setSelectedConversation({ id: conversationId, isGroup: true, groupMembers, displayName: groupTitle, username: groupTitle, avatarUrl: groupMembers[0]?.avatar_url || null });
+                  setGroupStartVisible(false);
+                  await loadMessages(conversationId);
+                  await loadConversations();
+                } catch (error) {
+                  Alert.alert('Could not create group', error.message || 'Please try again.');
+                } finally { setGroupLoading(false); }
+              }} style={{ height: 48, borderRadius: 13, backgroundColor: selectedGroupMembers.length < 2 ? '#303447' : '#287BFF', alignItems: 'center', justifyContent: 'center' }}>
+                {groupLoading ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontSize: 15, fontWeight: '700' }}>Next</Text>}
               </TouchableOpacity>
             </View>
           </View>
