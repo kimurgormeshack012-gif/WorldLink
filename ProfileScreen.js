@@ -3,8 +3,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 
 import {
   View,
-  Text,
-  TextInput,
+  Text as NativeText,
+  TextInput as NativeTextInput,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -15,6 +15,7 @@ import {
   FlatList,
   Share,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
