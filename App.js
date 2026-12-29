@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 
 import {
   View,
+  Image,
+  AppState,
   SafeAreaView,
   Text,
   TextInput,
@@ -62,6 +64,7 @@ const NAV_ITEMS = [
 export default function App() {
   const [session, setSession] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState(null);
 
   const [screen, setScreen] = useState('Login');
   const [tab, setTab] = useState('Home');
@@ -163,6 +166,59 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, []);
+
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setProfileAvatarUrl(null);
+      return;
+    }
+    let active = true;
+    const loadAvatar = async () => {
+      const { data, error } = await supabase.from('profiles')
+        .select('avatar_url').eq('id', currentUserId).maybeSingle();
+      if (!error && active) setProfileAvatarUrl(data?.avatar_url || null);
+    };
+    loadAvatar();
+    const channel = supabase.channel('bottom-profile-avatar-' + currentUserId)
+      .on('postgres_changes', {
+        event: '*', schema: 'public', table: 'profiles',
+        filter: 'id=eq.' + currentUserId,
+      }, payload => {
+        if (active) setProfileAvatarUrl(payload.new?.avatar_url || null);
+      }).subscribe();
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (!currentUserId) return;
+    let alive = true;
+    const writePresence = async online => {
+      if (!alive) return;
+      const { error } = await supabase.from('worldlink_presence').upsert({
+        user_id: currentUserId, is_online: online, last_seen: new Date().toISOString(),
+      }, { onConflict: 'user_id' });
+      if (error) console.warn('Online status update failed:', error.message);
+    };
+    writePresence(AppState.currentState === 'active');
+    const heartbeat = setInterval(() => {
+      if (AppState.currentState === 'active') writePresence(true);
+    }, 60000);
+    const stateListener = AppState.addEventListener('change', state => writePresence(state === 'active'));
+    return () => {
+      alive = false;
+      clearInterval(heartbeat);
+      stateListener.remove();
+      supabase.from('worldlink_presence').upsert({
+        user_id: currentUserId, is_online: false, last_seen: new Date().toISOString(),
+      }, { onConflict: 'user_id' }).then(({ error }) => {
+        if (error) console.warn('Offline status update failed:', error.message);
+      });
+    };
+  }, [currentUserId]);
 
   // ----------------------------------
   // LOGIN
@@ -646,6 +702,16 @@ export default function App() {
             {item.name === 'Reels' ? (
               <View style={[styles.reelsNavSquare, active && styles.reelsNavSquareActive]}>
                 <Ionicons name={active ? item.activeIcon : item.icon} size={24} color={active ? '#65A5FF' : C.white} />
+              </View>
+            ) : item.name === 'Profile' ? (
+              <View style={styles.bottomProfileAvatarWrap}>
+                {profileAvatarUrl ? (
+                  <Image key={profileAvatarUrl} source={{ uri: profileAvatarUrl }} style={[styles.bottomProfileAvatar, active && styles.bottomProfileAvatarActive]} />
+                ) : (
+                  <View style={[styles.bottomProfileAvatarFallback, active && styles.bottomProfileAvatarActive]}>
+                    <Ionicons name="person" size={21} color={active ? '#65A5FF' : C.white} />
+                  </View>
+                )}
               </View>
             ) : (
               <Ionicons name={active ? item.activeIcon : item.icon} size={27} color={active ? '#65A5FF' : C.white} />
