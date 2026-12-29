@@ -193,7 +193,7 @@ export default function HomeScreen({ navigation }) {
       const { data: storyRows, error } = await supabase
         .from('stories')
         .select(
-          'id,user_id,media_url,media_type,caption,created_at,expires_at,audience'
+          'id,user_id,media_url,media_type,caption,created_at,expires_at,audience,editor_data,music_provider,music_track_id,music_title,music_artist,music_album,music_artwork_url,music_preview_url,music_start_ms,music_duration_ms,music_attribution'
         )
         .gt('expires_at', now)
         .order('created_at', { ascending: false });
