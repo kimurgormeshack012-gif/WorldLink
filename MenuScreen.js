@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
-  Text,
+  Text as NativeText,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -11,10 +11,11 @@ import {
   Alert,
   ActivityIndicator,
   Modal,
-  TextInput,
+  TextInput as NativeTextInput,
   RefreshControl,
   Image,
 } from 'react-native';
+import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
