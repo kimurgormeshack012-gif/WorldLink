@@ -34,6 +34,7 @@ import ReelsScreen from './ReelsScreen';
 import CreateScreen from './CreateScreen';
 import DiscoverScreen from './DiscoverScreen';
 import ProfileScreen from './ProfileScreen';
+import MemberProfileScreen from './MemberProfileScreen';
 import FollowersFollowingScreen from './FollowersFollowingScreen';
 import MessagesScreen from './MessagesScreen';
 import NotificationScreen from './NotificationScreen';
@@ -894,11 +895,7 @@ export default function App() {
                 <Ionicons name={active ? item.activeIcon : item.icon} size={16} color={active ? '#65A5FF' : C.white} />
               </View>
             ) : item.name === 'Home' ? (
-              <View style={{ width: 25, height: 23, alignItems: 'center', justifyContent: 'flex-end' }}>
-                <View style={{ width: 21, height: 17, borderWidth: 2.2, borderTopWidth: 2.2, borderColor: active ? '#65A5FF' : C.white, borderBottomWidth: 0, borderTopLeftRadius: 2, borderTopRightRadius: 2, alignItems: 'center', justifyContent: 'flex-end' }}>
-                  <View style={{ width: 6, height: 10, borderWidth: 1.8, borderBottomWidth: 0, borderColor: active ? '#65A5FF' : C.white, borderTopLeftRadius: 2, borderTopRightRadius: 2 }} />
-                </View>
-              </View>
+              <Ionicons name="home-outline" size={28} color={active ? '#65A5FF' : C.white} />
             ) : item.name === 'Profile' ? (
               <View style={styles.bottomProfileAvatarWrap}>
                 {profileAvatarUrl ? (
@@ -974,6 +971,9 @@ export default function App() {
             onAvatarChange={setProfileAvatarUrl}
           />
         );
+
+      case 'MemberProfile':
+        return <MemberProfileScreen userId={routeParams?.userId} currentUserId={currentUserId} navigation={navigation} />;
 
       case 'FollowersFollowing':
         return (
