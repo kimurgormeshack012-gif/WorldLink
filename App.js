@@ -90,11 +90,35 @@ export default function App() {
   useEffect(() => { setTranslationLanguage(selectedLanguage); }, [selectedLanguage]);
   const [contentRulesAccepted, setContentRulesAccepted] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
-  const [errorDialog, setErrorDialog] = useState({ visible: false, title: '', message: '' });
+  const [errorDialog, setErrorDialog] = useState({ visible: false, title: '', message: '', buttons: [] });
+
+  const closeNotice = () => setErrorDialog(current => ({ ...current, visible: false }));
 
   const showError = (title, message) => {
-    setErrorDialog({ visible: true, title, message: String(message || 'Something went wrong. Please try again.') });
+    setErrorDialog({
+      visible: true,
+      title,
+      message: String(message || 'Something went wrong. Please try again.'),
+      buttons: [{ text: 'OK', style: 'default' }],
+    });
   };
+
+  // Route every React Native Alert.alert call from every screen through
+  // the same branded WorldLink notice modal while preserving button actions.
+  useEffect(() => {
+    const nativeAlert = Alert.alert;
+    Alert.alert = (title, message, buttons, options) => {
+      setErrorDialog({
+        visible: true,
+        title: String(title || 'WorldLink'),
+        message: String(message || ''),
+        buttons: Array.isArray(buttons) && buttons.length
+          ? buttons
+          : [{ text: 'OK', style: 'default' }],
+      });
+    };
+    return () => { Alert.alert = nativeAlert; };
+  }, []);
 
   const [authMode, setAuthMode] = useState('login');
 
@@ -1505,19 +1529,33 @@ export default function App() {
       >
         <View style={styles.errorBackdrop}>
           <View style={styles.errorCard}>
+            <View style={styles.noticeAccent} />
             <View style={styles.errorIconWrap}>
-              <Ionicons name="alert-circle-outline" size={34} color="#FF7A90" />
+              <Ionicons name="information-circle" size={34} color="#287BFF" />
             </View>
             <Text style={styles.errorEyebrow}>WORLDLINK NOTICE</Text>
             <Text style={styles.errorTitle}>{errorDialog.title}</Text>
-            <Text style={styles.errorMessage}>{errorDialog.message}</Text>
-            <TouchableOpacity
-              style={styles.errorButton}
-              activeOpacity={0.85}
-              onPress={() => setErrorDialog(current => ({ ...current, visible: false }))}
-            >
-              <Text style={styles.errorButtonText}>Got it</Text>
-            </TouchableOpacity>
+            {!!errorDialog.message && <Text style={styles.errorMessage}>{errorDialog.message}</Text>}
+            <View style={styles.errorActions}>
+              {(errorDialog.buttons?.length ? errorDialog.buttons : [{ text: 'OK' }]).map((button, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.errorButton,
+                    errorDialog.buttons?.length > 1 && styles.errorButtonMultiple,
+                    button.style === 'cancel' && styles.errorButtonSecondary,
+                    button.style === 'destructive' && styles.errorButtonDestructive,
+                  ]}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    closeNotice();
+                    if (typeof button.onPress === 'function') button.onPress();
+                  }}
+                >
+                  <Text style={styles.errorButtonText}>{button.text || 'OK'}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         </View>
       </Modal>
@@ -1596,19 +1634,33 @@ export default function App() {
       >
         <View style={styles.errorBackdrop}>
           <View style={styles.errorCard}>
+            <View style={styles.noticeAccent} />
             <View style={styles.errorIconWrap}>
-              <Ionicons name="alert-circle-outline" size={34} color="#FF7A90" />
+              <Ionicons name="information-circle" size={34} color="#287BFF" />
             </View>
             <Text style={styles.errorEyebrow}>WORLDLINK NOTICE</Text>
             <Text style={styles.errorTitle}>{errorDialog.title}</Text>
-            <Text style={styles.errorMessage}>{errorDialog.message}</Text>
-            <TouchableOpacity
-              style={styles.errorButton}
-              activeOpacity={0.85}
-              onPress={() => setErrorDialog(current => ({ ...current, visible: false }))}
-            >
-              <Text style={styles.errorButtonText}>Got it</Text>
-            </TouchableOpacity>
+            {!!errorDialog.message && <Text style={styles.errorMessage}>{errorDialog.message}</Text>}
+            <View style={styles.errorActions}>
+              {(errorDialog.buttons?.length ? errorDialog.buttons : [{ text: 'OK' }]).map((button, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.errorButton,
+                    errorDialog.buttons?.length > 1 && styles.errorButtonMultiple,
+                    button.style === 'cancel' && styles.errorButtonSecondary,
+                    button.style === 'destructive' && styles.errorButtonDestructive,
+                  ]}
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    closeNotice();
+                    if (typeof button.onPress === 'function') button.onPress();
+                  }}
+                >
+                  <Text style={styles.errorButtonText}>{button.text || 'OK'}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         </View>
       </Modal>
@@ -1965,13 +2017,14 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 420,
     backgroundColor: '#151F3D',
-    borderRadius: 24,
+    borderRadius: 22,
     borderWidth: 1,
     borderColor: '#344466',
-    paddingHorizontal: 23,
-    paddingTop: 27,
-    paddingBottom: 22,
+    paddingHorizontal: 22,
+    paddingTop: 0,
+    paddingBottom: 21,
     alignItems: 'center',
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.35,
@@ -1979,13 +2032,42 @@ const styles = StyleSheet.create({
     elevation: 18,
   },
 
+  noticeAccent: {
+    width: '100%',
+    height: 5,
+    backgroundColor: '#287BFF',
+    marginBottom: 22,
+  },
+
+  errorActions: {
+    width: '100%',
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 21,
+  },
+
+  errorButtonMultiple: {
+    flex: 1,
+    marginTop: 0,
+  },
+
+  errorButtonSecondary: {
+    backgroundColor: '#263653',
+    borderWidth: 1,
+    borderColor: '#405477',
+  },
+
+  errorButtonDestructive: {
+    backgroundColor: '#287BFF',
+  },
+
   errorIconWrap: {
     width: 66,
     height: 66,
     borderRadius: 33,
-    backgroundColor: 'rgba(255, 122, 144, 0.12)',
+    backgroundColor: 'rgba(40, 123, 255, 0.13)',
     borderWidth: 1,
-    borderColor: 'rgba(255, 122, 144, 0.28)',
+    borderColor: 'rgba(40, 123, 255, 0.30)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 15,
@@ -2015,8 +2097,9 @@ const styles = StyleSheet.create({
   },
 
   errorButton: {
-    width: '100%',
-    marginTop: 22,
+    flex: 1,
+    minWidth: 0,
+    marginTop: 0,
     minHeight: 49,
     borderRadius: 14,
     backgroundColor: '#287BFF',
