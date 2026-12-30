@@ -55,7 +55,10 @@ create policy "Users can remove their own comment reactions"
   on public.worldlink_comment_reactions for delete to authenticated
   using (auth.uid() = user_id);
 
-do $$
+revoke all on table public.reel_comments, public.worldlink_comment_reactions from anon;
+grant select, insert, update, delete on table public.reel_comments, public.worldlink_comment_reactions to authenticated;
+
+do $
 begin
   if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='reel_comments') then
     alter publication supabase_realtime add table public.reel_comments;
