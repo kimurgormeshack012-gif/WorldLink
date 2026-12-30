@@ -818,19 +818,12 @@ export default function ProfileScreen({
           </View>
         </View>
 
-        {/* CREATE SHORTCUTS */}
-
-        <View style={styles.shortcuts}>
-          <TouchableOpacity
-            style={styles.shortcut}
-            onPress={() => openCreate('Post')}
-          >
-            <Ionicons
-              name="images-outline"
-              size={23}
-              color={C.white}
-            />
-            <Text style={styyle={styles.highlightList}>
+        {/* STORY HIGHLIGHTS */}
+        <View style={styles.highlightIntro}>
+          <Text style={styles.highlightTitle}>Story highlights</Text>
+          <Text style={styles.highlightSubtitle}>Keep your favourite stories on your profile</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.highlightList}>
           <TouchableOpacity style={styles.highlightItem} onPress={() => openCreate('Highlight')}>
             <View style={styles.addHighlightCircle}><Ionicons name="add" size={30} color={C.white} /></View>
             <Text style={styles.highlightItemLabel}>New</Text>
