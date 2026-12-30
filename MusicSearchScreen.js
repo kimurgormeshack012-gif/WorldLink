@@ -102,7 +102,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
           <View style={styles.topLine}>
             <TouchableOpacity onPress={closeSheet} style={styles.headerIcon}><Ionicons name="close" size={25} color="#fff" /></TouchableOpacity>
             <Text style={styles.heading}>Add music</Text>
-            <TouchableOpacity style={styles.headerIcon}><Ionicons name="ellipsis-horizontal" size={22} color="#fff" /></TouchableOpacity>
+            <View style={{ width: 38 }} />
           </View>
           <Text style={styles.subheading}>Choose a song for your WorldLink story</Text>
         </View>
