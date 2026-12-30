@@ -69,6 +69,22 @@ jobs:
               path.write_text(content)
           PY
 
+      - name: Optimize Android release size
+        run: |
+          set -e
+          mkdir -p android
+          touch android/gradle.properties
+          for setting in \
+            android.enableMinifyInReleaseBuilds=true \
+            android.enableShrinkResourcesInReleaseBuilds=true \
+            android.enablePngCrunchInReleaseBuilds=true
+          do
+            key="${setting%%=*}"
+            grep -v "^${key}=" android/gradle.properties > /tmp/wl-gradle.properties || true
+            mv /tmp/wl-gradle.properties android/gradle.properties
+            echo "$setting" >> android/gradle.properties
+          done
+
       - name: Build signed APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/worldlink.keystore
