@@ -1385,7 +1385,7 @@ export default function App() {
                             }
                           }}
                           onKeyPress={({ nativeEvent }) => {
-                            if (nativeEvent.key === 'Backspace' && !otpCode[index] && index > 0) {
+                            if (nativeEvent.key === 'Backspace' && (!otpCode[index] || otpCode[index] === ' ') && index > 0) {
                               otpInputRefs.current[index - 1]?.focus();
                             }
                           }}
