@@ -1138,6 +1138,25 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                 <TouchableOpacity onPress={() => setReplyTarget(null)}><Ionicons name="close-circle" size={21} color="#AEBBDA" /></TouchableOpacity>
               </View>
             )}
+            {remoteTyping && (
+              <View style={{
+                marginHorizontal: 12,
+                marginBottom: 7,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                borderRadius: 12,
+                backgroundColor: '#202B42',
+                borderWidth: 1,
+                borderColor: '#354563',
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}>
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#8B7CFF', marginRight: 8 }} />
+                <Text style={{ color: '#C8D2EA', fontSize: 12 }}>
+                  {selectedConversation.displayName || 'Someone'} is typing…
+                </Text>
+              </View>
+            )}
             <View style={styles.inputContainer}>
               {uploadingMedia && <ActivityIndicator color="#8b6cff" style={{ marginRight: 6 }} />}
               <TouchableOpacity style={styles.composerCamera} onPress={takePhoto} disabled={uploadingMedia}>
