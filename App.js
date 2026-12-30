@@ -1137,15 +1137,17 @@ export default function App() {
   };
 
   const OfflineSplash = () => (
-    <SafeAreaView style={styles.loadingScreen}>
-      <StatusBar barStyle="light-content" backgroundColor={C.background} />
-      <Text style={{ fontSize: 54 }}>🌍</Text>
-      <Text style={{ color: C.white, fontSize: 30, fontWeight: '900', marginTop: 12 }}>WorldLink</Text>
-      <Text style={{ color: C.muted, fontSize: 14, marginTop: 8, textAlign: 'center' }}>{t('connect')}</Text>
-      <Ionicons name="cloud-offline-outline" size={34} color={C.blue} style={{ marginTop: 42 }} />
-      <Text style={{ color: C.white, fontSize: 17, fontWeight: '800', marginTop: 15 }}>{t('offline')}</Text>
-      <Text style={{ color: C.muted, fontSize: 13, textAlign: 'center', marginTop: 8, paddingHorizontal: 34 }}>{t('connectInternet')}</Text>
-      <TouchableOpacity style={[styles.errorButton, { width: 190, marginTop: 26 }]} onPress={retryConnection}>
+    <SafeAreaView style={[styles.loadingScreen, { backgroundColor: '#030824', paddingHorizontal: 22, overflow: 'hidden' }]}>
+      <StatusBar barStyle="light-content" backgroundColor="#030824" />
+      <View style={{ position: 'absolute', top: -100, left: -100, width: 330, height: 330, borderRadius: 165, borderWidth: 2, borderColor: '#075DFF', opacity: 0.35 }} />
+      <View style={{ position: 'absolute', bottom: -150, right: -110, width: 390, height: 390, borderRadius: 195, borderWidth: 3, borderColor: '#1B72FF', opacity: 0.3 }} />
+      <Image source={require('./assets/icon.png')} resizeMode="contain" style={{ width: 190, height: 190, marginBottom: 8 }} />
+      <Text style={{ color: '#FFFFFF', fontSize: 34, fontWeight: '900', fontStyle: 'italic', letterSpacing: -1 }}>WorldLink</Text>
+      <Text style={{ color: '#9CB9F2', fontSize: 13, fontWeight: '700', marginTop: 9, letterSpacing: 1.5 }}>CONNECT BEYOND BORDERS</Text>
+      <Ionicons name="cloud-offline-outline" size={39} color="#2585FF" style={{ marginTop: 54 }} />
+      <Text style={{ color: '#FFFFFF', fontSize: 19, fontWeight: '900', marginTop: 15 }}>{t('offline')}</Text>
+      <Text style={{ color: '#AAB9D8', fontSize: 14, textAlign: 'center', lineHeight: 21, marginTop: 9, paddingHorizontal: 18 }}>{t('connectInternet')}</Text>
+      <TouchableOpacity style={[styles.errorButton, { width: '78%', marginTop: 30, minHeight: 54, borderRadius: 18, backgroundColor: '#176EFF' }]} onPress={retryConnection}>
         <Text style={styles.errorButtonText}>{t('tryAgain')}</Text>
       </TouchableOpacity>
     </SafeAreaView>
