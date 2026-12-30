@@ -115,20 +115,25 @@ export default function App() {
   const [activityInitialTab, setActivityInitialTab] = useState('ai');
 
   const ACCOUNT_INDEX_KEY = 'worldlink_saved_account_ids_v1';
+  // Store account identifiers only. Supabase rotates refresh tokens, so a
+  // copied refresh token becomes stale and must never be reused for switching.
   const rememberAccountSession = async (activeSession) => {
-    if (!activeSession?.user?.id || !activeSession?.refresh_token) return;
+    if (!activeSession?.user?.id) return;
     try {
       const userId = activeSession.user.id;
       await SecureStore.setItemAsync(`worldlink_account_${userId}`, JSON.stringify({
-        userId, email: activeSession.user.email || '',
-        access_token: activeSession.access_token,
-        refresh_token: activeSession.refresh_token,
+        userId,
+        email: activeSession.user.email || '',
       }));
       const raw = await SecureStore.getItemAsync(ACCOUNT_INDEX_KEY);
-      const ids = raw ? JSON.parse(raw) : [];
-      await SecureStore.setItemAsync(ACCOUNT_INDEX_KEY, JSON.stringify([userId, ...ids.filter(id => id !== userId)].slice(0, 5)));
+      const parsed = raw ? JSON.parse(raw) : [];
+      const ids = Array.isArray(parsed) ? parsed.filter(id => typeof id === 'string') : [];
+      await SecureStore.setItemAsync(
+        ACCOUNT_INDEX_KEY,
+        JSON.stringify([userId, ...ids.filter(id => id !== userId)].slice(0, 5))
+      );
     } catch (error) {
-      console.log('Could not save account session securely:', error.message);
+      console.log('Could not save account details securely:', error.message);
     }
   };
 
@@ -206,7 +211,20 @@ export default function App() {
       } catch (error) {
         console.log('WorldLink authentication error:', error.message);
 
-        if (mounted) {
+        const invalidRefreshToken =
+          error?.code === 'refresh_token_not_found' ||
+          /refresh_token_not_found|invalid refresh token|refresh token.*not found/i.test(error?.message || '');
+
+        if (mounted && invalidRefreshToken) {
+          // A stale/missing refresh token is an expired local session, not an
+          // internet outage. Clear only this device's session and request login.
+          try { await supabase.auth.signOut({ scope: 'local' }); } catch (_) {}
+          setSession(null);
+          setCurrentUserId(null);
+          routedUserRef.current = null;
+          setScreen('Login');
+          setOffline(false);
+        } else if (mounted) {
           setScreen('Splash');
           setOffline(true);
         }
@@ -626,50 +644,86 @@ export default function App() {
   const handleSwitchAccount = async () => {
     try {
       if (session) await rememberAccountSession(session);
+
       const raw = await SecureStore.getItemAsync(ACCOUNT_INDEX_KEY);
-      const ids = raw ? JSON.parse(raw) : [];
+      const parsed = raw ? JSON.parse(raw) : [];
+      const ids = Array.isArray(parsed) ? parsed.filter(id => typeof id === 'string') : [];
       const accounts = [];
+
       for (const id of ids) {
         const saved = await SecureStore.getItemAsync(`worldlink_account_${id}`);
-        if (saved) { try { accounts.push(JSON.parse(saved)); } catch (_) {} }
+        if (!saved) continue;
+        try {
+          const account = JSON.parse(saved);
+          if (account?.userId) {
+            const safeAccount = {
+              userId: account.userId,
+              email: typeof account.email === 'string' ? account.email : '',
+            };
+            accounts.push(safeAccount);
+            // Migrate old records by removing their copied access/refresh tokens.
+            await SecureStore.setItemAsync(
+              `worldlink_account_${id}`,
+              JSON.stringify(safeAccount)
+            );
+          }
+        } catch (_) {}
       }
+
       const otherAccounts = accounts.filter(account => account.userId !== currentUserId);
       const options = otherAccounts.slice(0, 4).map(account => ({
         text: account.email || `Account ${account.userId.slice(0, 8)}`,
         onPress: async () => {
           try {
-            const { data, error } = await supabase.auth.setSession({
-              access_token: account.access_token,
-              refresh_token: account.refresh_token,
-            });
-            if (error) throw error;
-            if (!data.session) throw new Error('Saved session unavailable. Log in again to add this account.');
-            await rememberAccountSession(data.session);
-            setSession(data.session);
-            setCurrentUserId(data.user.id);
-            setScreen('App');
+            // Never call setSession with a previously saved refresh token.
+            // Tokens rotate; ask the member to authenticate this account again.
+            await supabase.auth.signOut({ scope: 'local' });
+            setSession(null);
+            setCurrentUserId(null);
+            routedUserRef.current = null;
+            setScreen('Login');
             setTab('Home');
+            setEmail(account.email);
+            setPassword('');
+            setAuthMode('login');
+            setAuthMethod('email');
+            setOtpSent(false);
+            setOtpCode('');
+            setShowPassword(false);
+            showError(
+              'Sign in to continue',
+              'This account is ready. Enter its password to create a fresh secure session.'
+            );
           } catch (error) {
             showError('Could not switch account', error.message);
           }
         },
       }));
+
       options.push({
         text: 'Add another account',
         onPress: async () => {
-          await supabase.auth.signOut({ scope: 'local' });
-          setSession(null);
-          setCurrentUserId(null);
-          setScreen('Login');
-          setTab('Home');
-          setEmail('');
-          setPassword('');
-          setAuthMode('login');
-          setShowPassword(false);
+          try {
+            await supabase.auth.signOut({ scope: 'local' });
+            setSession(null);
+            setCurrentUserId(null);
+            routedUserRef.current = null;
+            setScreen('Login');
+            setTab('Home');
+            setEmail('');
+            setPassword('');
+            setAuthMode('login');
+            setAuthMethod('email');
+            setOtpSent(false);
+            setOtpCode('');
+            setShowPassword(false);
+          } catch (error) {
+            showError('Could not add account', error.message);
+          }
         },
       });
       options.push({ text: 'Cancel', style: 'cancel' });
-      Alert.alert('Switch account', 'Choose a saved account or add another one.', options);
+      Alert.alert('Switch account', 'Choose an account. For security, you will sign in again to refresh its session.', options);
     } catch (error) {
       showError('Could not switch account', error.message);
     }
@@ -690,7 +744,7 @@ export default function App() {
           style: 'destructive',
           onPress: async () => {
             try {
-              const { error } = await supabase.auth.signOut();
+              const { error } = await supabase.auth.signOut({ scope: 'local' });
 
               if (error) throw error;
 
