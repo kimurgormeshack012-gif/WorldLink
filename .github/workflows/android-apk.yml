@@ -114,8 +114,12 @@ jobs:
                       raise SystemExit(f"Corrupt APK entry: {apk}: {bad_entry}")
               if apk.stat().st_size < 1024 * 1024:
                   raise SystemExit(f"APK unexpectedly small: {apk}")
-          if not any("universal" in apk.name.lower() for apk in apks):
-              raise SystemExit("Universal APK was not generated.")
+          arm64_apks = [apk for apk in apks if "arm64-v8a" in apk.name.lower()]
+          if len(arm64_apks) != 1:
+              raise SystemExit(f"Expected exactly one ARM64 APK, found {len(arm64_apks)}.")
+          if any("universal" in apk.name.lower() for apk in apks):
+              raise SystemExit("Unexpected universal APK; ARM64-only output is required.")
+          print("Verified ARM64-only APK output.")
           PY
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           test -n "$APKSIGNER"
