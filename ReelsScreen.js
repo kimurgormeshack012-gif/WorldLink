@@ -23,6 +23,7 @@ import { decode } from 'base64-arraybuffer';
 import { Ionicons } from '@expo/vector-icons';
 
 import { supabase } from './supabase';
+import CommentsSheet from './CommentsSheet';
 
 const BUCKET = 'reels';
 
@@ -92,6 +93,8 @@ export default function ReelsScreen({ currentUserId }) {
   const [caption, setCaption] = useState('');
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [commentsVisible, setCommentsVisible] = useState(false);
+  const [selectedReel, setSelectedReel] = useState(null);
 
   // Get authenticated user
   useEffect(() => {
@@ -310,6 +313,19 @@ export default function ReelsScreen({ currentUserId }) {
             ? new Date(item.created_at).toLocaleDateString()
             : ''}
         </Text>
+
+        <TouchableOpacity
+          style={styles.commentsButton}
+          onPress={() => {
+            setSelectedReel(item);
+            setCommentsVisible(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Open reel comments"
+        >
+          <Ionicons name="chatbubble-ellipses-outline" size={19} color="#FFFFFF" />
+          <Text style={styles.commentsButtonText}>Comments</Text>
+        </TouchableOpacity>
       </View>
 
     </View>
@@ -374,6 +390,14 @@ export default function ReelsScreen({ currentUserId }) {
           }
         />
       )}
+
+      <CommentsSheet
+        visible={commentsVisible}
+        targetType="reel"
+        targetId={selectedReel?.id}
+        userId={userId}
+        onClose={() => setCommentsVisible(false)}
+      />
     </View>
   );
 }
@@ -486,6 +510,9 @@ const styles = StyleSheet.create({
   caption: { color: '#F2F2F2', marginTop: 7, fontSize: 13, lineHeight: 19 },
 
   date: { color: '#858585', marginTop: 7, fontSize: 10 },
+
+  commentsButton: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 18, backgroundColor: '#17213B', borderWidth: 1, borderColor: '#344365' },
+  commentsButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
 
   empty: {
     color: '#aaa',
