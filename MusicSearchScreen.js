@@ -1,17 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
-import { ActivityIndicator, Animated, FlatList, Image, Linking, PanResponder, SafeAreaView, StyleSheet, TouchableOpacity, View } from 'react-native';
-import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
+import { ActivityIndicator, Animated, FlatList, Image, Linking, PanResponder, SafeAreaView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { LocalizedText as Text } from './translations';
 import { Ionicons } from '@expo/vector-icons';
 
 const SEARCH_URL = 'https://itunes.apple.com/search';
+const TABS = ['For you', 'Trending', 'Saved', 'Original audio'];
 
 export default function MusicSearchScreen({ navigation, onSelectTrack }) {
   const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState('For you');
+  const [tracks, setTracks] = useState([]);
+  const [savedTracks, setSavedTracks] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [searched, setSearched] = useState(false);
+  const [playingTrack, setPlayingTrack] = useState(null);
   const sheetY = useRef(new Animated.Value(0)).current;
+  const previewPlayer = useAudioPlayer(null);
+
   const closeSheet = useCallback(() => {
     Animated.timing(sheetY, { toValue: 900, duration: 190, useNativeDriver: true }).start(() => navigation?.goBack?.());
   }, [navigation, sheetY]);
+
   const panResponder = useMemo(() => PanResponder.create({
     onMoveShouldSetPanResponder: (_, gesture) => gesture.dy > 7 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
     onPanResponderMove: (_, gesture) => { if (gesture.dy > 0) sheetY.setValue(gesture.dy); },
@@ -20,31 +31,20 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
       else Animated.spring(sheetY, { toValue: 0, useNativeDriver: true, bounciness: 3 }).start();
     },
   }), [closeSheet, sheetY]);
-  const [tracks, setTracks] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [searched, setSearched] = useState(false);
-  const [playingTrackId, setPlayingTrackId] = useState(null);
-  const previewPlayer = useAudioPlayer(null);
 
   const search = useCallback(async (searchTerm = query) => {
     const term = searchTerm.trim();
     if (!term) return;
-    setLoading(true);
-    setError('');
-    setSearched(true);
+    setLoading(true); setError(''); setSearched(true);
     try {
-      const url = SEARCH_URL + '?term=' + encodeURIComponent(term) + '&media=music&entity=song&limit=30';
-      const response = await fetch(url);
+      const response = await fetch(SEARCH_URL + '?term=' + encodeURIComponent(term) + '&media=music&entity=song&limit=30');
       if (!response.ok) throw new Error('Music catalogue is temporarily unavailable.');
       const data = await response.json();
       setTracks((data.results || []).filter(item => item.trackId && item.trackName && item.artistName));
     } catch (e) {
       setError(e.message || 'Could not search the music catalogue. Check your connection and try again.');
       setTracks([]);
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   }, [query]);
 
   useEffect(() => { search('top songs'); }, []);
@@ -53,82 +53,135 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
     if (!item.previewUrl) return;
     try {
       await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
-      if (playingTrackId === item.trackId) { previewPlayer.pause(); setPlayingTrackId(null); return; }
-      previewPlayer.replace(item.previewUrl); previewPlayer.play(); setPlayingTrackId(item.trackId);
+      if (playingTrack?.trackId === item.trackId) {
+        previewPlayer.pause(); setPlayingTrack(null); return;
+      }
+      previewPlayer.replace(item.previewUrl); previewPlayer.play(); setPlayingTrack(item);
     } catch (e) { setError(e.message || 'Preview could not be played.'); }
   };
 
-  const renderTrack = ({ item }) => (
-    <View style={styles.track}>
-      <Image source={{ uri: item.artworkUrl100 }} style={styles.artwork} />
-      <View style={styles.trackInfo}>
-        <Text style={styles.trackName} numberOfLines={2}>{item.trackName}</Text>
-        <Text style={styles.artist} numberOfLines={1}>{item.artistName} · {item.collectionName || 'Single'}</Text>
-        <View style={styles.actions}>
-          {item.previewUrl ? (
-            <TouchableOpacity style={styles.preview} onPress={() => playPreview(item)}>
-              <Ionicons name={playingTrackId === item.trackId ? 'pause' : 'play'} size={15} color="#fff" />
-              <Text style={styles.previewText}>{playingTrackId === item.trackId ? 'Pause' : 'Preview'}</Text>
-            </TouchableOpacity>
-          ) : <Text style={styles.noPreview}>No preview available</Text>}
-          <TouchableOpacity onPress={() => Linking.openURL(item.trackViewUrl)}><Text style={styles.store}>View in store</Text></TouchableOpacity>
-          {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(item)}><Text style={styles.store}>Select</Text></TouchableOpacity> : null}
-        </View>
-      </View>
-    </View>
+  const toggleSaved = item => setSavedTracks(current =>
+    current.some(track => track.trackId === item.trackId)
+      ? current.filter(track => track.trackId !== item.trackId)
+      : [...current, item]
   );
+
+  const visibleTracks = activeTab === 'Saved' ? savedTracks : tracks;
+
+  const renderTrack = ({ item }) => {
+    const isSaved = savedTracks.some(track => track.trackId === item.trackId);
+    return (
+      <View style={styles.track}>
+        <Image source={{ uri: item.artworkUrl100 }} style={styles.artwork} />
+        <View style={styles.trackInfo}>
+          <Text style={styles.trackName} numberOfLines={2}>{item.trackName}</Text>
+          <Text style={styles.artist} numberOfLines={1}>{item.artistName} · {item.collectionName || 'Single'}</Text>
+          <View style={styles.actions}>
+            {item.previewUrl ? (
+              <TouchableOpacity style={styles.preview} onPress={() => playPreview(item)}>
+                <Ionicons name={playingTrack?.trackId === item.trackId ? 'pause' : 'play'} size={15} color="#fff" />
+                <Text style={styles.previewText}>{playingTrack?.trackId === item.trackId ? 'Pause' : 'Preview'}</Text>
+              </TouchableOpacity>
+            ) : <Text style={styles.noPreview}>No preview available</Text>}
+            <TouchableOpacity onPress={() => Linking.openURL(item.trackViewUrl)}><Text style={styles.store}>View in store</Text></TouchableOpacity>
+            {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(item)}><Text style={styles.store}>Select</Text></TouchableOpacity> : null}
+          </View>
+        </View>
+        <TouchableOpacity onPress={() => toggleSaved(item)} style={styles.saveButton}>
+          <Ionicons name={isSaved ? 'bookmark' : 'bookmark-outline'} size={23} color={isSaved ? '#54B8FF' : '#fff'} />
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   return (
     <SafeAreaView style={styles.screen}>
       <Animated.View style={[styles.sheet, { transform: [{ translateY: sheetY }] }]}>
         <View {...panResponder.panHandlers} style={styles.dragArea}>
           <View style={styles.handle} />
-          <View style={styles.sheetHeader}>
+          <View style={styles.topLine}>
+            <TouchableOpacity onPress={closeSheet} style={styles.headerIcon}><Ionicons name="close" size={25} color="#fff" /></TouchableOpacity>
             <Text style={styles.heading}>Add music</Text>
-            <TouchableOpacity onPress={closeSheet} style={styles.closeButton}><Ionicons name="close" size={22} color="#10284b" /></TouchableOpacity>
+            <TouchableOpacity style={styles.headerIcon}><Ionicons name="ellipsis-horizontal" size={22} color="#fff" /></TouchableOpacity>
           </View>
           <Text style={styles.subheading}>Choose a song for your WorldLink story</Text>
         </View>
 
-      <View style={styles.searchRow}>
-        <Ionicons name="search" size={20} color="#64748b" />
-        <TextInput value={query} onChangeText={setQuery} onSubmitEditing={search} placeholder="Search songs, artists or albums" placeholderTextColor="#94a3b8" returnKeyType="search" style={styles.input} />
-        <TouchableOpacity onPress={search} disabled={loading || !query.trim()} style={styles.searchButton}><Text style={styles.searchButtonText}>Search</Text></TouchableOpacity>
-      </View>
-      {loading ? <ActivityIndicator style={{ marginTop: 28 }} size="large" color="#1769d2" /> : null}
-      {error ? <Text style={styles.message}>{error}</Text> : null}
-      {!loading && searched && !error && tracks.length === 0 ? <Text style={styles.message}>No tracks found. Try another search.</Text> : null}
-      <FlatList data={tracks} keyExtractor={item => String(item.trackId)} renderItem={renderTrack} contentContainerStyle={styles.list} />
-      <Text style={styles.disclaimer}>Song previews are provided by the Apple iTunes Search API. Preview availability varies; previews do not grant rights to repost or use music in videos.</Text>
+        <View style={styles.searchRow}>
+          <Ionicons name="search" size={20} color="#aab4c8" />
+          <TextInput value={query} onChangeText={setQuery} onSubmitEditing={() => search()} placeholder="Search songs, artists or albums" placeholderTextColor="#aab4c8" returnKeyType="search" style={styles.input} />
+          <TouchableOpacity onPress={() => search()} disabled={loading || !query.trim()} style={styles.searchButton}><Text style={styles.searchButtonText}>Search</Text></TouchableOpacity>
+        </View>
+
+        <View style={styles.tabs}>
+          {TABS.map(tab => (
+            <TouchableOpacity key={tab} onPress={() => {
+              setActiveTab(tab);
+              if (tab === 'Trending') { setQuery('top songs'); search('top songs'); }
+              if (tab === 'For you') { setQuery(''); search('top songs'); }
+            }} style={[styles.tab, activeTab === tab && styles.activeTab]}>
+              <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {loading ? <ActivityIndicator style={{ marginTop: 24 }} size="large" color="#3797F0" /> : null}
+        {error ? <Text style={styles.message}>{error}</Text> : null}
+        {!loading && activeTab === 'Saved' && savedTracks.length === 0 ? <Text style={styles.message}>Your saved songs will appear here.</Text> : null}
+        {!loading && searched && activeTab !== 'Saved' && !error && tracks.length === 0 ? <Text style={styles.message}>No tracks found. Try another search.</Text> : null}
+        <FlatList data={visibleTracks} keyExtractor={item => String(item.trackId)} renderItem={renderTrack} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" />
+        {playingTrack ? (
+          <View style={styles.miniPlayer}>
+            <Image source={{ uri: playingTrack.artworkUrl100 }} style={styles.miniArtwork} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.miniTitle} numberOfLines={1}>{playingTrack.trackName}</Text>
+              <Text style={styles.miniArtist} numberOfLines={1}>{playingTrack.artistName}</Text>
+            </View>
+            <TouchableOpacity onPress={() => playPreview(playingTrack)} style={styles.miniControl}><Ionicons name="pause" size={22} color="#fff" /></TouchableOpacity>
+            {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(playingTrack)} style={styles.miniControl}><Ionicons name="arrow-forward-circle" size={30} color="#fff" /></TouchableOpacity> : null}
+          </View>
+        ) : null}
+        <Text style={styles.disclaimer}>Song previews are provided by the Apple iTunes Search API. Preview availability varies; previews do not grant rights to repost or use music in videos.</Text>
       </Animated.View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: 'rgba(5,10,25,0.68)', justifyContent: 'flex-end' },
-  sheet: { height: '94%', backgroundColor: '#f5f8fd', borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden' },
-  dragArea: { paddingTop: 9, paddingHorizontal: 18, paddingBottom: 12, backgroundColor: '#f5f8fd' },
-  handle: { width: 42, height: 5, borderRadius: 4, backgroundColor: '#9aa6b7', alignSelf: 'center', marginBottom: 14 },
-  sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  closeButton: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#e7edf6', alignItems: 'center', justifyContent: 'center' },
-  heading: { fontSize: 21, fontWeight: '800', color: '#10284b' },
-  subheading: { color: '#64748b', fontSize: 12, marginTop: 3 },
-  searchRow: { marginHorizontal: 16, marginBottom: 10, backgroundColor: '#fff', borderRadius: 15, paddingLeft: 13, paddingRight: 7, minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#dce6f3' },
-  input: { flex: 1, color: '#10284b', paddingVertical: 12 },
-  searchButton: { backgroundColor: '#1769d2', paddingHorizontal: 15, paddingVertical: 10, borderRadius: 11 },
-  searchButtonText: { color: '#fff', fontWeight: '700' },
-  list: { padding: 16, paddingBottom: 12 },
-  track: { backgroundColor: '#fff', borderRadius: 15, padding: 11, marginBottom: 10, flexDirection: 'row', gap: 12, borderWidth: 1, borderColor: '#e3ebf5' },
-  artwork: { width: 66, height: 66, borderRadius: 9, backgroundColor: '#e2e8f0' },
+  screen: { flex: 1, backgroundColor: 'rgba(0,0,0,0.78)', justifyContent: 'flex-end' },
+  sheet: { height: '96%', backgroundColor: '#101316', borderTopLeftRadius: 25, borderTopRightRadius: 25, overflow: 'hidden', borderWidth: 1, borderColor: '#252a32' },
+  dragArea: { paddingTop: 9, paddingHorizontal: 18, paddingBottom: 10, backgroundColor: '#101316' },
+  handle: { width: 42, height: 5, borderRadius: 4, backgroundColor: '#777e89', alignSelf: 'center', marginBottom: 12 },
+  topLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#20252c', alignItems: 'center', justifyContent: 'center' },
+  heading: { fontSize: 20, fontWeight: '800', color: '#fff' },
+  subheading: { color: '#a6acb7', fontSize: 12, marginTop: 3, textAlign: 'center' },
+  searchRow: { marginHorizontal: 15, marginTop: 9, marginBottom: 12, backgroundColor: '#252a31', borderRadius: 14, paddingLeft: 13, paddingRight: 7, minHeight: 51, flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderColor: '#343b46' },
+  input: { flex: 1, color: '#fff', paddingVertical: 12, fontSize: 14 },
+  searchButton: { backgroundColor: '#287BFF', paddingHorizontal: 15, paddingVertical: 10, borderRadius: 11 },
+  searchButtonText: { color: '#fff', fontWeight: '800' },
+  tabs: { flexDirection: 'row', paddingHorizontal: 14, paddingBottom: 12, gap: 7 },
+  tab: { backgroundColor: '#252a31', borderRadius: 11, paddingHorizontal: 12, paddingVertical: 9 },
+  activeTab: { backgroundColor: '#fff' },
+  tabText: { color: '#e1e5eb', fontSize: 12, fontWeight: '700' },
+  activeTabText: { color: '#16191e' },
+  list: { paddingHorizontal: 14, paddingBottom: 10 },
+  track: { backgroundColor: '#1a1f25', borderRadius: 13, padding: 10, marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 11, borderWidth: 1, borderColor: '#292f38' },
+  artwork: { width: 62, height: 62, borderRadius: 8, backgroundColor: '#30343b' },
   trackInfo: { flex: 1, justifyContent: 'center' },
-  trackName: { color: '#10284b', fontWeight: '800', fontSize: 14 },
-  artist: { color: '#64748b', fontSize: 12, marginTop: 4 },
-  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginTop: 9 },
-  preview: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#1769d2', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  previewText: { color: '#fff', fontWeight: '700', fontSize: 11 },
-  store: { color: '#1769d2', fontSize: 11, fontWeight: '700' },
-  noPreview: { color: '#94a3b8', fontSize: 11 },
-  message: { textAlign: 'center', color: '#64748b', margin: 25 },
-  disclaimer: { color: '#64748b', fontSize: 10, lineHeight: 15, paddingHorizontal: 18, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#e2e8f0' },
+  trackName: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  artist: { color: '#aeb5c0', fontSize: 11, marginTop: 4 },
+  actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 8 },
+  preview: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#287BFF', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
+  previewText: { color: '#fff', fontWeight: '700', fontSize: 10 },
+  store: { color: '#78b7ff', fontSize: 10, fontWeight: '700' },
+  noPreview: { color: '#aab4c8', fontSize: 10 },
+  saveButton: { width: 32, alignItems: 'center', justifyContent: 'center' },
+  message: { textAlign: 'center', color: '#aab4c8', margin: 24 },
+  miniPlayer: { marginHorizontal: 12, marginBottom: 6, borderRadius: 14, padding: 9, backgroundColor: '#29384a', flexDirection: 'row', alignItems: 'center', gap: 10 },
+  miniArtwork: { width: 40, height: 40, borderRadius: 7 },
+  miniTitle: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  miniArtist: { color: '#d1d9e5', fontSize: 10, marginTop: 2 },
+  miniControl: { width: 34, height: 38, alignItems: 'center', justifyContent: 'center' },
+  disclaimer: { color: '#9ba4b2', fontSize: 9, lineHeight: 13, paddingHorizontal: 16, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#282e37' },
 });
