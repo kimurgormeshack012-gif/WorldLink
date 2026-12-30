@@ -127,7 +127,9 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/worldlink-apks"
-          find android/app/build/outputs/apk/release -type f -name '*.apk' -exec cp -v {} "$RUNNER_TEMP/worldlink-apks/" \\\;
+          while IFS= read -r -d '' APK; do
+            cp -v "$APK" "$RUNNER_TEMP/worldlink-apks/"
+          done < <(find android/app/build/outputs/apk/release -type f -name '*.apk' -print0)
           test -n "$(find "$RUNNER_TEMP/worldlink-apks" -maxdepth 1 -type f -name '*.apk' -print -quit)"
 
       - name: Disable APK splits for App Bundle build
