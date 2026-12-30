@@ -597,8 +597,7 @@ export default function App() {
       setOtpPhone(formattedPhone);
       setOtpCode('');
       setOtpSent(true);
-      Alert.alert('Verification code sent', 'Check your SMS messages for the WorldLink verification code.');
-    } catch (error) {
+      Alert.alert('Verification code sent', 'Check your SMS messages for the WorldLink verification code.');    } catch (error) {
       showError('Could not send code', error.message);
     } finally {
       setAuthLoading(false);
@@ -937,10 +936,10 @@ export default function App() {
           >
             {item.name === 'Reels' ? (
               <View style={[styles.reelsNavSquare, active && styles.reelsNavSquareActive]}>
-                <Ionicons name={active ? item.activeIcon : item.icon} size={16} color={active ? '#65A5FF' : C.white} />
+                <Ionicons name="play" size={17} color="#FFFFFF" />
               </View>
             ) : item.name === 'Home' ? (
-              <Ionicons name="home-outline" size={28} color={active ? '#65A5FF' : C.white} />
+              <Ionicons name="home" size={34} color="#FFFFFF" />
             ) : item.name === 'Profile' ? (
               <View style={styles.bottomProfileAvatarWrap}>
                 {profileAvatarUrl ? (
@@ -1197,8 +1196,7 @@ export default function App() {
             const hash = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, `${saved.salt}:${unlockPin}`);
             if (hash !== saved.hash) throw new Error('That PIN is not correct. Please try again.');
             setUnlockPin('');
-            setScreen('App');
-            setTab('Home');
+            setScreen('App');            setTab('Home');
           } catch (error) { showError('Could not unlock WorldLink', error.message); }
           finally { setUnlockBusy(false); }
         }} style={[styles.errorButton, { opacity: unlockPin.length === 6 && !unlockBusy ? 1 : 0.5 }]}>
@@ -1681,12 +1679,12 @@ const styles = StyleSheet.create({
   },
 
   bottomNav: {
-    width: '90%',
-    height: 66,
+    width: '92%',
+    height: 74,
     alignSelf: 'center',
     marginTop: 8,
     marginBottom: 12,
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     backgroundColor: '#111827',
     borderWidth: 1,
     borderColor: '#35415A',
@@ -1715,18 +1713,18 @@ const styles = StyleSheet.create({
   },
 
   reelsNavSquare: {
-    width: 22,
-    height: 22,
-    borderRadius: 5,
-    borderWidth: 1.5,
-    borderColor: '#7D879B',
+    width: 35,
+    height: 31,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#171D2B',
+    backgroundColor: 'transparent',
   },
   reelsNavSquareActive: {
-    borderColor: '#65A5FF',
-    backgroundColor: '#202D45',
+    borderColor: '#FFFFFF',
+    backgroundColor: 'transparent',
   },
 
   loadingScreen: {
@@ -1798,7 +1796,6 @@ const styles = StyleSheet.create({
     marginTop: 7,
     marginBottom: 20,
   },
-
   input: {
     backgroundColor: C.surface,
     borderColor: C.border,
