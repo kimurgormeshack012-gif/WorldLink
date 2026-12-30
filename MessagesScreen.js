@@ -59,6 +59,9 @@ export default function MessagesScreen({ currentUserId, navigation }) {
   const [headerProfile, setHeaderProfile] = useState(null);
   const [onlineUserIds, setOnlineUserIds] = useState([]);
   const [messageText, setMessageText] = useState('');
+  const [remoteTyping, setRemoteTyping] = useState(false);
+  const typingChannelRef = useRef(null);
+  const typingStopTimerRef = useRef(null);
   const [activeMessage, setActiveMessage] = useState(null);
   const [conversationMenu, setConversationMenu] = useState(null);
   const [replyTarget, setReplyTarget] = useState(null);
@@ -413,6 +416,37 @@ export default function MessagesScreen({ currentUserId, navigation }) {
     }
   };
 
+  // Ephemeral typing status uses Supabase Realtime Broadcast; no draft text is shared or stored.
+  useEffect(() => {
+    setRemoteTyping(false);
+    if (!selectedConversation?.id || !currentUserId) return;
+    const channel = supabase.channel(`worldlink-typing-${selectedConversation.id}`);
+    typingChannelRef.current = channel;
+    channel.on('broadcast', { event: 'typing' }, ({ payload }) => {
+      if (!payload || payload.userId === currentUserId) return;
+      setRemoteTyping(payload.isTyping === true);
+    }).subscribe();
+    return () => {
+      if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+      channel.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUserId, isTyping: false } }).catch(() => {});
+      if (typingChannelRef.current === channel) typingChannelRef.current = null;
+      supabase.removeChannel(channel);
+    };
+  }, [selectedConversation?.id, currentUserId]);
+
+  const handleMessageTextChange = value => {
+    setMessageText(value);
+    const channel = typingChannelRef.current;
+    if (!channel) return;
+    channel.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUserId, isTyping: !!value.trim() } }).catch(() => {});
+    if (typingStopTimerRef.current) clearTimeout(typingStopTimerRef.current);
+    if (value.trim()) {
+      typingStopTimerRef.current = setTimeout(() => {
+        channel.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUserId, isTyping: false } }).catch(() => {});
+      }, 1800);
+    }
+  };
+
   // Send a real message
   const sendMessage = async () => {
     const content = messageText.trim();
@@ -436,6 +470,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       if (error) throw error;
 
       setMessageText('');
+      typingChannelRef.current?.send({ type: 'broadcast', event: 'typing', payload: { userId: currentUserId, isTyping: false } }).catch(() => {});
       setReplyTarget(null);
 
       setMessages(previous => {
@@ -965,7 +1000,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                 </TouchableOpacity>
                 <View style={styles.chatPresenceLine}>
                   <Text style={styles.headerHandle} numberOfLines={1}>
-                    {selectedConversation.isGroup ? `Group · ${(selectedConversation.groupMembers || []).length + 1} members` : isUserOnline(selectedConversation.otherUserId) ? 'Active now' : 'Offline'}
+                    {remoteTyping ? 'typing…' : selectedConversation.isGroup ? `Group · ${(selectedConversation.groupMembers || []).length + 1} members` : isUserOnline(selectedConversation.otherUserId) ? 'Active now' : 'Offline'}
                   </Text>
                 </View>
               </View>
@@ -1113,7 +1148,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                 placeholder="Message..."
                 placeholderTextColor="#999"
                 value={messageText}
-                onChangeText={setMessageText}
+                onChangeText={handleMessageTextChange}
                 multiline
               />
               <TouchableOpacity style={styles.composerIcon} onPress={toggleVoiceRecording} disabled={uploadingMedia}>
