@@ -147,7 +147,7 @@ function FeedPostVideo({ videoUrl }) {
   );
 }
 
-export default function HomeScreen({ navigation }) {
+export default function HomeScreen({ navigation, currentUserId: appCurrentUserId, profileAvatarUrl }) {
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [myStory, setMyStory] = useState(null);
@@ -980,9 +980,9 @@ export default function HomeScreen({ navigation }) {
     return (
       <View key={post.id} style={styles.postCard}>
         <View style={styles.postHeader}>
-          {post.avatarUrl ? (
+          {(post.avatarUrl || ((post.author_id || post.user_id) === (appCurrentUserId || currentUserId) ? (profileAvatarUrl || myAvatar) : null)) ? (
             <Image
-              source={{ uri: post.avatarUrl }}
+              source={{ uri: post.avatarUrl || profileAvatarUrl || myAvatar }}
               style={styles.postAvatar}
             />
           ) : (
