@@ -40,7 +40,7 @@ const COLORS = {
 
 const STORY_GRADIENT = ['#FFB347', '#FF4081', '#9B5CFF'];
 
-function FeedPostAudio({ audioUrl, audioName }) {
+function FeedPostAudio({ audioUrl, audioName, compact = false }) {
   const player = useAudioPlayer(audioUrl);
   const status = useAudioPlayerStatus(player);
 
@@ -48,35 +48,12 @@ function FeedPostAudio({ audioUrl, audioName }) {
 
   return (
     <View style={{
-      marginHorizontal: 12,
-      marginTop: 10,
-      padding: 10,
-      borderRadius: 12,
-      backgroundColor: '#151515',
-      borderWidth: 1,
-      borderColor: '#303030',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
+      ...(compact ? { position: 'absolute', right: 12, bottom: 12, width: 42, height: 42, padding: 0, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.72)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', alignItems: 'center', justifyContent: 'center', zIndex: 5 } : { marginHorizontal: 12, marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: '#151515', borderWidth: 1, borderColor: '#303030', flexDirection: 'row', alignItems: 'center', gap: 10 }),
     }}>
-      <View style={{
-        width: 40,
-        height: 40,
-        borderRadius: 8,
-        backgroundColor: '#242424',
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
-        <Ionicons name="musical-notes" size={21} color="#FFFFFF" />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ color: '#AFAFAF', fontSize: 10, fontWeight: '700', letterSpacing: 0.6 }}>
-          AUDIO TRACK
-        </Text>
-        <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginTop: 3 }}>
-          {audioName || 'Original audio'}
-        </Text>
-      </View>
+      {!compact && <>
+        <View style={{ width: 40, height: 40, borderRadius: 8, backgroundColor: '#242424', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="musical-notes" size={21} color="#FFFFFF" /></View>
+        <View style={{ flex: 1 }}><Text style={{ color: '#AFAFAF', fontSize: 10, fontWeight: '700', letterSpacing: 0.6 }}>AUDIO TRACK</Text><Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginTop: 3 }}>{audioName || 'Original audio'}</Text></View>
+      </>}
       <TouchableOpacity
         onPress={() => status.playing ? player.pause() : player.play()}
         accessibilityRole="button"
@@ -85,12 +62,12 @@ function FeedPostAudio({ audioUrl, audioName }) {
           width: 36,
           height: 36,
           borderRadius: 18,
-          backgroundColor: '#FFFFFF',
+          backgroundColor: compact ? 'transparent' : '#FFFFFF',
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Ionicons name={status.playing ? 'pause' : 'play'} size={17} color="#111111" />
+        <Ionicons name={status.playing ? 'pause' : (compact ? 'musical-notes' : 'play')} size={compact ? 21 : 17} color={compact ? '#FFFFFF' : '#111111'} />
       </TouchableOpacity>
     </View>
   );
@@ -980,21 +957,14 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
     return (
       <View key={post.id} style={styles.postCard}>
         <View style={styles.postHeader}>
-          {(post.avatarUrl || ((post.author_id || post.user_id) === (appCurrentUserId || currentUserId) ? (profileAvatarUrl || myAvatar) : null)) ? (
-            <Image
-              source={{ uri: post.avatarUrl || profileAvatarUrl || myAvatar }}
-              style={styles.postAvatar}
-            />
-          ) : (
-            <LinearGradient
-              colors={['#FF6688', '#8656FF', '#24C8C8']}
-              style={styles.postAvatar}
-            >
-              <Ionicons name="person" size={22} color="#fff" />
-            </LinearGradient>
-          )}
-
-          <View style={{ flex: 1 }}>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => openScreen('MemberProfile', { userId: post.author_id || post.user_id })} accessibilityRole="button" accessibilityLabel={`View ${post.displayAuthor}'s profile`}>
+            {(post.avatarUrl || ((post.author_id || post.user_id) === (appCurrentUserId || currentUserId) ? (profileAvatarUrl || myAvatar) : null)) ? (
+              <Image source={{ uri: post.avatarUrl || profileAvatarUrl || myAvatar }} style={styles.postAvatar} />
+            ) : (
+              <LinearGradient colors={['#FF6688', '#8656FF', '#24C8C8']} style={styles.postAvatar}><Ionicons name="person" size={22} color="#fff" /></LinearGradient>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity style={{ flex: 1 }} activeOpacity={0.8} onPress={() => openScreen('MemberProfile', { userId: post.author_id || post.user_id })}>
             <Text style={styles.authorName}>
               {post.displayAuthor}
             </Text>
@@ -1002,7 +972,7 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
               {timeAgo(post.created_at)}
               {post.location ? ` · ${post.location}` : ''}
             </Text>
-          </View>
+          </TouchableOpacity>
 
           {(post.author_id || post.user_id) !== currentUserId && (
             <TouchableOpacity
@@ -1049,25 +1019,9 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
           <Text style={styles.postBody}>{body}</Text>
         )}
 
-        {!!mediaUrl && !isVideo && (
-          <Image
-            source={{ uri: mediaUrl }}
-            style={styles.postMedia}
-            resizeMode="cover"
-          />
-        )}
-
-        {!!mediaUrl && isVideo && (
-          <FeedPostVideo key={post.id} videoUrl={mediaUrl} />
-        )}
-
-        {!!post.audio_url && (
-          <FeedPostAudio
-            key={`post-audio-${post.id}-${post.audio_url}`}
-            audioUrl={post.audio_url}
-            audioName={post.audio_name}
-          />
-        )}
+        {!!mediaUrl && !isVideo && <View style={styles.postMediaWrap}><Image source={{ uri: mediaUrl }} style={styles.postMedia} resizeMode="cover" />{!!post.audio_url && <FeedPostAudio key={`post-audio-${post.id}-${post.audio_url}`} audioUrl={post.audio_url} audioName={post.audio_name} compact />}</View>}
+        {!!mediaUrl && isVideo && <View style={styles.postMediaWrap}><FeedPostVideo key={post.id} videoUrl={mediaUrl} />{!!post.audio_url && <FeedPostAudio key={`post-audio-${post.id}-${post.audio_url}`} audioUrl={post.audio_url} audioName={post.audio_name} compact />}</View>}
+        {!!post.audio_url && !mediaUrl && <FeedPostAudio key={`post-audio-${post.id}-${post.audio_url}`} audioUrl={post.audio_url} audioName={post.audio_name} />}
 
         <View style={styles.engagementCounts}>
           <Text style={styles.countText}>
@@ -2082,6 +2036,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
 
+  postMediaWrap: { width: '100%', position: 'relative' },
   postMedia: {
     width: '100%',
     aspectRatio: 0.8,
