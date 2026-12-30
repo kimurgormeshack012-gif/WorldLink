@@ -1562,14 +1562,56 @@ export default function App() {
     </SafeAreaView>
   );
 
-  if (screen === 'LanguageOnboarding') return <LanguageOnboardingScreen />;
+  const sharedNoticeOverlay = (
+    <Modal
+      visible={errorDialog.visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={closeNotice}
+    >
+      <View style={styles.errorBackdrop}>
+        <View style={styles.errorCard}>
+          <View style={styles.noticeAccent} />
+          <View style={styles.errorIconWrap}>
+            <Ionicons name="information-circle" size={34} color="#287BFF" />
+          </View>
+          <Text style={styles.errorEyebrow}>WORLDLINK NOTICE</Text>
+          <Text style={styles.errorTitle}>{errorDialog.title}</Text>
+          {!!errorDialog.message && <Text style={styles.errorMessage}>{errorDialog.message}</Text>}
+          <View style={styles.errorActions}>
+            {(errorDialog.buttons?.length ? errorDialog.buttons : [{ text: 'OK' }]).map((button, index) => (
+              <TouchableOpacity
+                key={index}
+                style={[
+                  styles.errorButton,
+                  errorDialog.buttons?.length > 1 && styles.errorButtonMultiple,
+                  button.style === 'cancel' && styles.errorButtonSecondary,
+                  button.style === 'destructive' && styles.errorButtonDestructive,
+                ]}
+                activeOpacity={0.85}
+                onPress={() => {
+                  closeNotice();
+                  if (typeof button.onPress === 'function') button.onPress();
+                }}
+              >
+                <Text style={styles.errorButtonText}>{button.text || 'OK'}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+
+  if (screen === 'LanguageOnboarding') return <><LanguageOnboardingScreen />{sharedNoticeOverlay}</>;
   if (screen === 'TermsOnboarding') {
-    return <TermsScreen onAgree={acceptTermsAndContinue} busy={authLoading} />;
+    return <><TermsScreen onAgree={acceptTermsAndContinue} busy={authLoading} />{sharedNoticeOverlay}</>;
   }
-  if (screen === 'ContentPledge') return <ContentPledgeScreen />;
-  if (screen === 'PinSetup') return <PinSetupScreen />;
-  if (screen === 'PinUnlock') return <PinUnlockScreen />;
-  if (screen === 'Splash' || offline) return <OfflineSplash />;
+  if (screen === 'ContentPledge') return <><ContentPledgeScreen />{sharedNoticeOverlay}</>;
+  if (screen === 'PinSetup') return <><PinSetupScreen />{sharedNoticeOverlay}</>;
+  if (screen === 'PinUnlock') return <><PinUnlockScreen />{sharedNoticeOverlay}</>;
+  if (screen === 'Splash' || offline) return <><OfflineSplash />{sharedNoticeOverlay}</>;
 
   // ----------------------------------
   // LOADING
@@ -1577,15 +1619,14 @@ export default function App() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.loadingScreen}>
-        <StatusBar barStyle="light-content" />
-
-        <ActivityIndicator size="large" color={C.blue} />
-
-        <Text style={styles.loadingText}>
-          {t('connecting')}
-        </Text>
-      </SafeAreaView>
+      <>
+        <SafeAreaView style={styles.loadingScreen}>
+          <StatusBar barStyle="light-content" />
+          <ActivityIndicator size="large" color={C.blue} />
+          <Text style={styles.loadingText}>{t('connecting')}</Text>
+        </SafeAreaView>
+        {sharedNoticeOverlay}
+      </>
     );
   }
 
