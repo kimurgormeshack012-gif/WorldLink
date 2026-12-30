@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { supabase } from './supabase';
 
-export default function NotificationScreen() {
+export default function NotificationScreen({ navigation }) {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('activity');
   const [notifications, setNotifications] = useState([]);
@@ -411,7 +411,18 @@ export default function NotificationScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Notifications</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+          <TouchableOpacity
+            onPress={() => navigation?.goBack?.()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+            hitSlop={10}
+            style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: '#17152A' }}
+          >
+            <Ionicons name="arrow-back" size={23} color="#FFFFFF" />
+          </TouchableOpacity>
+          <Text style={styles.title}>Notifications</Text>
+        </View>
         <TouchableOpacity style={styles.requestShortcut} onPress={() => setTab('requests')}>
           <Ionicons name="person-add-outline" size={18} color="#fff" />
           <Text style={styles.requestShortcutText}>Follow requests</Text>
