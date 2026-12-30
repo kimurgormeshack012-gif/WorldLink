@@ -677,13 +677,6 @@ export default function ProfileScreen({
             />
           </TouchableOpacity>
 
-          <TouchableOpacity onPress={() => setMenuVisible(true)}>
-            <Ionicons
-              name="menu-outline"
-              size={29}
-              color={C.white}
-            />
-          </TouchableOpacity>
         </View>
 
         {/* PROFILE INFORMATION */}
@@ -778,12 +771,6 @@ export default function ProfileScreen({
             </Text>
           )}
 
-          {!!profile?.bio && (
-            <Text style={styles.bio}>
-              {profile.bio}
-            </Text>
-          )}
-
           {!!profile?.website && (
             <Text style={styles.website}>
               {profile.website}
@@ -843,52 +830,7 @@ export default function ProfileScreen({
               size={23}
               color={C.white}
             />
-            <Text style={styles.shortcutText}>Post</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.shortcut}
-            onPress={() => openCreate('Reel')}
-          >
-            <Ionicons
-              name="play-circle-outline"
-              size={23}
-              color={C.white}
-            />
-            <Text style={styles.shortcutText}>Reel</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.shortcut}
-            onPress={() => openCreate('Story')}
-          >
-            <Ionicons
-              name="add-circle-outline"
-              size={23}
-              color={C.white}
-            />
-            <Text style={styles.shortcutText}>Story</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.shortcut}
-            onPress={() => openCreate('Live')}
-          >
-            <Ionicons
-              name="radio-outline"
-              size={23}
-              color={C.white}
-            />
-            <Text style={styles.shortcutText}>Live</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* STORY HIGHLIGHTS */}
-        <View style={styles.highlightIntro}>
-          <Text style={styles.highlightTitle}>Story highlights</Text>
-          <Text style={styles.highlightSubtitle}>Keep your favourite stories on your profile</Text>
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.highlightList}>
+            <Text style={styyle={styles.highlightList}>
           <TouchableOpacity style={styles.highlightItem} onPress={() => openCreate('Highlight')}>
             <View style={styles.addHighlightCircle}><Ionicons name="add" size={30} color={C.white} /></View>
             <Text style={styles.highlightItemLabel}>New</Text>
@@ -1007,6 +949,12 @@ export default function ProfileScreen({
                 </Text>
               </TouchableOpacity>
             )}
+          </View>
+        )}
+
+        {!!profile?.bio?.trim() && (
+          <View style={{ paddingHorizontal: 14, paddingVertical: 14, borderTopWidth: 1, borderColor: C.border }}>
+            <Text style={styles.bio}>{profile.bio}</Text>
           </View>
         )}
       </ScrollView>
@@ -1327,26 +1275,6 @@ const styles = StyleSheet.create({
     color: C.muted,
     fontSize: 11,
     marginTop: 4,
-  },
-
-  shortcuts: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingVertical: 13,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: C.border,
-  },
-
-  shortcut: {
-    alignItems: 'center',
-    gap: 6,
-  },
-
-  shortcutText: {
-    color: C.muted,
-    fontSize: 10,
-    fontWeight: '700',
   },
 
   tabs: {
