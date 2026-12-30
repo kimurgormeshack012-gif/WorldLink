@@ -24,6 +24,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from './supabase';
+import CommentsSheet from './CommentsSheet';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 
@@ -140,9 +141,6 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
 
   const [commentModal, setCommentModal] = useState(false);
   const [selectedPost, setSelectedPost] = useState(null);
-  const [comments, setComments] = useState([]);
-  const [commentText, setCommentText] = useState('');
-  const [commentLoading, setCommentLoading] = useState(false);
   const [reportModalVisible, setReportModalVisible] = useState(false);
   const [reportingPost, setReportingPost] = useState(null);
   const [reportReason, setReportReason] = useState('spam');
@@ -626,62 +624,9 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
     }
   };
 
-  const openComments = async (post) => {
+  const openComments = (post) => {
     setSelectedPost(post);
     setCommentModal(true);
-    setComments([]);
-
-    try {
-      const { data, error } = await supabase
-        .from('comments')
-        .select('id,post_id,user_id,body,created_at')
-        .eq('post_id', post.id)
-        .order('created_at', { ascending: true });
-
-      if (error) throw error;
-
-      setComments(data || []);
-    } catch (error) {
-      Alert.alert('Comments error', error.message);
-    }
-  };
-
-  const sendComment = async () => {
-    const body = commentText.trim();
-
-    if (!body || !selectedPost || !currentUserId) return;
-
-    if (body.length > 2000) {
-      Alert.alert(
-        'Comment too long',
-        'Comments must be under 2,000 characters.'
-      );
-      return;
-    }
-
-    setCommentLoading(true);
-
-    try {
-      const { data, error } = await supabase
-        .from('comments')
-        .insert({
-          post_id: selectedPost.id,
-          user_id: currentUserId,
-          body,
-        })
-        .select('id,post_id,user_id,body,created_at')
-        .single();
-
-      if (error) throw error;
-
-      setComments((previous) => [...previous, data]);
-      setCommentText('');
-      loadHome();
-    } catch (error) {
-      Alert.alert('Comment failed', error.message);
-    } finally {
-      setCommentLoading(false);
-    }
   };
 
   const sharePost = async (post) => {
@@ -1264,95 +1209,13 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
         </View>
       </ScrollView>
 
-      <Modal
+      <CommentsSheet
         visible={commentModal}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setCommentModal(false)}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalBackdrop}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <View style={styles.commentSheet}>
-            <View style={styles.commentHeader}>
-              <Text style={styles.commentTitle}>Comments</Text>
-              <TouchableOpacity
-                onPress={() => setCommentModal(false)}
-              >
-                <Ionicons name="close" size={25} color="#fff" />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView style={styles.commentList}>
-              {comments.length === 0 ? (
-                <Text style={styles.noComments}>
-                  No comments yet. Start the conversation.
-                </Text>
-              ) : (
-                comments.map((comment) => (
-                  <View
-                    key={comment.id}
-                    style={styles.commentItem}
-                  >
-                    <View style={styles.commentAvatar}>
-                      <Ionicons
-                        name="person"
-                        size={16}
-                        color="#fff"
-                      />
-                    </View>
-
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.commentAuthor}>
-                        {comment.user_id === currentUserId
-                          ? 'You'
-                          : 'WorldLink member'}
-                      </Text>
-                      <Text style={styles.commentBody}>
-                        {comment.body}
-                      </Text>
-                      <Text style={styles.commentTime}>
-                        {timeAgo(comment.created_at)}
-                      </Text>
-                    </View>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-
-            <View style={styles.commentInputRow}>
-              <TextInput
-                style={styles.commentInput}
-                placeholder="Write a comment..."
-                placeholderTextColor="#9992B5"
-                value={commentText}
-                onChangeText={setCommentText}
-                maxLength={2000}
-                multiline
-              />
-
-              <TouchableOpacity
-                style={styles.sendButton}
-                onPress={sendComment}
-                disabled={
-                  commentLoading || !commentText.trim()
-                }
-              >
-                {commentLoading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Ionicons
-                    name="send"
-                    size={20}
-                    color="#fff"
-                  />
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
+        targetType="post"
+        targetId={selectedPost?.id}
+        userId={currentUserId}
+        onClose={() => setCommentModal(false)}
+      />
 
       <Modal
         visible={postMenuVisible}
