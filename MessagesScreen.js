@@ -1158,29 +1158,21 @@ export default function MessagesScreen({ currentUserId, navigation }) {
               </View>
             )}
             <View style={styles.inputContainer}>
-              {uploadingMedia && <ActivityIndicator color="#8b6cff" style={{ marginRight: 6 }} />}
-              <TouchableOpacity style={styles.composerCamera} onPress={takePhoto} disabled={uploadingMedia}>
-                <Ionicons name="camera" size={25} color="#fff" />
+              {uploadingMedia && <ActivityIndicator color="#3797F0" style={{ marginRight: 6 }} />}
+              <TouchableOpacity style={styles.composerCamera} onPress={openAttachments} disabled={uploadingMedia}>
+                <Ionicons name="add" size={28} color="#fff" />
               </TouchableOpacity>
               <TextInput
                 style={styles.messageInput}
                 placeholder="Message..."
-                placeholderTextColor="#999"
+                placeholderTextColor="#AAB1BE"
                 value={messageText}
                 onChangeText={handleMessageTextChange}
                 multiline
+                textAlignVertical="center"
               />
               <TouchableOpacity style={styles.composerIcon} onPress={toggleVoiceRecording} disabled={uploadingMedia}>
                 <Ionicons name={recording ? 'stop-circle' : 'mic-outline'} size={25} color={recording ? '#ff5b64' : '#fff'} />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.composerIcon} onPress={chooseFromGallery} disabled={uploadingMedia}>
-                <Ionicons name="image-outline" size={25} color="#fff" />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.composerIcon} onPress={openStickerPicker}>
-                <Ionicons name="happy-outline" size={25} color="#fff" />
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.composerIcon} onPress={openAttachments} disabled={uploadingMedia}>
-                <Ionicons name="add-circle-outline" size={27} color="#fff" />
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={sendMessage}
@@ -1190,11 +1182,7 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                   (!messageText.trim() || sending) && styles.disabledButton,
                 ]}
               >
-                {sending ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Ionicons name="send" size={20} color="#fff" />
-                )}
+                {sending ? <ActivityIndicator color="#fff" /> : <Ionicons name="arrow-up" size={23} color="#fff" />}
               </TouchableOpacity>
             </View>
           </>
@@ -1874,13 +1862,13 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   sendButton: {
-    width: 43,
-    height: 43,
+    width: 44,
+    height: 44,
     borderRadius: 22,
-    backgroundColor: '#3797F0',
+    backgroundColor: '#287BFF',
     justifyContent: 'center',
     alignItems: 'center',
-    marginLeft: 9,
+    marginLeft: 1,
   },
   disabledButton: {
     opacity: 0.45,
@@ -1981,20 +1969,21 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    paddingVertical: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderTopWidth: 0.5,
-    borderTopColor: '#282828',
-    backgroundColor: '#080808',
+    borderTopColor: '#292f3a',
+    backgroundColor: '#080D20',
+    gap: 7,
   },
   composerCamera: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#6154f5',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#263B60',
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 8,
+    marginRight: 1,
   },
   composerIcon: {
     width: 31,
@@ -2018,11 +2007,13 @@ const styles = StyleSheet.create({
   },
   messageInput: {
     flex: 1,
-    maxHeight: 100,
-    minHeight: 43,
-    backgroundColor: '#242424',
-    borderRadius: 24,
-    paddingHorizontal: 15,
+    maxHeight: 112,
+    minHeight: 46,
+    backgroundColor: '#17233A',
+    borderRadius: 23,
+    borderWidth: 1,
+    borderColor: '#31476B',
+    paddingHorizontal: 16,
     paddingVertical: 10,
     color: '#fff',
     fontSize: 15,
