@@ -57,7 +57,7 @@ jobs:
                       enable true
                       reset()
                       include "arm64-v8a"
-                      universalApk false
+                      universalApk true
                   }
               }
 
@@ -95,6 +95,33 @@ jobs:
           chmod +x android/gradlew
           cd android
           ./gradlew :app:assembleRelease
+
+      - name: Verify APK integrity and signature
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          apks = list(Path("android/app/build/outputs/apk/release").rglob("*.apk"))
+          if not apks:
+              raise SystemExit("No release APKs were produced.")
+          for apk in apks:
+              print(f"Checking {apk} ({apk.stat().st_size} bytes)")
+              with ZipFile(apk) as archive:
+                  bad_entry = archive.testzip()
+                  if bad_entry:
+                      raise SystemExit(f"Corrupt APK entry: {apk}: {bad_entry}")
+              if apk.stat().st_size < 1024 * 1024:
+                  raise SystemExit(f"APK unexpectedly small: {apk}")
+          if not any("universal" in apk.name.lower() for apk in apks):
+              raise SystemExit("Universal APK was not generated.")
+          PY
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$APKSIGNER"
+          while IFS= read -r -d '' APK; do
+            "$APKSIGNER" verify --verbose "$APK"
+          done < <(find android/app/build/outputs/apk/release -type f -name '*.apk' -print0)
 
       - name: Build signed Android App Bundle
         env:
