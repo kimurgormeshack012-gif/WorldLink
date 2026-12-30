@@ -108,6 +108,7 @@ export default function App() {
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [otpPhone, setOtpPhone] = useState('');
+  const otpInputRefs = useRef([]);
 
   const [createMenuVisible, setCreateMenuVisible] = useState(false);
   const [createType, setCreateType] = useState('Post');
@@ -1364,16 +1365,39 @@ export default function App() {
                 ) : (
                   <>
                     <Text style={styles.otpHelp}>Enter the 6-digit SMS code sent to {otpPhone}.</Text>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="6-digit verification code"
-                      placeholderTextColor={C.muted}
-                      keyboardType="number-pad"
-                      value={otpCode}
-                      onChangeText={value => setOtpCode(value.replace(/[^0-9]/g, '').slice(0, 6))}
-                      maxLength={6}
-                      autoComplete="one-time-code"
-                    />
+                    <View style={styles.otpInputRow}>
+                      {Array.from({ length: 6 }, (_, index) => (
+                        <TextInput
+                          key={index}
+                          ref={ref => { otpInputRefs.current[index] = ref; }}
+                          style={styles.otpDigitInput}
+                          keyboardType="number-pad"
+                          value={otpCode[index] && otpCode[index] !== ' ' ? otpCode[index] : ''}
+                          onChangeText={value => {
+                            const digit = value.replace(/[^0-9]/g, '').slice(-1);
+                            setOtpCode(current => {
+                              const digits = Array.from({ length: 6 }, (_, i) => current[i] || ' ');
+                              digits[index] = digit || ' ';
+                              return digits.join('');
+                            });
+                            if (digit && index < 5) {
+                              otpInputRefs.current[index + 1]?.focus();
+                            }
+                          }}
+                          onKeyPress={({ nativeEvent }) => {
+                            if (nativeEvent.key === 'Backspace' && !otpCode[index] && index > 0) {
+                              otpInputRefs.current[index - 1]?.focus();
+                            }
+                          }}
+                          maxLength={1}
+                          contextMenuHidden
+                          selectTextOnFocus
+                          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                          textContentType={index === 0 ? 'oneTimeCode' : 'none'}
+                          accessibilityLabel={`Verification digit ${index + 1} of 6`}
+                        />
+                      ))}
+                    </View>
                     <TouchableOpacity
                       style={styles.resendCodeButton}
                       onPress={handleSendPhoneOtp}
@@ -1881,6 +1905,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginBottom: 10,
+  },
+  otpInputRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 7,
+    marginBottom: 13,
+  },
+  otpDigitInput: {
+    flex: 1,
+    minWidth: 0,
+    height: 54,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: C.border,
+    backgroundColor: C.surface,
+    color: C.white,
+    textAlign: 'center',
+    fontSize: 22,
+    fontWeight: '800',
+    paddingHorizontal: 0,
+    paddingVertical: 0,
   },
   resendCodeButton: {
     alignSelf: 'flex-end',
