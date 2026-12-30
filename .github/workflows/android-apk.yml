@@ -123,6 +123,13 @@ jobs:
             "$APKSIGNER" verify --verbose "$APK"
           done < <(find android/app/build/outputs/apk/release -type f -name '*.apk' -print0)
 
+      - name: Preserve verified APKs before App Bundle clean
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/worldlink-apks"
+          find android/app/build/outputs/apk/release -type f -name '*.apk' -exec cp -v {} "$RUNNER_TEMP/worldlink-apks/" \\\;
+          test -n "$(find "$RUNNER_TEMP/worldlink-apks" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+
       - name: Disable APK splits for App Bundle build
         run: |
           set -euo pipefail
@@ -171,6 +178,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: WorldLink-Android-APK
-          path: android/app/build/outputs/apk/release/**/*.apk
+          path: ${{ runner.temp }}/worldlink-apks/*.apk
           if-no-files-found: error
           retention-days: 14
