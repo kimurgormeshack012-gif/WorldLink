@@ -123,6 +123,18 @@ jobs:
             "$APKSIGNER" verify --verbose "$APK"
           done < <(find android/app/build/outputs/apk/release -type f -name '*.apk' -print0)
 
+      - name: Disable APK splits for App Bundle build
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle")
+          content = path.read_text()
+          if "universalApk true" not in content:
+              raise SystemExit("Expected universal APK split configuration was not found.")
+          path.write_text(content.replace("universalApk true", "universalApk false", 1))
+          PY
+
       - name: Build signed Android App Bundle
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/worldlink.keystore
@@ -131,7 +143,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
-          ./gradlew :app:bundleRelease
+          ./gradlew :app:clean :app:bundleRelease
 
       - name: Enforce Play Store AAB size limit
         run: |
