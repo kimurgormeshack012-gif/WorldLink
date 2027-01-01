@@ -20,6 +20,9 @@ import { LocalizedText as Text, LocalizedTextInput as TextInput } from './transl
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as MediaLibrary from 'expo-media-library';
+import * as Clipboard from 'expo-clipboard';
+import { LinearGradient } from 'expo-linear-gradient';
 import { decode } from 'base64-arraybuffer';
 
 import { supabase } from './supabase';
@@ -212,6 +215,9 @@ export default function ProfileScreen({
   const [editVisible, setEditVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
   const [accountMenuVisible, setAccountMenuVisible] = useState(false);
+  const [shareProfileVisible, setShareProfileVisible] = useState(false);
+  const [shareColorIndex, setShareColorIndex] = useState(0);
+  const [shareBusy, setShareBusy] = useState(false);
 
   const [followers, setFollowers] = useState(0);
   const [following, setFollowing] = useState(0);
@@ -791,14 +797,7 @@ export default function ProfileScreen({
 
             <TouchableOpacity
               style={styles.editButton}
-              onPress={async () => {
-                try {
-                  const handle = profile?.username ? `@${profile.username}` : 'WorldLink member';
-                  await Share.share({ message: `Find me on WorldLink: ${handle}` });
-                } catch (error) {
-                  Alert.alert('Sharing unavailable', 'Please try sharing your profile again.');
-                }
-              }}
+              onPress={() => setShareProfileVisible(true)}
             >
               <Text style={styles.actionText}>
                 Share profile
@@ -1047,6 +1046,111 @@ export default function ProfileScreen({
             </TouchableOpacity>
           </View>
         </View>
+      </Modal>
+
+      {/* FULL-SCREEN WORLDLINK PROFILE QR SHARE */}
+      <Modal
+        visible={shareProfileVisible}
+        animationType="fade"
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setShareProfileVisible(false)}
+      >
+        {(() => {
+          const palettes = [
+            { gradient: ['#078EF0', '#2565F5', '#6739F5'], qr: '2563EB' },
+            { gradient: ['#FF7A45', '#F04478', '#853DDB'], qr: '7C3AED' },
+            { gradient: ['#08A88A', '#087BCB', '#493CEB'], qr: '087BCB' },
+            { gradient: ['#151B36', '#303A83', '#693CF2'], qr: '4338CA' },
+          ];
+          const palette = palettes[shareColorIndex % palettes.length];
+          const handle = profile?.username || 'worldlink-member';
+          const profileLink = `worldlink://profile/${encodeURIComponent(handle)}`;
+          const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=640x640&format=png&margin=10&color=${palette.qr}&bgcolor=ffffff&data=${encodeURIComponent(profileLink)}`;
+          const shareProfile = async () => {
+            try {
+              await Share.share({ title: 'My WorldLink profile', message: `Find me on WorldLink: @${handle}\n${profileLink}` });
+            } catch (error) {
+              Alert.alert('Sharing unavailable', 'Please try sharing your profile again.');
+            }
+          };
+          const copyProfileLink = async () => {
+            try {
+              await Clipboard.setStringAsync(profileLink);
+              Alert.alert('Link copied', 'Your WorldLink profile link is ready to paste.');
+            } catch (error) {
+              Alert.alert('Copy unavailable', 'Please try again.');
+            }
+          };
+          const downloadQr = async () => {
+            if (shareBusy) return;
+            setShareBusy(true);
+            try {
+              const permission = await MediaLibrary.requestPermissionsAsync();
+              if (!permission.granted) {
+                Alert.alert('Permission required', 'Allow photo access to save your profile QR code.');
+                return;
+              }
+              const fileUri = `${FileSystem.cacheDirectory}worldlink-profile-${handle}.png`;
+              const result = await FileSystem.downloadAsync(qrUrl, fileUri);
+              await MediaLibrary.saveToLibraryAsync(result.uri);
+              Alert.alert('QR code saved', 'Your WorldLink profile QR code is in your photo gallery.');
+            } catch (error) {
+              Alert.alert('Download failed', error?.message || 'Could not save your QR code.');
+            } finally {
+              setShareBusy(false);
+            }
+          };
+          return (
+            <LinearGradient colors={palette.gradient} style={styles.shareScreen}>
+              <View style={styles.shareTopBar}>
+                <TouchableOpacity onPress={() => setShareProfileVisible(false)} style={styles.shareTopIcon} accessibilityRole="button" accessibilityLabel="Close profile sharing">
+                  <Ionicons name="close" size={35} color="#FFFFFF" />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.shareColorButton}
+                  onPress={() => setShareColorIndex(value => (value + 1) % palettes.length)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Change profile QR colours"
+                >
+                  <NativeText style={styles.shareColorText}>COLOUR</NativeText>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={copyProfileLink} style={styles.shareTopIcon} accessibilityRole="button" accessibilityLabel="Copy profile QR link">
+                  <Ionicons name="scan-outline" size={31} color="#FFFFFF" />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.shareCardsWrap}>
+                <View style={styles.shareQrCard}>
+                  <View style={styles.shareQrImageWrap}>
+                    <Image source={{ uri: qrUrl }} style={styles.shareQrImage} resizeMode="contain" />
+                    <View style={styles.shareQrCenterMark}>
+                      <Ionicons name="globe-outline" size={43} color={palette.gradient[1]} />
+                    </View>
+                  </View>
+                  <NativeText numberOfLines={1} style={[styles.shareUsername, { color: palette.gradient[1] }]}>@{handle}</NativeText>
+                </View>
+
+                <View style={styles.shareActionsCard}>
+                  <TouchableOpacity style={styles.shareAction} onPress={shareProfile} accessibilityRole="button">
+                    <View style={styles.shareActionCircle}><Ionicons name="share-social-outline" size={31} color="#111111" /></View>
+                    <NativeText style={styles.shareActionLabel}>Share profile</NativeText>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.shareAction} onPress={copyProfileLink} accessibilityRole="button">
+                    <View style={styles.shareActionCircle}><Ionicons name="link-outline" size={32} color="#111111" /></View>
+                    <NativeText style={styles.shareActionLabel}>Copy link</NativeText>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={styles.shareAction} onPress={downloadQr} disabled={shareBusy} accessibilityRole="button">
+                    <View style={styles.shareActionCircle}>
+                      {shareBusy ? <ActivityIndicator color="#111111" /> : <Ionicons name="download-outline" size={32} color="#111111" />}
+                    </View>
+                    <NativeText style={styles.shareActionLabel}>{shareBusy ? 'Saving...' : 'Download'}</NativeText>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </LinearGradient>
+          );
+        })()}
       </Modal>
     </View>
   );
@@ -1659,5 +1763,123 @@ const styles = StyleSheet.create({
     color: C.white,
     fontSize: 14,
     fontWeight: '800',
+  },
+  shareScreen: {
+    flex: 1,
+    paddingTop: 20,
+    paddingHorizontal: 0,
+    paddingBottom: 26,
+    justifyContent: 'space-between',
+  },
+  shareTopBar: {
+    height: 58,
+    paddingHorizontal: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  shareTopIcon: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareColorButton: {
+    minWidth: 124,
+    height: 43,
+    borderRadius: 24,
+    borderWidth: 1.7,
+    borderColor: 'rgba(255,255,255,0.95)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareColorText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '900',
+    letterSpacing: 1.1,
+  },
+  shareCardsWrap: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 34,
+    gap: 22,
+    marginTop: -12,
+  },
+  shareQrCard: {
+    width: '100%',
+    maxWidth: 500,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 27,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 24,
+    alignItems: 'center',
+    shadowColor: '#07122D',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 8,
+  },
+  shareQrImageWrap: {
+    width: '100%',
+    aspectRatio: 1,
+    maxWidth: 340,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  shareQrImage: {
+    width: '100%',
+    height: '100%',
+  },
+  shareQrCenterMark: {
+    position: 'absolute',
+    width: 66,
+    height: 66,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareUsername: {
+    marginTop: 17,
+    fontSize: 27,
+    fontWeight: '500',
+    letterSpacing: 0.2,
+  },
+  shareActionsCard: {
+    width: '100%',
+    maxWidth: 500,
+    minHeight: 142,
+    borderRadius: 25,
+    backgroundColor: '#FFFFFF',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingHorizontal: 8,
+    paddingVertical: 18,
+  },
+  shareAction: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  shareActionCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 38,
+    borderWidth: 1.5,
+    borderColor: '#E6E6E6',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  shareActionLabel: {
+    color: '#111111',
+    fontSize: 13,
+    fontWeight: '500',
+    textAlign: 'center',
   },
 });
