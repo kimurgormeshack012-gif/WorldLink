@@ -36,41 +36,77 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
     const term = searchTerm.trim();
     setLoading(true); setError(''); setSearched(true);
     try {
-      let request = supabase.from('worldlink_music_tracks')
-        .select('id,source,provider,provider_track_id,title,artist_name,album_name,artwork_url,preview_url,audio_url,duration_ms')
-        .eq('status', 'active').contains('territories', ['*'])
-        .overlaps('allowed_surfaces', ['post','reel','story'])
-        .order('title', { ascending: true }).limit(60);
-      if (term) {
-        const safeTerm = term.replace(/[%_,]/g, '');
-        request = request.or('title.ilike.%' + safeTerm + '%,artist_name.ilike.%' + safeTerm + '%');
-      }
-      const { data, error: catalogueError } = await request;
-      if (catalogueError) throw catalogueError;
-      setTracks((data || []).map(track => ({
+      const [{ data: providerResult, error: providerError }, { data: artistRows, error: artistError }] = await Promise.all([
+        supabase.functions.invoke('worldlink-music-catalog', {
+          body: { action: 'search', term: term || 'popular music', limit: 30 },
+        }),
+        supabase.from('worldlink_music_tracks')
+          .select('id,source,provider,provider_track_id,title,artist_name,album_name,artwork_url,preview_url,audio_url,duration_ms')
+          .eq('status', 'active').eq('source', 'artist_submission')
+          .contains('territories', ['*']).overlaps('allowed_surfaces', ['post','reel','story'])
+          .order('title', { ascending: true }).limit(40),
+      ]);
+
+      if (providerError) throw providerError;
+      if (artistError) throw artistError;
+      if (providerResult?.error) throw new Error(providerResult.error);
+
+      const providerTracks = providerResult?.data?.tracks || providerResult?.data?.results || [];
+      const epidemic = providerTracks.map(track => ({
+        catalogId: 'epidemic:' + track.id,
+        trackId: track.id,
+        trackName: track.title || track.name || 'Untitled track',
+        artistName: track.artistName || track.artist?.name || track.artist || 'Epidemic Sound artist',
+        collectionName: track.albumName || track.album?.title || 'Epidemic Sound',
+        artworkUrl100: track.coverArt?.url || track.artworkUrl || track.imageUrl || track.coverArtUrl || null,
+        previewUrl: null,
+        trackTimeMillis: track.duration ? Number(track.duration) * 1000 : track.durationMs || null,
+        provider: 'epidemic_sound',
+        isPreviewOnly: track.isPreviewOnly === true,
+      }));
+
+      const artists = (artistRows || []).map(track => ({
         catalogId: track.id, trackId: track.provider_track_id || track.id,
         trackName: track.title, artistName: track.artist_name,
         collectionName: track.album_name, artworkUrl100: track.artwork_url,
         previewUrl: track.preview_url || track.audio_url,
-        trackTimeMillis: track.duration_ms, provider: track.source === 'artist_submission' ? 'artist' : (track.provider || 'licensed_provider'),
-      })));
+        trackTimeMillis: track.duration_ms, provider: 'artist',
+      }));
+      const filteredEpidemic = term
+        ? epidemic
+        : epidemic;
+      setTracks([...filteredEpidemic, ...artists]);
     } catch (e) {
-      setError(e.message || 'The cleared music catalogue is unavailable. Please try again.');
+      setError(e.message || 'The live music catalogue is unavailable. Please try again.');
       setTracks([]);
     } finally { setLoading(false); }
   }, [query]);
 
-  useEffect(() => { search('top songs'); }, []);
+  useEffect(() => { search('popular music'); }, []);
 
   const playPreview = async item => {
-    if (!item.previewUrl) return;
     try {
       await setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'doNotMix' });
       if (playingTrack?.trackId === item.trackId) {
         previewPlayer.pause(); setPlayingTrack(null); return;
       }
-      previewPlayer.replace(item.previewUrl); previewPlayer.play(); setPlayingTrack(item);
-    } catch (e) { setError(e.message || 'Preview could not be played.'); }
+
+      let streamUrl = item.previewUrl;
+      if (item.provider === 'epidemic_sound') {
+        const { data, error: streamError } = await supabase.functions.invoke('worldlink-music-catalog', {
+          body: { action: 'stream', trackId: item.trackId },
+        });
+        if (streamError) throw streamError;
+        if (data?.error) throw new Error(data.error);
+        streamUrl = data?.data?.url || data?.data?.streamUrl || data?.data?.manifestUrl;
+      }
+      if (!streamUrl) throw new Error('No preview stream is available for this track.');
+      previewPlayer.replace(streamUrl);
+      previewPlayer.play();
+      setPlayingTrack(item);
+    } catch (e) {
+      setError(e.message || 'Preview could not be played.');
+    }
   };
 
   const toggleSaved = item => setSavedTracks(current =>
@@ -117,7 +153,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
             <Text style={styles.heading}>Add music</Text>
             <View style={{ width: 38 }} />
           </View>
-          <Text style={styles.subheading}>Choose cleared music for posts, Reels and Stories</Text>
+          <Text style={styles.subheading}>Search Epidemic Sound and artist-submitted music</Text>
         </View>
 
         <View style={styles.searchRow}>
@@ -153,7 +189,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
             {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(playingTrack)} style={styles.miniControl}><Ionicons name="arrow-forward-circle" size={30} color="#fff" /></TouchableOpacity> : null}
           </View>
         ) : null}
-        <Text style={styles.disclaimer}>Only tracks cleared for worldwide user-generated posts, Reels and Stories appear here. Artist submissions are reviewed before they can be selected.</Text>
+        <Text style={styles.disclaimer}>Epidemic Sound previews are streamed live. Publishing tracks in posts, Reels or Stories requires the correct commercial UGC licence. Artist submissions appear only after approval.</Text>
       </Animated.View>
     </SafeAreaView>
   );
