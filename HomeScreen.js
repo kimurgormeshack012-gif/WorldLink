@@ -74,6 +74,27 @@ function FeedPostAudio({ audioUrl, audioName, compact = false }) {
   );
 }
 
+function StoryMusicPlayback({ musicUrl }) {
+  const player = useAudioPlayer(musicUrl);
+  const status = useAudioPlayerStatus(player);
+  useEffect(() => {
+    if (!musicUrl) return;
+    player.loop = true;
+    player.play();
+    return () => player.pause();
+  }, [musicUrl, player]);
+  return (
+    <TouchableOpacity
+      onPress={() => status.playing ? player.pause() : player.play()}
+      accessibilityRole="button"
+      accessibilityLabel={status.playing ? 'Pause story music' : 'Play story music'}
+      style={{ position: 'absolute', right: 18, top: 72, width: 42, height: 42, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.62)', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' }}
+    >
+      <Ionicons name={status.playing ? 'pause' : 'play'} size={20} color="#FFFFFF" />
+    </TouchableOpacity>
+  );
+}
+
 function FeedPostVideo({ videoUrl }) {
   const [muted, setMuted] = useState(true);
   const [playing, setPlaying] = useState(false);
@@ -1381,6 +1402,7 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
               <Text style={{ color: '#fff', textAlign: 'center', fontSize: 16, fontWeight: '600' }}>{selectedStory.caption}</Text>
             </View>
           )}
+          {!!selectedStory?.music_preview_url && <StoryMusicPlayback musicUrl={selectedStory.music_preview_url} />}
           {!!selectedStory?.music_title && (
             <View style={{ position: 'absolute', bottom: selectedStory?.caption ? 100 : 42, left: 20, right: 20, alignSelf: 'center', maxWidth: 310, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(15, 18, 30, 0.88)', borderRadius: 13, padding: 9, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)' }}>
               {selectedStory.music_artwork_url ? <Image source={{ uri: selectedStory.music_artwork_url }} style={{ width: 38, height: 38, borderRadius: 7, marginRight: 9 }} /> : <Ionicons name="musical-notes" size={25} color="#fff" style={{ marginHorizontal: 8 }} />}
