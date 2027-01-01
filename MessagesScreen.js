@@ -44,6 +44,12 @@ export default function MessagesScreen({ currentUserId, navigation }) {
   const [messages, setMessages] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [groupStartVisible, setGroupStartVisible] = useState(false);
+  const [newMessageVisible, setNewMessageVisible] = useState(false);
+  const [newMessageSearch, setNewMessageSearch] = useState('');
+  const [newMessageResults, setNewMessageResults] = useState([]);
+  const [suggestedProfiles, setSuggestedProfiles] = useState([]);
+  const [dismissedSuggestedIds, setDismissedSuggestedIds] = useState([]);
+  const [newMessageSearching, setNewMessageSearching] = useState(false);
   const [followingProfiles, setFollowingProfiles] = useState([]);
   const [groupSearch, setGroupSearch] = useState('');
   const [selectedGroupMembers, setSelectedGroupMembers] = useState([]);
@@ -407,6 +413,65 @@ export default function MessagesScreen({ currentUserId, navigation }) {
 
       setUsers(data || []);
     }, 350);
+  };
+
+
+  // Load suggested recipients from the signed-in user's accepted follows.
+  const loadSuggestedProfiles = async () => {
+    if (!currentUserId) return;
+    try {
+      const { data: relationships, error: relationError } = await supabase
+        .from('follows').select('following_id')
+        .eq('follower_id', currentUserId).eq('status', 'accepted').limit(30);
+      if (relationError) throw relationError;
+      const ids = [...new Set((relationships || []).map(row => row.following_id).filter(id => id && id !== currentUserId))];
+      if (!ids.length) { setSuggestedProfiles([]); return; }
+      const { data, error } = await supabase.from('profiles')
+        .select('id, display_name, username, avatar_url, created_at')
+        .in('id', ids).limit(30);
+      if (error) throw error;
+      setSuggestedProfiles(data || []);
+    } catch (error) {
+      console.warn('Suggested message recipients could not be loaded:', error.message);
+    }
+  };
+
+  useEffect(() => {
+    if (!newMessageVisible) return;
+    loadSuggestedProfiles();
+    setNewMessageSearch('');
+    setNewMessageResults([]);
+    setDismissedSuggestedIds([]);
+  }, [newMessageVisible, currentUserId]);
+
+  useEffect(() => {
+    if (!newMessageVisible) return;
+    const query = newMessageSearch.trim();
+    if (!query) { setNewMessageResults([]); setNewMessageSearching(false); return; }
+    setNewMessageSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const safe = query.replace(/[,%()]/g, ' ').trim();
+        const { data, error } = await supabase.from('profiles')
+          .select('id, display_name, username, avatar_url, created_at')
+          .neq('id', currentUserId)
+          .or(`username.ilike.%${safe}%,display_name.ilike.%${safe}%`)
+          .limit(30);
+        if (error) throw error;
+        setNewMessageResults(data || []);
+      } catch (error) {
+        console.warn('New message member search failed:', error.message);
+        setNewMessageResults([]);
+      } finally {
+        setNewMessageSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [newMessageSearch, newMessageVisible, currentUserId]);
+
+  const openNewMessageRecipient = async person => {
+    setNewMessageVisible(false);
+    await openUserChat(person);
   };
 
   const openGroupStart = async () => {
@@ -1266,7 +1331,9 @@ export default function MessagesScreen({ currentUserId, navigation }) {
           <>
             <View style={styles.topHeader}>
               <Text style={styles.title}>Messages</Text>
-              <Ionicons name="create-outline" size={25} color="#fff" />
+              <TouchableOpacity onPress={() => setNewMessageVisible(true)} activeOpacity={0.75} accessibilityRole="button" accessibilityLabel="New message" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="create-outline" size={25} color="#fff" />
+              </TouchableOpacity>
             </View>
 
             <View style={styles.searchContainer}>
@@ -1422,6 +1489,99 @@ export default function MessagesScreen({ currentUserId, navigation }) {
             onEnd={endCall}
           />
         )}
+
+
+        <Modal
+          visible={newMessageVisible}
+          animationType="slide"
+          statusBarTranslucent
+          onRequestClose={() => setNewMessageVisible(false)}
+        >
+          <View style={{ flex: 1, backgroundColor: '#0B0D12', paddingTop: Platform.OS === 'android' ? 30 : 52 }}>
+            <View style={{ height: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 18 }}>
+              <TouchableOpacity onPress={() => setNewMessageVisible(false)} style={{ width: 42, height: 48, justifyContent: 'center' }} accessibilityLabel="Back">
+                <Ionicons name="arrow-back" size={29} color="#F5F5F7" />
+              </TouchableOpacity>
+              <Text style={{ color: '#F5F5F7', fontSize: 23, fontWeight: '800', marginLeft: 16 }}>New message</Text>
+            </View>
+
+            <View style={{ minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20 }}>
+              <Text style={{ color: '#9A9CA5', fontSize: 16, fontWeight: '700', marginRight: 24 }}>To:</Text>
+              <TextInput
+                value={newMessageSearch}
+                onChangeText={setNewMessageSearch}
+                placeholder="Search"
+                placeholderTextColor="#9A9CA5"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={{ flex: 1, color: '#F5F5F7', fontSize: 16, paddingVertical: 12 }}
+              />
+              {!!newMessageSearch && (
+                <TouchableOpacity onPress={() => setNewMessageSearch('')} style={{ padding: 8 }}>
+                  <Ionicons name="close-circle" size={19} color="#8C8F98" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {!newMessageSearch.trim() && (
+              <TouchableOpacity
+                onPress={() => { setNewMessageVisible(false); openGroupStart(); }}
+                activeOpacity={0.75}
+                style={{ height: 104, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 28 }}
+              >
+                <View style={{ width: 100, height: 100, borderRadius: 50, backgroundColor: '#22252D', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="people-outline" size={38} color="#F5F5F7" />
+                </View>
+                <Text style={{ color: '#F5F5F7', fontSize: 17, fontWeight: '700', marginLeft: 22 }}>Group chat</Text>
+              </TouchableOpacity>
+            )}
+
+            <Text style={{ color: '#F5F5F7', fontSize: 17, fontWeight: '800', marginHorizontal: 28, marginTop: 24, marginBottom: 12 }}>
+              {newMessageSearch.trim() ? 'People' : 'Suggested'}
+            </Text>
+
+            {newMessageSearching ? (
+              <ActivityIndicator color="#D8D9DE" style={{ marginTop: 25 }} />
+            ) : (
+              <FlatList
+                keyboardShouldPersistTaps="handled"
+                data={newMessageSearch.trim()
+                  ? newMessageResults
+                  : suggestedProfiles.filter(person => !dismissedSuggestedIds.includes(person.id))}
+                keyExtractor={person => person.id}
+                ListEmptyComponent={
+                  <Text style={{ color: '#9A9CA5', fontSize: 14, textAlign: 'center', marginTop: 28, paddingHorizontal: 24 }}>
+                    {newMessageSearch.trim() ? 'No WorldLink members found.' : 'No suggested members yet.'}
+                  </Text>
+                }
+                renderItem={({ item }) => (
+                  <View style={{ minHeight: 129, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 28 }}>
+                    <TouchableOpacity onPress={() => openNewMessageRecipient(item)} activeOpacity={0.8} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+                      <Avatar uri={item.avatar_url} label={item.display_name || item.username} size={100} />
+                      <View style={{ flex: 1, marginLeft: 22 }}>
+                        <Text numberOfLines={1} style={{ color: '#F5F5F7', fontSize: 16, fontWeight: '800' }}>
+                          {item.display_name || item.username || 'WorldLink member'}
+                        </Text>
+                        <Text numberOfLines={1} style={{ color: '#A2A4AD', fontSize: 15, marginTop: 2 }}>
+                          {item.username || 'member'}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                    {!newMessageSearch.trim() && (
+                      <TouchableOpacity
+                        onPress={() => setDismissedSuggestedIds(previous => [...previous, item.id])}
+                        accessibilityLabel="Dismiss suggestion"
+                        style={{ width: 34, height: 48, alignItems: 'center', justifyContent: 'center', marginLeft: 8 }}
+                      >
+                        <Ionicons name="close" size={24} color="#858892" />
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+              />
+            )}
+          </View>
+        </Modal>
 
         <Modal visible={!!activeMessage} transparent animationType="slide" onRequestClose={() => setActiveMessage(null)}>
           <TouchableOpacity activeOpacity={1} onPress={() => setActiveMessage(null)} style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.58)' }}>
