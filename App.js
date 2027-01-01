@@ -62,10 +62,11 @@ const C = {
 
 const NAV_ITEMS = [
   { name: 'Home', labelKey: 'home', icon: 'home-outline', activeIcon: 'home-outline' },
-  { name: 'Reels', labelKey: 'reels', icon: 'play-outline', activeIcon: 'play' },
-  { name: 'Messages', labelKey: 'messages', icon: 'paper-plane-outline', activeIcon: 'paper-plane' },
   { name: 'Discover', labelKey: 'discover', icon: 'search-outline', activeIcon: 'search' },
+  { name: 'Favourites', labelKey: 'favourites', icon: 'star-outline', activeIcon: 'star' },
+  { name: 'Reels', labelKey: 'reels', icon: 'play-outline', activeIcon: 'play' },
   { name: 'Profile', labelKey: 'profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
+  { name: 'Messages', labelKey: 'messages', icon: 'paper-plane-outline', activeIcon: 'paper-plane' },
 ];
 
 export default function App() {
@@ -1023,7 +1024,9 @@ export default function App() {
             style={[styles.navItem, active && styles.navItemActive]}
             onPress={() => navigate(item.name)}
           >
-            {item.name === 'Reels' ? (
+            {item.name === 'Favourites' ? (
+              <NativeText style={{ fontSize: 38, lineHeight: 42, fontWeight: '900', fontStyle: 'italic', color: active ? '#8B4DFF' : '#FFFFFF', letterSpacing: -5 }}>V</NativeText>
+            ) : item.name === 'Reels' ? (
               <View style={[styles.reelsNavSquare, active && styles.reelsNavSquareActive]}>
                 <Ionicons name="play" size={17} color="#FFFFFF" />
               </View>
@@ -1061,6 +1064,16 @@ export default function App() {
             currentUserId={currentUserId}
             profileAvatarUrl={profileAvatarUrl}
             navigation={navigation}
+          />
+        );
+
+      case 'Favourites':
+        return (
+          <HomeScreen
+            currentUserId={currentUserId}
+            profileAvatarUrl={profileAvatarUrl}
+            navigation={navigation}
+            initialFeedMode="favourites"
           />
         );
 
