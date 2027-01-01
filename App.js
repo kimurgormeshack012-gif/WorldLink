@@ -1073,13 +1073,13 @@ export default function App() {
             navigation={navigation}
             onSelectTrack={track => {
               setRouteParams(current => ({ ...current, selectedMusic: track }));
-              setTab('Create');
+              setTab('Notes');
             }}
           />
         );
 
       case 'Notes':
-        return <NotesScreen currentUserId={currentUserId} navigation={navigation} />;
+        return <NotesScreen currentUserId={currentUserId} navigation={navigation} selectedMusicFromSearch={routeParams?.selectedMusic} />;
 
       case 'LinkAI':
         return <LinkAIScreen navigation={navigation} />;
