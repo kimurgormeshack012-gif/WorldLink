@@ -1651,7 +1651,7 @@ export default function App() {
         backgroundColor={C.background}
       />
 
-      {tab !== 'Home' && tab !== 'Messages' && tab !== 'LinkAI' && <Header />}
+      {tab !== 'Home' && tab !== 'Messages' && tab !== 'LinkAI' && tab !== 'Reels' && <Header />}
 
       <View style={styles.screenContainer}>
         {renderScreen()}
@@ -1663,7 +1663,8 @@ export default function App() {
         tab !== 'AdminVerification' &&
         tab !== 'Menu' &&
         tab !== 'Terms' &&
-        tab !== 'LinkAI' && (
+        tab !== 'LinkAI' &&
+        tab !== 'Reels' && (
           <BottomNavigation />
         )}
 
