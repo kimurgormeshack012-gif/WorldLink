@@ -1151,19 +1151,13 @@ export default function App() {
   };
 
   const OfflineSplash = () => (
-    <SafeAreaView style={[styles.loadingScreen, { backgroundColor: '#030824', paddingHorizontal: 22, overflow: 'hidden' }]}>
+    <SafeAreaView style={[styles.loadingScreen, { backgroundColor: '#030824', padding: 0, overflow: 'hidden' }]}>
       <StatusBar barStyle="light-content" backgroundColor="#030824" />
-      <View style={{ position: 'absolute', top: -100, left: -100, width: 330, height: 330, borderRadius: 165, borderWidth: 2, borderColor: '#075DFF', opacity: 0.35 }} />
-      <View style={{ position: 'absolute', bottom: -150, right: -110, width: 390, height: 390, borderRadius: 195, borderWidth: 3, borderColor: '#1B72FF', opacity: 0.3 }} />
-      <Image source={require('./assets/icon.png')} resizeMode="contain" style={{ width: 190, height: 190, marginBottom: 8 }} />
-      <Text style={{ color: '#FFFFFF', fontSize: 34, fontWeight: '900', fontStyle: 'italic', letterSpacing: -1 }}>WorldLink</Text>
-      <Text style={{ color: '#9CB9F2', fontSize: 13, fontWeight: '700', marginTop: 9, letterSpacing: 1.5 }}>CONNECT BEYOND BORDERS</Text>
-      <Ionicons name="cloud-offline-outline" size={39} color="#2585FF" style={{ marginTop: 54 }} />
-      <Text style={{ color: '#FFFFFF', fontSize: 19, fontWeight: '900', marginTop: 15 }}>{t('offline')}</Text>
-      <Text style={{ color: '#AAB9D8', fontSize: 14, textAlign: 'center', lineHeight: 21, marginTop: 9, paddingHorizontal: 18 }}>{t('connectInternet')}</Text>
-      <TouchableOpacity style={[styles.errorButton, { width: '78%', marginTop: 30, minHeight: 54, borderRadius: 18, backgroundColor: '#176EFF' }]} onPress={retryConnection}>
-        <Text style={styles.errorButtonText}>{t('tryAgain')}</Text>
-      </TouchableOpacity>
+      <Image
+        source={require('./file_0000000041d48211aad83efff88fc6a6.png')}
+        resizeMode="stretch"
+        style={{ width: '100%', height: '100%' }}
+      />
     </SafeAreaView>
   );
 
