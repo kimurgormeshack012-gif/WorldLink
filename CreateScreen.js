@@ -56,6 +56,7 @@ export default function CreateScreen({
   createType,
   selectedMusicFromSearch,
   existingStoryFromHome,
+  storyDraft,
 }) {
   const [type, setType] = useState(
     createType || initialType || 'Post'
@@ -107,6 +108,21 @@ export default function CreateScreen({
       if (existingStoryFromHome.audio_url) setAudio({ uri: existingStoryFromHome.audio_url, name: existingStoryFromHome.audio_name || 'Saved audio', mimeType: existingStoryFromHome.audio_mime_type || 'audio/mpeg' });
     }
   }, [existingStoryFromHome]);
+
+  useEffect(() => {
+    if (storyDraft?.media) {
+      setType('Story');
+      setMedia(storyDraft.media);
+      setMediaType(storyDraft.mediaType || 'image');
+      setCaption(storyDraft.caption || '');
+      setStoryTextOverlay(storyDraft.storyTextOverlay || '');
+      setStorySticker(storyDraft.storySticker || '');
+      setStoryFilter(storyDraft.storyFilter || 'none');
+      setStoryAudience(storyDraft.storyAudience || 'everyone');
+      setStoryFit(storyDraft.storyFit || 'cover');
+      setStoryScale(storyDraft.storyScale || 1);
+    }
+  }, [storyDraft]);
 
   useEffect(() => {
     if (selectedMusicFromSearch?.trackId) {
@@ -982,7 +998,7 @@ export default function CreateScreen({
               <TouchableOpacity onPress={() => setStoryFit(value => value === 'cover' ? 'contain' : 'cover')} style={storyToolStyle}><Ionicons name="crop-outline" size={22} color="#fff" /></TouchableOpacity>
               <TouchableOpacity onPress={() => setStoryScale(value => value >= 1.8 ? 1 : Math.min(1.8, value + 0.2))} style={storyToolStyle}><Ionicons name="scan" size={22} color="#fff" /></TouchableOpacity>
               <TouchableOpacity onPress={() => setStoryTextOverlay(value => value ? '' : 'Your story')} style={storyToolStyle}><Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>Aa</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => navigation?.navigate?.('Music')} style={storyToolStyle}><Ionicons name="musical-notes" size={23} color="#fff" /></TouchableOpacity>
+              <TouchableOpacity onPress={() => navigation?.navigate?.('Music', { storyDraft: { media, mediaType, caption, storyTextOverlay, storySticker, storyFilter, storyAudience, storyFit, storyScale } })} style={storyToolStyle}><Ionicons name="musical-notes" size={23} color="#fff" /></TouchableOpacity>
             </View>
           </View>
           {!!selectedMusic && <View style={{ position: 'absolute', top: 68, left: 13, maxWidth: '78%', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(15,18,30,0.86)', padding: 8, borderRadius: 12 }}>
