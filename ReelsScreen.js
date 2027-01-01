@@ -300,6 +300,32 @@ export default function ReelsScreen({ currentUserId }) {
           </Text>
         )}
 
+        {!!item.editor_data?.location && (
+          <Text style={{ color: '#AFC8FF', fontSize: 11, marginTop: 7 }}>
+            <Ionicons name="location-outline" size={12} color="#AFC8FF" /> {item.editor_data.location}
+          </Text>
+        )}
+        {!!item.editor_data?.taggedPeople?.length && (
+          <Text style={{ color: '#D6D9E0', fontSize: 11, marginTop: 6 }}>
+            Tagged: {item.editor_data.taggedPeople.map(name => '@' + name).join(', ')}
+          </Text>
+        )}
+        {!!item.editor_data?.pollQuestion && (
+          <View style={{ marginTop: 9, padding: 11, borderRadius: 11, backgroundColor: '#17213B' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Poll</Text>
+            <Text style={{ color: '#E7EAF0', fontSize: 12, marginTop: 4 }}>{item.editor_data.pollQuestion}</Text>
+          </View>
+        )}
+        {!!item.editor_data?.prompt && (
+          <View style={{ marginTop: 8, padding: 11, borderRadius: 11, backgroundColor: '#17213B' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Prompt</Text>
+            <Text style={{ color: '#E7EAF0', fontSize: 12, marginTop: 4 }}>{item.editor_data.prompt}</Text>
+          </View>
+        )}
+        {!!item.editor_data?.aiLabel && (
+          <Text style={{ color: '#AFC8FF', fontSize: 10, marginTop: 7 }}>AI-labelled content</Text>
+        )}
+
         {!!(item.audio_url || item.music_preview_url) && (
           <ReelAudioTrack
             key={`reel-audio-${item.id}-${item.audio_url || item.music_preview_url}`}
