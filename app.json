@@ -25,7 +25,8 @@
         "android.permission.VIBRATE",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.POST_NOTIFICATIONS",\n        "android.permission.USE_FULL_SCREEN_INTENT"
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.USE_FULL_SCREEN_INTENT"
       ]
     },
     "ios": {
@@ -63,6 +64,12 @@
       "eas": {
         "projectId": "55b67bb5-eddc-43e3-98b6-e76a30f11bec"
       }
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#000000",
+      "barStyle": "light-content",
+      "visible": "visible",
+      "enforceContrast": false
     }
   }
 }
