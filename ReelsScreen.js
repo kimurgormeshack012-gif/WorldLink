@@ -452,8 +452,12 @@ export default function ReelsScreen({ currentUserId, navigation }) {
           keyExtractor={item => String(item.id)}
           pagingEnabled
           snapToInterval={Dimensions.get('window').height - (StatusBar.currentHeight || 0) - 72}
+          snapToAlignment="start"
+          disableIntervalMomentum
           decelerationRate="fast"
+          nestedScrollEnabled
           showsVerticalScrollIndicator={false}
+          overScrollMode="never"
           contentContainerStyle={styles.feed}
           refreshing={loading}
           onRefresh={loadReels}
