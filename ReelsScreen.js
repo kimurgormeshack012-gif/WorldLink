@@ -95,6 +95,8 @@ export default function ReelsScreen({ currentUserId }) {
   const [uploading, setUploading] = useState(false);
   const [commentsVisible, setCommentsVisible] = useState(false);
   const [selectedReel, setSelectedReel] = useState(null);
+  const [pollResults, setPollResults] = useState({});
+  const [pollBusy, setPollBusy] = useState({});
 
   // Get authenticated user
   useEffect(() => {
@@ -131,22 +133,52 @@ export default function ReelsScreen({ currentUserId }) {
       if (error) throw error;
 
       const rows = data || [];
-      const authorIds = [...new Set(rows.map(item => item.user_id).filter(Boolean))];
+      const taggedIds = rows.flatMap(item => Array.isArray(item.editor_data?.taggedPeople)
+        ? item.editor_data.taggedPeople.map(person => typeof person === 'string' ? null : person?.id)
+        : []).filter(Boolean);
+      const profileIds = [...new Set([...rows.map(item => item.user_id).filter(Boolean), ...taggedIds])];
       let profileMap = {};
 
-      if (authorIds.length) {
+      if (profileIds.length) {
         const { data: profiles, error: profileError } = await supabase
           .from('profiles')
           .select('id, display_name, username, avatar_url, created_at')
-          .in('id', authorIds);
+          .in('id', profileIds);
 
         if (profileError) throw profileError;
         profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
       }
 
+      const pollIds = rows.filter(item => item.editor_data?.pollQuestion && Array.isArray(item.editor_data?.pollOptions)).map(item => item.id);
+      if (pollIds.length) {
+        const { data: votes, error: votesError } = await supabase
+          .from('reel_poll_votes')
+          .select('reel_id, option_index')
+          .in('reel_id', pollIds);
+        if (votesError) {
+          console.log('Poll totals unavailable:', votesError.message);
+        } else {
+          const totals = {};
+          (votes || []).forEach(vote => {
+            if (!totals[vote.reel_id]) totals[vote.reel_id] = [0, 0];
+            if (vote.option_index === 0 || vote.option_index === 1) totals[vote.reel_id][vote.option_index] += 1;
+          });
+          setPollResults(totals);
+        }
+      } else {
+        setPollResults({});
+      }
+
       setReels(rows.map(item => ({
         ...item,
         author: profileMap[item.user_id] || null,
+        taggedProfiles: Array.isArray(item.editor_data?.taggedPeople)
+          ? item.editor_data.taggedPeople.map(person => {
+              if (typeof person === 'string') return person;
+              const profile = profileMap[person?.id] || person;
+              return profile?.username || person?.username || profile?.display_name || person?.displayName || '';
+            }).filter(Boolean)
+          : [],
       })));
     } catch (error) {
       console.log('Reels loading error:', error.message);
@@ -167,6 +199,17 @@ export default function ReelsScreen({ currentUserId }) {
           event: '*',
           schema: 'public',
           table: 'reels',
+        },
+        () => {
+          loadReels();
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'reel_poll_votes',
         },
         () => {
           loadReels();
@@ -278,6 +321,45 @@ export default function ReelsScreen({ currentUserId }) {
     }
   };
 
+  const handlePollVote = async (reel, optionIndex) => {
+    if (!userId) {
+      Alert.alert('Sign in required', 'Sign in to vote in this poll.');
+      return;
+    }
+    if (pollBusy[reel.id]) return;
+    const options = reel.editor_data?.pollOptions;
+    if (!Array.isArray(options) || options.length !== 2) return;
+    setPollBusy(current => ({ ...current, [reel.id]: true }));
+    try {
+      const { error: removeError } = await supabase
+        .from('reel_poll_votes')
+        .delete()
+        .eq('reel_id', reel.id)
+        .eq('voter_id', userId);
+      if (removeError) throw removeError;
+
+      const { error: insertError } = await supabase
+        .from('reel_poll_votes')
+        .insert({ reel_id: reel.id, voter_id: userId, option_index: optionIndex });
+      if (insertError) throw insertError;
+
+      const { data: votes, error: countError } = await supabase
+        .from('reel_poll_votes')
+        .select('reel_id, option_index')
+        .eq('reel_id', reel.id);
+      if (countError) throw countError;
+      const totals = [0, 0];
+      (votes || []).forEach(vote => {
+        if (vote.option_index === 0 || vote.option_index === 1) totals[vote.option_index] += 1;
+      });
+      setPollResults(current => ({ ...current, [reel.id]: totals }));
+    } catch (error) {
+      Alert.alert('Vote not saved', error?.message || 'Please try again.');
+    } finally {
+      setPollBusy(current => ({ ...current, [reel.id]: false }));
+    }
+  };
+
   // Render individual reel
   const renderReel = ({ item }) => (
     <View style={styles.reelContainer}>
@@ -305,15 +387,29 @@ export default function ReelsScreen({ currentUserId }) {
             <Ionicons name="location-outline" size={12} color="#AFC8FF" /> {item.editor_data.location}
           </Text>
         )}
-        {!!item.editor_data?.taggedPeople?.length && (
+        {!!item.taggedProfiles?.length && (
           <Text style={{ color: '#D6D9E0', fontSize: 11, marginTop: 6 }}>
-            Tagged: {item.editor_data.taggedPeople.map(name => '@' + name).join(', ')}
+            Tagged: {item.taggedProfiles.map(name => '@' + name).join(', ')}
           </Text>
         )}
-        {!!item.editor_data?.pollQuestion && (
-          <View style={{ marginTop: 9, padding: 11, borderRadius: 11, backgroundColor: '#17213B' }}>
-            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Poll</Text>
-            <Text style={{ color: '#E7EAF0', fontSize: 12, marginTop: 4 }}>{item.editor_data.pollQuestion}</Text>
+        {!!item.editor_data?.pollQuestion && Array.isArray(item.editor_data?.pollOptions) && (
+          <View style={{ marginTop: 9, padding: 12, borderRadius: 12, backgroundColor: '#17213B' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>{item.editor_data.pollQuestion}</Text>
+            {(item.editor_data.pollOptions || []).slice(0, 2).map((option, index) => {
+              const totals = pollResults[item.id] || [0, 0];
+              const total = totals[0] + totals[1];
+              const percent = total ? Math.round((totals[index] / total) * 100) : 0;
+              return (
+                <TouchableOpacity key={index} disabled={!!pollBusy[item.id]} onPress={() => handlePollVote(item, index)} style={{ marginTop: 9, minHeight: 40, borderRadius: 9, borderWidth: 1, borderColor: '#53627E', paddingHorizontal: 10, justifyContent: 'center', overflow: 'hidden' }}>
+                  <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: percent + '%', backgroundColor: 'rgba(69,116,230,0.28)' }} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700', flex: 1 }}>{option}</Text>
+                    <Text style={{ color: '#C7D5F4', fontSize: 11 }}>{total ? percent + '%' : 'Vote'}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+            <Text style={{ color: '#AAB8D4', fontSize: 10, marginTop: 7 }}>{(pollResults[item.id] || [0, 0]).reduce((a, b) => a + b, 0)} votes · Tap an option to vote or change your vote</Text>
           </View>
         )}
         {!!item.editor_data?.prompt && (
