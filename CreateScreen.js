@@ -23,6 +23,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { VideoView, useVideoPlayer } from 'expo-video';
 import { supabase } from './supabase';
 
 const C = {
@@ -39,6 +40,14 @@ const C = {
 const BUCKET = 'media';
 const MAX_CAPTION_LENGTH = 1000;
 const MAX_AUDIO_SIZE = 15 * 1024 * 1024;
+const storyToolStyle = { width: 42, height: 42, borderRadius: 22, backgroundColor: 'rgba(20,20,20,0.65)', alignItems: 'center', justifyContent: 'center' };
+const storyPillStyle = { backgroundColor: 'rgba(0,0,0,0.62)', paddingHorizontal: 12, paddingVertical: 10, borderRadius: 12 };
+
+function StoryVideoPreview({ uri }) {
+  const player = useVideoPlayer({ uri }, instance => { instance.loop = true; instance.muted = true; });
+  useEffect(() => { player.play(); return () => player.pause(); }, [player]);
+  return <VideoView player={player} style={{ width: '100%', height: '100%' }} contentFit="cover" nativeControls={false} />;
+}
 
 export default function CreateScreen({
   currentUserId,
@@ -62,6 +71,8 @@ export default function CreateScreen({
   const [storyTextOverlay, setStoryTextOverlay] = useState('');
   const [storySticker, setStorySticker] = useState('');
   const [storyFilter, setStoryFilter] = useState('none');
+  const [storyFit, setStoryFit] = useState('cover');
+  const [storyScale, setStoryScale] = useState(1);
   const [storyStrokes, setStoryStrokes] = useState([]);
   const [activeStroke, setActiveStroke] = useState(null);
   const [brushColor, setBrushColor] = useState('#FFFFFF');
@@ -135,6 +146,12 @@ export default function CreateScreen({
     };
   }, []);
 
+  useEffect(() => {
+    if (type !== 'Story' || !selectedMusic?.previewUrl) return;
+    try { audioPlayer.replace(selectedMusic.previewUrl); audioPlayer.play(); setAudioPlaying(true); }
+    catch (error) { console.log('Story music preview error:', error); setAudioPlaying(false); }
+  }, [selectedMusic, type]);
+
   // SELECT PHOTO OR VIDEO
 
   const chooseMedia = async (requestedType = 'all') => {
@@ -183,6 +200,8 @@ export default function CreateScreen({
 
       setMedia(asset.uri);
       setMediaType(isVideo ? 'video' : 'image');
+      setStoryScale(1);
+      setStoryFit('cover');
     } catch (error) {
       Alert.alert(
         'Media error',
@@ -222,6 +241,8 @@ export default function CreateScreen({
       }
       setMedia(asset.uri);
       setMediaType(isVideo ? 'video' : 'image');
+      setStoryScale(1);
+      setStoryFit('cover');
     } catch (error) {
       Alert.alert('Camera error', error.message || 'Could not open the camera.');
     }
@@ -938,6 +959,51 @@ export default function CreateScreen({
             <TouchableOpacity style={styles.liveFlipButton} onPress={() => Alert.alert('Camera', 'Camera switching will be available when the live camera preview is connected.')} accessibilityLabel="Switch camera">
               <Ionicons name="camera-reverse-outline" size={34} color="#FFFFFF" />
             </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // Full-screen story composer. The selected media is the canvas; editing,
+  // music, audience and publishing controls stay attached to this story.
+  if (type === 'Story' && media) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#050608' }}>
+        <StatusBar barStyle="light-content" backgroundColor="#050608" />
+        <View style={{ flex: 1, overflow: 'hidden', backgroundColor: '#050608' }}>
+          {mediaType === 'video' ? <StoryVideoPreview uri={media} /> : <Image source={{ uri: media }} style={{ width: '100%', height: '100%', transform: [{ scale: storyScale }] }} resizeMode={storyFit} />}
+          {storyFilter !== 'none' && <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: ({ warm: 'rgba(255,145,65,0.20)', cool: 'rgba(55,135,255,0.18)', mono: 'rgba(25,25,25,0.38)', fade: 'rgba(255,255,255,0.25)' })[storyFilter] || 'transparent' }]} />}
+          {!!storyTextOverlay && <Text pointerEvents="none" style={{ position: 'absolute', top: '42%', left: 18, right: 18, color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center', textShadowColor: '#000', textShadowRadius: 9 }}>{storyTextOverlay}</Text>}
+          {!!storySticker && <Text pointerEvents="none" style={{ position: 'absolute', top: '22%', alignSelf: 'center', fontSize: 44 }}>{storySticker}</Text>}
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 9, paddingHorizontal: 13, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: 'rgba(0,0,0,0.30)' }}>
+            <TouchableOpacity onPress={() => navigation?.goBack()} style={{ width: 42, height: 42, borderRadius: 22, backgroundColor: 'rgba(20,20,20,0.65)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-back" size={25} color="#fff" /></TouchableOpacity>
+            <View style={{ flexDirection: 'row', gap: 9 }}>
+              <TouchableOpacity onPress={() => setStoryFit(value => value === 'cover' ? 'contain' : 'cover')} style={storyToolStyle}><Ionicons name="crop-outline" size={22} color="#fff" /></TouchableOpacity>
+              <TouchableOpacity onPress={() => setStoryScale(value => value >= 1.8 ? 1 : Math.min(1.8, value + 0.2))} style={storyToolStyle}><Ionicons name="scan" size={22} color="#fff" /></TouchableOpacity>
+              <TouchableOpacity onPress={() => setStoryTextOverlay(value => value ? '' : 'Your story')} style={storyToolStyle}><Text style={{ color: '#fff', fontSize: 20, fontWeight: '800' }}>Aa</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => navigation?.navigate?.('Music')} style={storyToolStyle}><Ionicons name="musical-notes" size={23} color="#fff" /></TouchableOpacity>
+            </View>
+          </View>
+          {!!selectedMusic && <View style={{ position: 'absolute', top: 68, left: 13, maxWidth: '78%', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(15,18,30,0.86)', padding: 8, borderRadius: 12 }}>
+            {selectedMusic.artworkUrl100 ? <Image source={{ uri: selectedMusic.artworkUrl100 }} style={{ width: 35, height: 35, borderRadius: 6 }} /> : <Ionicons name="musical-notes" size={22} color="#fff" />}
+            <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: '#fff', fontSize: 11, fontWeight: '800' }}>{selectedMusic.trackName}</Text><Text numberOfLines={1} style={{ color: '#ddd', fontSize: 10 }}>{selectedMusic.artistName}</Text></View>
+            <TouchableOpacity onPress={toggleAudioPreview}><Ionicons name={audioPlaying ? 'pause' : 'play'} size={20} color="#fff" /></TouchableOpacity>
+            <TouchableOpacity onPress={() => { audioPlayer.pause(); setSelectedMusic(null); setAudioPlaying(false); }}><Ionicons name="close" size={20} color="#fff" /></TouchableOpacity>
+          </View>}
+          <View style={{ position: 'absolute', left: 12, right: 12, bottom: 12, gap: 8 }}>
+            <TextInput value={storyTextOverlay} onChangeText={setStoryTextOverlay} placeholder="Add text to your story" placeholderTextColor="#ddd" style={{ color: '#fff', backgroundColor: 'rgba(0,0,0,0.58)', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9 }} maxLength={100} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 7 }}>
+              <TouchableOpacity onPress={() => setStorySticker(value => value ? '' : '✨')} style={storyPillStyle}><Text style={{ color: '#fff', fontWeight: '700' }}>☺ Sticker</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setStoryFilter(value => ({ none: 'warm', warm: 'cool', cool: 'mono', mono: 'fade', fade: 'none' })[value] || 'none')} style={storyPillStyle}><Text style={{ color: '#fff', fontWeight: '700' }}>✦ Effects</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => Alert.alert('Story audience', 'Choose who can view this story.', [{ text: 'Everyone', onPress: () => setStoryAudience('everyone') }, { text: 'Close friends', onPress: () => setStoryAudience('close_friends') }, { text: 'Cancel', style: 'cancel' }])} style={storyPillStyle}><Text style={{ color: '#fff', fontWeight: '700' }}>{storyAudience === 'close_friends' ? 'Close friends' : 'Your story'} ▾</Text></TouchableOpacity>
+            </View>
+            <TextInput value={caption} onChangeText={setCaption} placeholder="Add a caption..." placeholderTextColor="#ddd" style={{ color: '#fff', backgroundColor: 'rgba(0,0,0,0.58)', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9 }} maxLength={MAX_CAPTION_LENGTH} />
+            <View style={{ flexDirection: 'row', gap: 9 }}>
+              <TouchableOpacity onPress={() => chooseMedia('all')} style={{ width: 50, height: 47, borderRadius: 13, backgroundColor: 'rgba(30,30,30,0.9)', alignItems: 'center', justifyContent: 'center' }}><Ionicons name="images-outline" size={23} color="#fff" /></TouchableOpacity>
+              <TouchableOpacity onPress={handlePublish} disabled={uploading} style={{ flex: 1, height: 47, borderRadius: 13, backgroundColor: '#287BFF', alignItems: 'center', justifyContent: 'center' }}>{uploading ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '900', fontSize: 15 }}>Your story</Text>}</TouchableOpacity>
+              <TouchableOpacity onPress={() => { setStoryAudience('close_friends'); setTimeout(() => handlePublish(), 0); }} disabled={uploading} style={{ flex: 1, height: 47, borderRadius: 13, backgroundColor: '#12633A', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 15 }}>★ Close Friends</Text></TouchableOpacity>
+            </View>
           </View>
         </View>
       </View>
