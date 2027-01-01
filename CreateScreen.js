@@ -124,12 +124,47 @@ export default function CreateScreen({
   const [reelDetailsVisible, setReelDetailsVisible] = useState(false);
   const [reelAiLabel, setReelAiLabel] = useState(false);
   const [reelTagInputVisible, setReelTagInputVisible] = useState(false);
-  const [reelTaggedPeople, setReelTaggedPeople] = useState('');
+  const [reelTagSearch, setReelTagSearch] = useState('');
+  const [reelTagResults, setReelTagResults] = useState([]);
+  const [reelTagLoading, setReelTagLoading] = useState(false);
+  const [reelTaggedPeople, setReelTaggedPeople] = useState([]);
   const [reelPollQuestion, setReelPollQuestion] = useState('');
+  const [reelPollOptionOne, setReelPollOptionOne] = useState('Yes');
+  const [reelPollOptionTwo, setReelPollOptionTwo] = useState('No');
   const [reelPromptText, setReelPromptText] = useState('');
 
 
   const audioPlayer = useAudioPlayer(null);
+
+  useEffect(() => {
+    let active = true;
+    const term = reelTagSearch.trim().replace(/^@/, '');
+    if (!reelTagInputVisible || term.length < 2) {
+      setReelTagResults([]);
+      setReelTagLoading(false);
+      return () => { active = false; };
+    }
+    setReelTagLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id, username, display_name, avatar_url')
+          .ilike('username', '%' + term + '%')
+          .neq('id', currentUserId)
+          .limit(8);
+        if (error) throw error;
+        if (active) setReelTagResults((data || []).filter(person => !reelTaggedPeople.some(tag => tag.id === person.id)));
+      } catch (error) {
+        if (active) setReelTagResults([]);
+        console.log('Reel tag search error:', error?.message);
+      } finally {
+        if (active) setReelTagLoading(false);
+      }
+    }, 250);
+    return () => { active = false; clearTimeout(timer); };
+  }, [reelTagSearch, reelTagInputVisible, currentUserId, reelTaggedPeople]);
+
 
   useEffect(() => {
     let active = true;
@@ -729,7 +764,7 @@ export default function CreateScreen({
         music_start_ms: selectedMusic || audioData ? 0 : null,
         music_duration_ms: selectedMusic?.trackTimeMillis || null,
         music_attribution: selectedMusic ? 'Catalogue preview only; use licensed audio for publication' : (audioData ? 'User-selected audio' : null),
-        editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, location: location.trim() || null, taggedPeople: reelTaggedPeople.split(',').map(value => value.trim().replace(/^@/, '')).filter(Boolean), pollQuestion: reelPollQuestion.trim() || null, prompt: reelPromptText.trim() || null, aiLabel: reelAiLabel },
+        editor_data: { version: 3, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, location: location.trim() || null, taggedPeople: reelTaggedPeople.map(person => ({ id: person.id, username: person.username, displayName: person.display_name || person.username })), pollQuestion: reelPollQuestion.trim() || null, pollOptions: reelPollQuestion.trim() ? [reelPollOptionOne.trim(), reelPollOptionTwo.trim()] : null, prompt: reelPromptText.trim() || null, aiLabel: reelAiLabel },
       });
 
     if (error) throw error;
@@ -1086,14 +1121,31 @@ export default function CreateScreen({
                   <Ionicons name="chatbubble-ellipses-outline" size={17} color="#FFFFFF" /><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Prompt</Text>
                 </TouchableOpacity>
               </View>
-              {!!reelPollQuestion && <TextInput value={reelPollQuestion.trim() ? reelPollQuestion : ''} onChangeText={setReelPollQuestion} placeholder="Ask a poll question" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 10 }} />}
+              {!!reelPollQuestion && <View style={{ marginBottom: 10 }}>
+                <TextInput value={reelPollQuestion.trim() ? reelPollQuestion : ''} onChangeText={setReelPollQuestion} placeholder="Ask a poll question" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 8 }} />
+                <TextInput value={reelPollOptionOne} onChangeText={setReelPollOptionOne} placeholder="First option" placeholderTextColor="#92969F" maxLength={40} style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 12, marginBottom: 7 }} />
+                <TextInput value={reelPollOptionTwo} onChangeText={setReelPollOptionTwo} placeholder="Second option" placeholderTextColor="#92969F" maxLength={40} style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 12 }} />
+              </View>}
               {!!reelPromptText && <TextInput value={reelPromptText.trim() ? reelPromptText : ''} onChangeText={setReelPromptText} placeholder="Write a prompt for viewers" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 10 }} />}
               <TouchableOpacity onPress={() => setReelTagInputVisible(value => !value)} style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
                 <Ionicons name="person-add-outline" size={25} color="#FFFFFF" />
                 <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700', flex: 1 }}>Tag people</Text>
                 <Ionicons name="chevron-forward" size={21} color="#9A9EA7" />
               </TouchableOpacity>
-              {reelTagInputVisible && <TextInput value={reelTaggedPeople} onChangeText={setReelTaggedPeople} placeholder="Enter WorldLink usernames, separated by commas" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 8 }} />}
+              {reelTagInputVisible && <View style={{ marginBottom: 10 }}>
+                <TextInput value={reelTagSearch} onChangeText={setReelTagSearch} autoCapitalize="none" placeholder="Search WorldLink usernames" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 8 }} />
+                {reelTaggedPeople.map(person => <View key={person.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7 }}>
+                  <Text style={{ color: '#FFFFFF', flex: 1 }}>@{person.username || person.display_name}</Text>
+                  <TouchableOpacity onPress={() => setReelTaggedPeople(items => items.filter(item => item.id !== person.id))}><Ionicons name="close-circle" size={20} color="#A9ADB5" /></TouchableOpacity>
+                </View>)}
+                {reelTagLoading && <ActivityIndicator color="#FFFFFF" style={{ marginVertical: 8 }} />}
+                {reelTagResults.map(person => <TouchableOpacity key={person.id} onPress={() => { setReelTaggedPeople(items => [...items, person]); setReelTagSearch(''); setReelTagResults([]); }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#272A30' }}>
+                  {person.avatar_url ? <Image source={{ uri: person.avatar_url }} style={{ width: 30, height: 30, borderRadius: 15, marginRight: 10 }} /> : <Ionicons name="person-circle-outline" size={30} color="#A9ADB5" />}
+                  <View style={{ flex: 1 }}><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>{person.display_name || person.username}</Text><Text style={{ color: '#A9ADB5', fontSize: 12 }}>@{person.username}</Text></View>
+                  <Ionicons name="add-circle-outline" size={21} color="#FFFFFF" />
+                </TouchableOpacity>)}
+                {!reelTagLoading && reelTagSearch.trim().length >= 2 && reelTagResults.length === 0 && <Text style={{ color: '#A9ADB5', fontSize: 12, paddingVertical: 8 }}>No matching usernames found.</Text>}
+              </View>}
               <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
                 <Ionicons name="location-outline" size={25} color="#FFFFFF" />
                 <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>Add location</Text>
