@@ -744,8 +744,11 @@ export default function CreateScreen({
     if (mediaType !== 'video') {
       throw new Error('A Reel must contain a video.');
     }
+    if (reelPollQuestion.trim() && (!reelPollOptionOne.trim() || !reelPollOptionTwo.trim() || reelPollOptionOne.trim().toLowerCase() === reelPollOptionTwo.trim().toLowerCase())) {
+      throw new Error('Add two different poll options before sharing your reel.');
+    }
 
-    const { error } = await supabase
+    const { data: createdReel, error } = await supabase
       .from('reels')
       .insert({
         user_id: currentUserId,
@@ -765,9 +768,27 @@ export default function CreateScreen({
         music_duration_ms: selectedMusic?.trackTimeMillis || null,
         music_attribution: selectedMusic ? 'Catalogue preview only; use licensed audio for publication' : (audioData ? 'User-selected audio' : null),
         editor_data: { version: 3, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, location: location.trim() || null, taggedPeople: reelTaggedPeople.map(person => ({ id: person.id, username: person.username, displayName: person.display_name || person.username })), pollQuestion: reelPollQuestion.trim() || null, pollOptions: reelPollQuestion.trim() ? [reelPollOptionOne.trim(), reelPollOptionTwo.trim()] : null, prompt: reelPromptText.trim() || null, aiLabel: reelAiLabel },
-      });
+      })
+      .select('id')
+      .single();
 
     if (error) throw error;
+
+    const taggedUserIds = [...new Set(reelTaggedPeople.map(person => person.id).filter(id => id && id !== currentUserId))];
+    if (taggedUserIds.length) {
+      const { error: notificationError } = await supabase
+        .from('notifications')
+        .insert(taggedUserIds.map(recipientId => ({
+          recipient_id: recipientId,
+          actor_id: currentUserId,
+          type: 'reel_tag',
+          message: postingProfile.name + ' tagged you in a reel on WorldLink.',
+        })));
+      if (notificationError) {
+        console.log('Reel tag notification error:', notificationError.message);
+      }
+    }
+    return createdReel?.id;
   };
 
   // PUBLISH CONTENT
