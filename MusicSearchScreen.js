@@ -109,6 +109,24 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
     }
   };
 
+  const selectTrack = async item => {
+    try {
+      let previewUrl = item.previewUrl;
+      if (item.provider === 'epidemic_sound' && !previewUrl) {
+        const { data, error: streamError } = await supabase.functions.invoke('worldlink-music-catalog', {
+          body: { action: 'stream', trackId: item.trackId },
+        });
+        if (streamError) throw streamError;
+        if (data?.error) throw new Error(data.error);
+        previewUrl = data?.data?.url || data?.data?.streamUrl || data?.data?.manifestUrl || null;
+      }
+      onSelectTrack?.({ ...item, previewUrl });
+      closeSheet();
+    } catch (e) {
+      setError(e.message || 'Could not load this music preview.');
+    }
+  };
+
   const toggleSaved = item => setSavedTracks(current =>
     current.some(track => track.trackId === item.trackId)
       ? current.filter(track => track.trackId !== item.trackId)
@@ -133,7 +151,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
               </TouchableOpacity>
             ) : <Text style={styles.noPreview}>No preview available</Text>}
             <Text style={styles.store}>{item.provider === 'artist' ? 'Artist-cleared' : 'Licensed'}</Text>
-            {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(item)}><Text style={styles.store}>Select</Text></TouchableOpacity> : null}
+            {onSelectTrack ? <TouchableOpacity onPress={() => selectTrack(item)}><Text style={styles.store}>Select</Text></TouchableOpacity> : null}
           </View>
         </View>
         <TouchableOpacity onPress={() => toggleSaved(item)} style={styles.saveButton}>
@@ -186,7 +204,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
               <Text style={styles.miniArtist} numberOfLines={1}>{playingTrack.artistName}</Text>
             </View>
             <TouchableOpacity onPress={() => playPreview(playingTrack)} style={styles.miniControl}><Ionicons name="pause" size={22} color="#fff" /></TouchableOpacity>
-            {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(playingTrack)} style={styles.miniControl}><Ionicons name="arrow-forward-circle" size={30} color="#fff" /></TouchableOpacity> : null}
+            {onSelectTrack ? <TouchableOpacity onPress={() => selectTrack(playingTrack)} style={styles.miniControl}><Ionicons name="arrow-forward-circle" size={30} color="#fff" /></TouchableOpacity> : null}
           </View>
         ) : null}
         <Text style={styles.disclaimer}>Epidemic Sound previews are streamed live. Publishing tracks in posts, Reels or Stories requires the correct commercial UGC licence. Artist submissions appear only after approval.</Text>
