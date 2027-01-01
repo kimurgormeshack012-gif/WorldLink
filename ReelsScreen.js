@@ -89,7 +89,7 @@ function ReelVideo({ videoUrl, musicUrl, musicName, musicProvider }) {
       </TouchableOpacity>
       {!!musicUrl && !!musicName && (
         <View style={{ position: 'absolute', left: 12, right: 56, bottom: 14, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.62)' }}>
-          <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>♫ {musicName}</Text>
+          <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>♫ {musicProvider === 'itunes' ? 'Preview · ' : 'Original audio · '}{musicName}</Text>
         </View>
       )}
     </View>
