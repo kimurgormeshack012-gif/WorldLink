@@ -1020,6 +1020,7 @@ export default function App() {
             createType={createType}
             selectedMusicFromSearch={routeParams?.selectedMusic}
             existingStoryFromHome={routeParams?.existingStory}
+            storyDraft={routeParams?.storyDraft}
           />
         );
 
