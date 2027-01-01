@@ -24,7 +24,8 @@
         "android.permission.READ_MEDIA_AUDIO",
         "android.permission.VIBRATE",
         "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "ios": {
@@ -47,6 +48,14 @@
           "image": "./assets/icon.png",
           "backgroundColor": "#061B55",
           "imageWidth": 200
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icon.png",
+          "color": "#287BFF",
+          "defaultChannel": "incoming-calls"
         }
       ]
     ],
