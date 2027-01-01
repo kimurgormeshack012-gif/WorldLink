@@ -1115,9 +1115,9 @@ export default function ProfileScreen({
                 >
                   <NativeText style={styles.shareColorText}>COLOUR</NativeText>
                 </TouchableOpacity>
-                <TouchableOpacity onPress={copyProfileLink} style={styles.shareTopIcon} accessibilityRole="button" accessibilityLabel="Copy profile QR link">
+                <View style={styles.shareTopIcon} accessibilityLabel="WorldLink QR code">
                   <Ionicons name="scan-outline" size={31} color="#FFFFFF" />
-                </TouchableOpacity>
+                </View>
               </View>
 
               <View style={styles.shareCardsWrap}>
