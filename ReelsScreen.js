@@ -151,17 +151,17 @@ export default function ReelsScreen({ currentUserId }) {
 
       const pollIds = rows.filter(item => item.editor_data?.pollQuestion && Array.isArray(item.editor_data?.pollOptions)).map(item => item.id);
       if (pollIds.length) {
-        const { data: votes, error: votesError } = await supabase
-          .from('reel_poll_votes')
-          .select('reel_id, option_index')
+        const { data: totalsRows, error: totalsError } = await supabase
+          .from('reel_poll_totals')
+          .select('reel_id, option_index, vote_count')
           .in('reel_id', pollIds);
-        if (votesError) {
-          console.log('Poll totals unavailable:', votesError.message);
+        if (totalsError) {
+          console.log('Poll totals unavailable:', totalsError.message);
         } else {
           const totals = {};
-          (votes || []).forEach(vote => {
-            if (!totals[vote.reel_id]) totals[vote.reel_id] = [0, 0];
-            if (vote.option_index === 0 || vote.option_index === 1) totals[vote.reel_id][vote.option_index] += 1;
+          (totalsRows || []).forEach(row => {
+            if (!totals[row.reel_id]) totals[row.reel_id] = [0, 0];
+            if (row.option_index === 0 || row.option_index === 1) totals[row.reel_id][row.option_index] = Number(row.vote_count) || 0;
           });
           setPollResults(totals);
         }
@@ -343,14 +343,14 @@ export default function ReelsScreen({ currentUserId }) {
         .insert({ reel_id: reel.id, voter_id: userId, option_index: optionIndex });
       if (insertError) throw insertError;
 
-      const { data: votes, error: countError } = await supabase
-        .from('reel_poll_votes')
-        .select('reel_id, option_index')
+      const { data: totalsRows, error: countError } = await supabase
+        .from('reel_poll_totals')
+        .select('option_index, vote_count')
         .eq('reel_id', reel.id);
       if (countError) throw countError;
       const totals = [0, 0];
-      (votes || []).forEach(vote => {
-        if (vote.option_index === 0 || vote.option_index === 1) totals[vote.option_index] += 1;
+      (totalsRows || []).forEach(row => {
+        if (row.option_index === 0 || row.option_index === 1) totals[row.option_index] = Number(row.vote_count) || 0;
       });
       setPollResults(current => ({ ...current, [reel.id]: totals }));
     } catch (error) {
