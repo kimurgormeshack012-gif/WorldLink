@@ -130,6 +130,14 @@ export default function LinkAIScreen({ navigation }) {
         )}
       </ScrollView>
 
+      {message.trim().length > 0 && (
+        <View style={{ marginHorizontal: 14, marginBottom: 8, paddingHorizontal: 14, paddingVertical: 10, maxHeight: 112, borderRadius: 15, backgroundColor: '#171D2A', borderWidth: 1, borderColor: '#394765' }}>
+          <Text style={{ color: '#9BA8C7', fontSize: 11, fontWeight: '700', marginBottom: 5 }}>MESSAGE PREVIEW</Text>
+          <ScrollView nestedScrollEnabled>
+            <Text selectable style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 21 }}>{message}</Text>
+          </ScrollView>
+        </View>
+      )}
       <View style={styles.inputArea}>
         <TextInput
           style={styles.input}
