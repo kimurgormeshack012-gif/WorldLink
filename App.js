@@ -1088,9 +1088,6 @@ export default function App() {
                   </View>
                 )}
 
-                <NativeText style={[styles.navLabel, active && styles.navLabelActive, isFavourite && styles.favouriteNavLabel]}>
-                  {item.label}
-                </NativeText>
                 {active && <LinearGradient
                   colors={['#08B9FF', '#713BFF', '#C000F5']}
                   start={{ x: 0, y: 0 }}
