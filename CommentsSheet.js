@@ -9,10 +9,13 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LocalizedText as Text } from './translations';
 import { supabase } from './supabase';
+
+const QUICK_REACTIONS = ['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'];
 
 export default function CommentsSheet({ visible, targetType, targetId, userId, onClose }) {
   const [comments, setComments] = useState([]);
@@ -117,10 +120,8 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
         });
         if (error) throw error;
       }
-      setSuccessMessage(type === 'like' ? 'Reaction updated.' : 'Feedback updated.');
       await loadComments();
     } catch (error) {
-      setSuccessMessage('');
       console.log('WorldLink comment reaction:', error.message);
     }
   };
@@ -130,42 +131,46 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
   const timeAgo = (date) => {
     const minutes = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 60000));
     if (minutes < 1) return 'Just now';
-    if (minutes < 60) return minutes + 'm ago';
-    if (minutes < 1440) return Math.floor(minutes / 60) + 'h ago';
-    return new Date(date).toLocaleDateString();
+    if (minutes < 60) return minutes + 'm';
+    if (minutes < 1440) return Math.floor(minutes / 60) + 'h';
+    return Math.floor(minutes / 1440) + 'd';
   };
+
+  const addQuickReaction = (emoji) => setBody(value => value + emoji);
 
   const renderComment = (comment, nested = false) => {
     const profile = profiles[comment.user_id] || {};
-    const displayName = comment.user_id === userId ? 'You' : (profile.display_name || (profile.username ? '@' + profile.username : 'WorldLink member'));
-    const reaction = mine(comment.id);
+    const displayName = comment.user_id === userId
+      ? (profile.username ? '@' + profile.username : 'You')
+      : (profile.username ? profile.username : (profile.display_name || 'WorldLink member'));
+    const liked = mine(comment.id) === 'like';
     return (
       <View key={comment.id} style={[styles.commentRow, nested && styles.nestedComment]}>
-        <View style={styles.avatar}>
-          <Ionicons name="person" size={15} color="#FFFFFF" />
-        </View>
+        {profile.avatar_url
+          ? <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} />
+          : <View style={styles.avatar}><Ionicons name="person" size={19} color="#FFFFFF" /></View>}
         <View style={styles.commentContent}>
-          <View style={styles.commentBubble}>
+          <View style={styles.authorLine}>
             <Text style={styles.author}>{displayName}</Text>
-            <Text style={styles.body}>{comment.body}</Text>
-          </View>
-          <View style={styles.commentActions}>
             <Text style={styles.time}>{timeAgo(comment.created_at)}</Text>
-            <TouchableOpacity onPress={() => toggleReaction(comment, 'like')} style={styles.action}>
-              <Ionicons name={reaction === 'like' ? 'thumbs-up' : 'thumbs-up-outline'} size={15} color={reaction === 'like' ? '#8D70FF' : '#A9A5B8'} />
-              <Text style={[styles.actionText, reaction === 'like' && styles.activeText]}>{countFor(comment.id, 'like') || 'Like'}</Text>
+          </View>
+          <Text style={styles.body}>{comment.body}</Text>
+          <View style={styles.commentActions}>
+            <TouchableOpacity onPress={() => { setReplyTarget(comment); setBody(''); }}>
+              <Text style={styles.replyText}>Reply</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => { setReplyTarget(comment); setBody(''); }} style={styles.action}>
-              <Ionicons name="return-down-forward-outline" size={15} color="#A9A5B8" />
-              <Text style={styles.actionText}>Reply</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => toggleReaction(comment, 'dislike')} style={styles.action}>
-              <Ionicons name={reaction === 'dislike' ? 'thumbs-down' : 'thumbs-down-outline'} size={15} color={reaction === 'dislike' ? '#FF7188' : '#A9A5B8'} />
-              <Text style={[styles.actionText, reaction === 'dislike' && styles.dislikeText]}>{countFor(comment.id, 'dislike') || 'Dislike'}</Text>
-            </TouchableOpacity>
+            {!!countFor(comment.id, 'like') && <Text style={styles.reactionCount}>{countFor(comment.id, 'like')}</Text>}
           </View>
           {comments.filter(child => child.reply_to_comment_id === comment.id).map(child => renderComment(child, true))}
         </View>
+        <TouchableOpacity
+          onPress={() => toggleReaction(comment, 'like')}
+          style={styles.heartButton}
+          accessibilityRole="button"
+          accessibilityLabel={liked ? 'Unlike comment' : 'Like comment'}
+        >
+          <Ionicons name={liked ? 'heart' : 'heart-outline'} size={25} color={liked ? '#FF426F' : '#A8AAB2'} />
+        </TouchableOpacity>
       </View>
     );
   };
@@ -173,31 +178,26 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
   const topLevel = comments.filter(comment => !comment.reply_to_comment_id);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.sheet}>
+          <View style={styles.dragHandle} />
           <View style={styles.header}>
-            <View>
-              <Text style={styles.title}>Comments</Text>
-              <Text style={styles.subtitle}>{comments.length} contributions to the conversation</Text>
-            </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={23} color="#FFFFFF" />
-            </TouchableOpacity>
+            <Text style={styles.title}>Comments</Text>
           </View>
           {successMessage ? (
             <View style={styles.successBanner}>
-              <Ionicons name="checkmark-circle" size={19} color="#49D6B0" />
+              <Ionicons name="checkmark-circle" size={17} color="#49D6B0" />
               <Text style={styles.successText}>{successMessage}</Text>
             </View>
           ) : null}
-          <ScrollView style={styles.list} keyboardShouldPersistTaps="handled">
-            {loading ? <ActivityIndicator color="#9B7CFF" style={{ marginTop: 32 }} /> :
+          <ScrollView style={styles.list} contentContainerStyle={styles.listContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            {loading ? <ActivityIndicator color="#FFFFFF" style={{ marginTop: 32 }} /> :
               topLevel.length ? topLevel.map(comment => renderComment(comment)) :
                 <View style={styles.empty}>
-                  <Ionicons name="chatbubbles-outline" size={35} color="#8F86AA" />
+                  <Ionicons name="chatbubbles-outline" size={35} color="#8F929A" />
                   <Text style={styles.emptyTitle}>Start the conversation</Text>
-                  <Text style={styles.emptyText}>Be the first to share a thoughtful comment.</Text>
+                  <Text style={styles.emptyText}>Be the first to share a comment.</Text>
                 </View>}
           </ScrollView>
           {replyTarget ? (
@@ -206,19 +206,38 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
               <TouchableOpacity onPress={() => setReplyTarget(null)}><Ionicons name="close" size={18} color="#FFFFFF" /></TouchableOpacity>
             </View>
           ) : null}
-          <View style={styles.composer}>
-            <TextInput
-              style={styles.input}
-              placeholder={replyTarget ? 'Write your reply...' : 'Write a comment...'}
-              placeholderTextColor="#938BA8"
-              value={body}
-              onChangeText={setBody}
-              maxLength={2000}
-              multiline
-            />
-            <TouchableOpacity style={[styles.send, (!body.trim() || sending) && styles.disabled]} onPress={sendComment} disabled={!body.trim() || sending}>
-              {sending ? <ActivityIndicator color="#FFFFFF" /> : <Ionicons name="send" size={19} color="#FFFFFF" />}
-            </TouchableOpacity>
+          <View style={styles.composerArea}>
+            <View style={styles.quickReactions}>
+              {QUICK_REACTIONS.map(emoji => (
+                <TouchableOpacity key={emoji} onPress={() => addQuickReaction(emoji)} style={styles.quickReaction}>
+                  <Text style={styles.quickEmoji}>{emoji}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            <View style={styles.composer}>
+              <View style={styles.currentAvatar}>
+                <Ionicons name="person" size={18} color="#FFFFFF" />
+              </View>
+              <View style={styles.inputWrap}>
+                <TextInput
+                  style={styles.input}
+                  placeholder={replyTarget ? 'Write a reply...' : 'Add a comment'}
+                  placeholderTextColor="#A5A7AF"
+                  value={body}
+                  onChangeText={setBody}
+                  maxLength={2000}
+                  multiline
+                />
+                <TouchableOpacity style={styles.stickerButton} onPress={() => addQuickReaction('😊')} accessibilityLabel="Add emoji">
+                  <Ionicons name="happy-outline" size={25} color="#F0F1F4" />
+                </TouchableOpacity>
+                {!!body.trim() && (
+                  <TouchableOpacity style={styles.sendButton} onPress={sendComment} disabled={sending}>
+                    {sending ? <ActivityIndicator color="#FFFFFF" size="small" /> : <Ionicons name="send" size={18} color="#FFFFFF" />}
+                  </TouchableOpacity>
+                )}
+              </View>
+            </View>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -227,35 +246,51 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.68)' },
-  sheet: { height: '78%', backgroundColor: '#11152A', borderTopLeftRadius: 25, borderTopRightRadius: 25, padding: 17, borderTopWidth: 1, borderColor: '#303653' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 14, borderBottomWidth: 1, borderColor: '#303653' },
-  title: { color: '#FFFFFF', fontSize: 20, fontWeight: '900' },
-  subtitle: { color: '#9DA6C0', fontSize: 11, marginTop: 4 },
-  closeButton: { width: 37, height: 37, borderRadius: 19, backgroundColor: '#202945', alignItems: 'center', justifyContent: 'center' },
-  successBanner: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#12342F', borderColor: '#246A5A', borderWidth: 1, padding: 11, borderRadius: 12, marginTop: 12 },
-  successText: { color: '#D9FFF4', fontSize: 12, fontWeight: '700', flex: 1 },
-  list: { flex: 1, paddingTop: 12 },
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.56)' },
+  sheet: {
+    height: '67%',
+    backgroundColor: '#181B1E',
+    borderTopLeftRadius: 34,
+    borderTopRightRadius: 34,
+    paddingTop: 12,
+    paddingHorizontal: 20,
+    paddingBottom: Platform.OS === 'android' ? 13 : 20,
+    borderTopWidth: 1,
+    borderColor: '#25292D',
+  },
+  dragHandle: { width: 58, height: 4, borderRadius: 3, backgroundColor: '#A7A9AD', alignSelf: 'center', marginBottom: 18 },
+  header: { alignItems: 'center', justifyContent: 'center', paddingBottom: 17 },
+  title: { color: '#F7F7F8', fontSize: 19, fontWeight: '700' },
+  successBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#17352F', padding: 8, borderRadius: 10, marginBottom: 8 },
+  successText: { color: '#D9FFF4', fontSize: 11, fontWeight: '600', flex: 1 },
+  list: { flex: 1 },
+  listContent: { paddingTop: 5, paddingBottom: 16 },
   empty: { alignItems: 'center', justifyContent: 'center', padding: 30, marginTop: 24 },
-  emptyTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '800', marginTop: 12 },
-  emptyText: { color: '#9DA6C0', textAlign: 'center', fontSize: 12, marginTop: 6 },
-  commentRow: { flexDirection: 'row', gap: 9, paddingVertical: 9 },
-  nestedComment: { marginTop: 7, marginLeft: 5, paddingLeft: 9, borderLeftWidth: 1, borderColor: '#494267' },
-  avatar: { width: 31, height: 31, borderRadius: 16, backgroundColor: '#5542A0', alignItems: 'center', justifyContent: 'center' },
-  commentContent: { flex: 1 },
-  commentBubble: { backgroundColor: '#1D2340', borderRadius: 13, paddingHorizontal: 12, paddingVertical: 9 },
-  author: { color: '#FFFFFF', fontSize: 12, fontWeight: '800', marginBottom: 4 },
-  body: { color: '#E9EAF4', fontSize: 13, lineHeight: 19 },
-  commentActions: { flexDirection: 'row', alignItems: 'center', gap: 13, flexWrap: 'wrap', paddingHorizontal: 5, paddingTop: 7 },
-  action: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  actionText: { color: '#A9A5B8', fontSize: 10, fontWeight: '700' },
-  activeText: { color: '#A58DFF' },
-  dislikeText: { color: '#FF8799' },
-  time: { color: '#818BA7', fontSize: 10 },
-  replying: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#202945', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8, marginTop: 8 },
-  replyingText: { color: '#D4C9FF', fontSize: 11, fontWeight: '700' },
-  composer: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingTop: 12 },
-  input: { flex: 1, minHeight: 44, maxHeight: 90, backgroundColor: '#202945', color: '#FFFFFF', borderRadius: 13, paddingHorizontal: 13, paddingVertical: 10, textAlignVertical: 'top' },
-  send: { width: 44, height: 44, borderRadius: 13, backgroundColor: '#7653E8', alignItems: 'center', justifyContent: 'center' },
-  disabled: { opacity: 0.45 },
+  emptyTitle: { color: '#FFFFFF', fontSize: 16, fontWeight: '700', marginTop: 12 },
+  emptyText: { color: '#A5A7AF', textAlign: 'center', fontSize: 12, marginTop: 6 },
+  commentRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 13 },
+  nestedComment: { marginTop: 8, marginLeft: 3, paddingLeft: 8, borderLeftWidth: 1, borderColor: '#45494E' },
+  avatarImage: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#30343A' },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#30343A', alignItems: 'center', justifyContent: 'center' },
+  commentContent: { flex: 1, paddingTop: 0 },
+  authorLine: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 7 },
+  author: { color: '#F4F4F5', fontSize: 14, fontWeight: '700' },
+  time: { color: '#9DA0A6', fontSize: 13 },
+  body: { color: '#ECEDEF', fontSize: 16, lineHeight: 21, fontWeight: '400' },
+  commentActions: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingTop: 8 },
+  replyText: { color: '#A4A7AD', fontSize: 13, fontWeight: '600' },
+  reactionCount: { color: '#A4A7AD', fontSize: 12 },
+  heartButton: { width: 34, minHeight: 40, alignItems: 'center', justifyContent: 'center', marginLeft: 2, marginTop: 16 },
+  replying: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#292D32', borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8, marginTop: 7 },
+  replyingText: { color: '#D5D7DC', fontSize: 11, fontWeight: '700' },
+  composerArea: { marginHorizontal: -20, borderTopWidth: 1, borderColor: '#2A2E32', paddingTop: 9, paddingHorizontal: 20 },
+  quickReactions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 2, paddingBottom: 12 },
+  quickReaction: { minWidth: 31, minHeight: 38, alignItems: 'center', justifyContent: 'center' },
+  quickEmoji: { fontSize: 29 },
+  composer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 2 },
+  currentAvatar: { width: 43, height: 43, borderRadius: 22, backgroundColor: '#765A35', alignItems: 'center', justifyContent: 'center' },
+  inputWrap: { flex: 1, minHeight: 54, borderRadius: 29, borderWidth: 1.5, borderColor: '#3B4046', flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 9, backgroundColor: '#181B1E' },
+  input: { flex: 1, minHeight: 48, maxHeight: 88, color: '#FFFFFF', fontSize: 16, paddingVertical: 9, textAlignVertical: 'center' },
+  stickerButton: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
+  sendButton: { width: 32, height: 36, alignItems: 'center', justifyContent: 'center' },
 });
