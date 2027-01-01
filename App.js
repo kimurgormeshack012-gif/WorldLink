@@ -889,7 +889,7 @@ export default function App() {
     Linking.getInitialURL().then(readProfileUrl).catch(() => {});
     const subscription = Linking.addEventListener('url', event => readProfileUrl(event.url));
     return () => subscription.remove();
-  }, [currentUserId]);
+  }, []);
 
   useEffect(() => {
     if (currentUserId && pendingProfileUsername) {
