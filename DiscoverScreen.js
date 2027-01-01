@@ -30,6 +30,9 @@ export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [memberResults, setMemberResults] = useState([]);
+  const [memberSearchLoading, setMemberSearchLoading] = useState(false);
+  const [memberSearchError, setMemberSearchError] = useState('');
 
   const loadPosts = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -99,6 +102,28 @@ export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }
     return () => { supabase.removeChannel(channel); };
   }, [loadPosts]);
 
+  useEffect(() => {
+    const term = search.trim().replace(/[,%()]/g, ' ');
+    if (!term) { setMemberResults([]); setMemberSearchError(''); setMemberSearchLoading(false); return undefined; }
+    let active = true;
+    setMemberSearchLoading(true);
+    setMemberSearchError('');
+    const timer = setTimeout(async () => {
+      try {
+        const pattern = '%' + term + '%';
+        const { data, error: searchError } = await supabase.from('profiles')
+          .select('id,display_name,username,avatar_url')
+          .or('username.ilike.' + pattern + ',display_name.ilike.' + pattern)
+          .order('display_name', { ascending: true }).limit(40);
+        if (searchError) throw searchError;
+        if (active) setMemberResults(data || []);
+      } catch (err) {
+        if (active) { setMemberResults([]); setMemberSearchError(err.message || 'Could not search WorldLink members.'); }
+      } finally { if (active) setMemberSearchLoading(false); }
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [search]);
+
   const filteredPosts = useMemo(() => {
     const query = search.trim().toLowerCase();
     let result = posts;
@@ -121,6 +146,11 @@ export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }
     const userId = post.author_id || post.user_id;
     if (onOpenProfile) onOpenProfile(userId);
     else if (navigation?.navigate) navigation.navigate('Profile', { userId });
+  };
+
+  const openMemberProfile = (member) => {
+    if (onOpenProfile) onOpenProfile(member.id);
+    else navigation?.navigate?.('MemberProfile', { userId: member.id });
   };
 
   const toggleSaved = async (post) => {
@@ -227,7 +257,32 @@ export default function DiscoverScreen({ navigation, onOpenProfile, onOpenPost }
       </ScrollView>
 
       {savedOnly && <Text style={styles.sectionTitle}>Saved posts</Text>}
-      {loading ? (
+      {!!search.trim() ? (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.memberResults}>
+          <Text style={styles.sectionTitle}>WorldLink members</Text>
+          {memberSearchLoading ? (
+            <ActivityIndicator size="small" color="#4D91FF" style={styles.loader} />
+          ) : memberSearchError ? (
+            <Text style={styles.emptyText}>{memberSearchError}</Text>
+          ) : memberResults.length ? memberResults.map((member) => (
+            <TouchableOpacity key={member.id} style={styles.memberRow} activeOpacity={0.8} onPress={() => openMemberProfile(member)}>
+              {member.avatar_url ? <Image source={{ uri: member.avatar_url }} style={styles.memberAvatar} /> :
+                <View style={[styles.memberAvatar, styles.memberAvatarFallback]}><Ionicons name="person" size={23} color="#fff" /></View>}
+              <View style={styles.memberInfo}>
+                <Text style={styles.memberName} numberOfLines={1}>{member.display_name || member.username || 'WorldLink Member'}</Text>
+                {!!member.username && <Text style={styles.memberUsername} numberOfLines={1}>@{member.username}</Text>}
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#9CA3AF" />
+            </TouchableOpacity>
+          )) : (
+            <View style={styles.emptyState}>
+              <Ionicons name="people-outline" size={45} color="#8992A8" />
+              <Text style={styles.emptyTitle}>No members found</Text>
+              <Text style={styles.emptyText}>Try searching by their name or username.</Text>
+            </View>
+          )}
+        </ScrollView>
+      ) : loading ? (
         <ActivityIndicator size="large" color="#4D91FF" style={styles.loader} />
       ) : error ? (
         <View style={styles.emptyState}>
@@ -288,6 +343,13 @@ const styles = StyleSheet.create({
   topicText: { color: '#F3F4F6', fontSize: 13, fontWeight: '700' },
   topicTextActive: { color: '#fff' },
   sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '800', paddingHorizontal: 16, paddingVertical: 8 },
+  memberResults: { paddingBottom: 24 },
+  memberRow: { minHeight: 72, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#202A3E' },
+  memberAvatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#27324A' },
+  memberAvatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  memberInfo: { flex: 1, marginLeft: 13, marginRight: 8 },
+  memberName: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  memberUsername: { color: '#9CA3AF', fontSize: 12, marginTop: 4 },
   grid: { paddingBottom: 24 },
   gridRow: { gap: TILE_GAP },
   tile: {
