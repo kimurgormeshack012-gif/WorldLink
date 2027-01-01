@@ -126,6 +126,7 @@ export default function MenuScreen({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [menuSearch, setMenuSearch] = useState('');
 
   const [verifiedBadge, setVerifiedBadge] = useState(null);
   const [verificationRequest, setVerificationRequest] = useState(null);
@@ -819,7 +820,7 @@ export default function MenuScreen({
           <Ionicons name="arrow-back" size={23} color={COLORS.text} />
         </TouchableOpacity>
 
-        <Text style={styles.headerTitle}>Menu</Text>
+        <View style={{ flex: 1, marginLeft: 8 }}><Text style={styles.headerTitle}>WorldLink</Text><Text style={{ color: COLORS.muted, fontSize: 10, marginTop: 2 }}>Your menu</Text></View>
 
         <TouchableOpacity onPress={onRefresh} style={styles.headerBack}>
           <Ionicons name="refresh-outline" size={22} color={COLORS.text} />
@@ -867,12 +868,44 @@ export default function MenuScreen({
           <QuickStat label="Likes" value={stats.likesReceived} />
         </View>
 
+        <View style={{ marginHorizontal: 16, marginTop: 14, marginBottom: 3 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.card, borderRadius: 13, borderWidth: 1, borderColor: COLORS.border, paddingHorizontal: 13, minHeight: 47 }}>
+            <Ionicons name="search-outline" size={19} color={COLORS.muted} />
+            <TextInput value={menuSearch} onChangeText={setMenuSearch} placeholder="Search WorldLink settings and tools" placeholderTextColor={COLORS.muted} style={{ flex: 1, color: COLORS.text, paddingVertical: 10, paddingHorizontal: 9, fontSize: 13 }} />
+            {!!menuSearch && <TouchableOpacity onPress={() => setMenuSearch('')}><Ionicons name="close-circle" size={19} color={COLORS.muted} /></TouchableOpacity>}
+          </View>
+        </View>
+
+        <View style={{ marginHorizontal: 16, marginTop: 14 }}>
+          <Text style={styles.sectionTitle}>QUICK ACCESS</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[
+              { label: 'Home', icon: 'home-outline', route: 'Home' },
+              { label: 'Reels', icon: 'play-outline', route: 'Reels' },
+              { label: 'Messages', icon: 'paper-plane-outline', route: 'Messages' },
+              { label: 'Discover', icon: 'compass-outline', route: 'Discover' },
+            ].map(item => (
+              <TouchableOpacity key={item.route} onPress={() => handleNavigation(item.route)} style={{ flex: 1, minHeight: 67, borderRadius: 13, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center', gap: 5 }}>
+                <Ionicons name={item.icon} size={21} color={COLORS.blue} />
+                <Text style={{ color: COLORS.text, fontSize: 10, fontWeight: '700' }}>{item.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+
         {[...MENU_SECTIONS, ...(isAdmin ? [{
           title: 'ADMINISTRATION',
           items: [
             { label: 'Verification review', subtitle: 'Review and manage badge applications', icon: 'shield-checkmark-outline', route: 'AdminVerification' },
           ],
-        }] : [])].map(section => (
+        }] : [])].map(section => ({
+          ...section,
+          items: section.items.filter(item =>
+            !menuSearch.trim() ||
+            item.label.toLowerCase().includes(menuSearch.trim().toLowerCase()) ||
+            item.subtitle.toLowerCase().includes(menuSearch.trim().toLowerCase())
+          ),
+        })).filter(section => section.items.length > 0).map(section => (
           <View key={section.title} style={styles.section}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
             <View style={styles.sectionCard}>
@@ -880,6 +913,9 @@ export default function MenuScreen({
             </View>
           </View>
         ))}
+        {!!menuSearch && ![...MENU_SECTIONS, ...(isAdmin ? [{ title: 'ADMINISTRATION', items: [{ label: 'Verification review', subtitle: 'Review and manage badge applications' }] }] : [])].some(section => section.items.some(item => item.label.toLowerCase().includes(menuSearch.trim().toLowerCase()) || item.subtitle.toLowerCase().includes(menuSearch.trim().toLowerCase()))) && (
+          <Text style={{ color: COLORS.muted, textAlign: 'center', marginHorizontal: 20, marginTop: 18 }}>No matching WorldLink menu items.</Text>
+        )}
 
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout} activeOpacity={0.8}>
           <Ionicons name="log-out-outline" size={21} color={COLORS.red} />
