@@ -649,11 +649,21 @@ export default function App() {
       setSession(data.session);
       await rememberAccountSession(data.session);
       setCurrentUserId(data.user.id);
-      setScreen('App');
-      setTab('Home');
       setOtpSent(false);
       setOtpCode('');
-      Alert.alert('Welcome to WorldLink', authMode === 'register' ? 'Your account has been created and your phone number verified.' : 'Login successful.');
+
+      if (authMode === 'register') {
+        // Phone registration must continue through the same onboarding as
+        // email registration: language, Terms, content pledge and app PIN.
+        onboardingInProgress.current = true;
+        setScreen('LanguageOnboarding');
+        setTab('Home');
+        Alert.alert('Phone verified', 'Your account has been created. Continue with the WorldLink setup.');
+      } else {
+        setScreen('App');
+        setTab('Home');
+        Alert.alert('Welcome to WorldLink', 'Login successful.');
+      }
     } catch (error) {
       showError('Verification unsuccessful', error.message);
     } finally {
