@@ -43,7 +43,6 @@ const AVATAR_BUCKET = 'avatars';
 const TABS = [
   { name: 'Posts', icon: 'grid-outline' },
   { name: 'Reels', icon: 'play-outline' },
-  { name: 'Reposts', icon: 'repeat-outline' },
   { name: 'Tagged', icon: 'person-outline' },
 ];
 
@@ -909,11 +908,6 @@ export default function ProfileScreen({
           </View>
         )}
 
-        {!!profile?.bio?.trim() && (
-          <View style={{ paddingHorizontal: 14, paddingVertical: 14, borderTopWidth: 1, borderColor: C.border }}>
-            <Text style={styles.bio}>{profile.bio}</Text>
-          </View>
-        )}
       </ScrollView>
 
       <EditProfileModal
