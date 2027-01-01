@@ -23,11 +23,16 @@ import { LocalizedText as Text, LocalizedTextInput as TextInput } from './transl
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
+import * as Notifications from 'expo-notifications';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioPlayer, useAudioRecorder } from 'expo-audio';
 import { supabase } from './supabase';
 import CallOverlay from './CallOverlay';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
 
 export default function MessagesScreen({ currentUserId, navigation }) {
   const audioRecorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
@@ -87,6 +92,68 @@ export default function MessagesScreen({ currentUserId, navigation }) {
 
   const listRef = useRef(null);
   const searchTimer = useRef(null);
+
+  // Register this device for high-priority incoming-call notifications.
+  useEffect(() => {
+    if (!currentUserId) return;
+    let active = true;
+    const openIncomingCall = notification => {
+      const data = notification?.request?.content?.data;
+      if (data?.type !== 'call-invite' || data.toUserId !== currentUserId) return;
+      const invitation = {
+        callId: data.callId,
+        conversationId: data.conversationId,
+        fromUserId: data.fromUserId,
+        toUserId: data.toUserId,
+        fromName: data.fromName || 'WorldLink member',
+        callType: data.callType === 'video' ? 'video' : 'audio',
+      };
+      setSelectedConversation({
+        id: invitation.conversationId,
+        otherUserId: invitation.fromUserId,
+        username: invitation.fromName,
+        displayName: invitation.fromName,
+      });
+      setIncomingCall(invitation);
+    };
+    const received = Notifications.addNotificationReceivedListener(openIncomingCall);
+    const response = Notifications.addNotificationResponseReceivedListener(event => openIncomingCall(event.notification));
+    (async () => {
+      try {
+        if (Platform.OS === 'android') {
+          await Notifications.setNotificationChannelAsync('incoming-calls', {
+            name: 'Incoming calls',
+            importance: Notifications.AndroidImportance.MAX,
+            sound: 'default',
+            vibrationPattern: [0, 500, 250, 500],
+            lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+          });
+        }
+        let permission = await Notifications.getPermissionsAsync();
+        if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
+        if (!permission.granted || !active) return;
+        const tokenResult = await Notifications.getExpoPushTokenAsync({ projectId: '55b67bb5-eddc-43e3-98b6-e76a30f11bec' });
+        if (!active || !tokenResult?.data) return;
+        const { error } = await supabase.from('worldlink_push_tokens').upsert({
+          user_id: currentUserId,
+          expo_push_token: tokenResult.data,
+          platform: Platform.OS,
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'expo_push_token' });
+        if (error) console.warn('Call notification registration failed:', error.message);
+        const last = await Notifications.getLastNotificationResponseAsync();
+        if (last?.notification) openIncomingCall(last.notification);
+      } catch (error) {
+        console.warn('Incoming call notification setup failed:', error?.message || error);
+      }
+    })();
+    return () => {
+      active = false;
+      received.remove();
+      response.remove();
+    };
+  }, [currentUserId]);
+
 
   // Load actual conversations from Supabase
   const loadConversations = useCallback(async () => {
@@ -758,6 +825,8 @@ export default function MessagesScreen({ currentUserId, navigation }) {
     };
     const sent = await sendCallSignal('call-invite', invitation);
     if (sent) {
+      const { error: pushError } = await supabase.functions.invoke('worldlink-call-push', { body: invitation });
+      if (pushError) console.warn('Incoming call push notification could not be sent:', pushError.message);
       const { error } = await supabase.from('worldlink_call_history').insert({
         call_id: callId,
         conversation_id: selectedConversation.id,
