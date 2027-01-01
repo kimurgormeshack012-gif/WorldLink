@@ -655,61 +655,62 @@ export default function ProfileScreen({
       <ScrollView
         showsVerticalScrollIndicator={false}
       >
-        {/* TOP BAR */}
-
+        {/* WORLDLINK PROFILE TOP BAR */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => navigation?.goBack()}>
-            <Ionicons
-              name="arrow-back"
-              size={25}
-              color={C.white}
-            />
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.usernameButton}
-            onPress={() => setAccountMenuVisible(true)}
-          >
-            <Text style={styles.topUsername}>
-              {profile?.username
-                ? `@${profile.username}`
-                : 'Your username'}
-            </Text>
-
-            <Ionicons
-              name="chevron-down"
-              size={19}
-              color="#AEB0B3"
-            />
-          </TouchableOpacity>
-
+          <Text style={styles.topUsername}>
+            {profile?.username ? `@${profile.username}` : 'WorldLink'}
+          </Text>
+          <View style={styles.topBarActions}>
+            <TouchableOpacity
+              style={styles.topBarIconButton}
+              onPress={() => openCreate('Post')}
+              accessibilityRole="button"
+              accessibilityLabel="Create a post"
+            >
+              <Ionicons name="add" size={27} color={C.white} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.topBarIconButton}
+              onPress={() => setMenuVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Open profile menu"
+            >
+              <Ionicons name="menu" size={27} color={C.white} />
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* PROFILE INFORMATION */}
-
         <View style={styles.profileHeader}>
-          <View style={styles.profileTop}>
-            <View style={styles.avatarWrapper}>
-              {profile?.avatar_url ? (
-                <Image
-                  source={{ uri: profile.avatar_url }}
-                  style={styles.avatar}
-                />
-              ) : (
-                <View style={styles.avatarPlaceholder}>
-                  <Ionicons
-                    name="person"
-                    size={42}
-                    color={C.muted}
-                  />
+          <View style={styles.profileIdentityRow}>
+            <View style={styles.avatarColumn}>
+              <LinearGradient
+                colors={['#08B9FF', '#713BFF', '#D000E8']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.liveClockFrame}
+              >
+                <View style={styles.liveClockInner} accessibilityRole="timer" accessibilityLabel={`Current local time ${liveTime}`}>
+                  <NativeText style={styles.liveClockText}>{liveTime}</NativeText>
                 </View>
-              )}
+              </LinearGradient>
 
-              <View style={styles.liveClockMedal} accessibilityRole="timer" accessibilityLabel={`WorldLink live local time ${liveTime}`}>
-                <Ionicons name="time-outline" size={12} color="#AFCBFF" />
-                <NativeText style={styles.liveClockText}>{liveTime}</NativeText>
-                <View style={styles.liveClockDot} />
-              </View>
+              <LinearGradient
+                colors={['#08B9FF', '#713BFF', '#D000E8']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.avatarRing}
+              >
+                <View style={styles.avatarInner}>
+                  {profile?.avatar_url ? (
+                    <Image source={{ uri: profile.avatar_url }} style={styles.avatar} />
+                  ) : (
+                    <View style={styles.avatarPlaceholder}>
+                      <Ionicons name="person" size={42} color={C.muted} />
+                    </View>
+                  )}
+                </View>
+              </LinearGradient>
 
               <TouchableOpacity
                 style={styles.addNote}
@@ -717,102 +718,66 @@ export default function ProfileScreen({
                 accessibilityLabel="Add a story"
                 onPress={() => navigation?.navigate?.('Create', { initialType: 'Story' })}
               >
-                <Ionicons
-                  name="add"
-                  size={17}
-                  color={C.white}
-                />
+                <Ionicons name="add" size={17} color={C.white} />
               </TouchableOpacity>
             </View>
 
-            <View style={styles.stats}>
-              <View style={styles.stat}>
-                <Text style={styles.statNumber}>
-                  {posts.length}
-                </Text>
-                <Text style={styles.statLabel}>Posts</Text>
+            <View style={styles.profileDetails}>
+              <View style={styles.profileNameRow}>
+                <Text style={styles.displayName}>{profile?.full_name || 'Your name'}</Text>
+                {verifiedBadge ? (
+                  <Ionicons name="checkmark-circle" size={19} color="#2990FF" accessibilityLabel="WorldLink verified" />
+                ) : null}
               </View>
-
-              <TouchableOpacity
-                style={styles.stat}
-                onPress={() => navigation?.navigate('FollowersFollowing', {
-                  userId: currentUserId,
-                  initialTab: 'Followers',
-                })}
-              >
-                <Text style={styles.statNumber}>{followers}</Text>
-                <Text style={styles.statLabel}>Followers</Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={styles.stat}
-                onPress={() => navigation?.navigate('FollowersFollowing', {
-                  userId: currentUserId,
-                  initialTab: 'Following',
-                })}
-              >
-                <Text style={styles.statNumber}>{following}</Text>
-                <Text style={styles.statLabel}>Following</Text>
-              </TouchableOpacity>
+              <Text style={styles.memberTagline}>WorldLink Member <Text style={styles.memberV}>V</Text></Text>
+              {!!profile?.bio?.trim() && <Text style={styles.profileBio} numberOfLines={4}>{profile.bio}</Text>}
+              {!!profile?.pronouns && <Text style={styles.pronouns}>{profile.pronouns}</Text>}
+              {!!profile?.website && <Text style={styles.website}>{profile.website}</Text>}
             </View>
           </View>
 
-          <View style={styles.profileNameRow}>
-            <Text style={styles.displayName}>
-              {profile?.full_name || 'Your name'}
-            </Text>
-            {verifiedBadge ? (
-              <Ionicons
-                name="checkmark-circle"
-                size={19}
-                color="#2990FF"
-                accessibilityLabel="WorldLink verified"
-              />
-            ) : null}
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Text style={styles.statNumber}>{posts.length}</Text>
+              <Text style={styles.statLabel}>Posts</Text>
+            </View>
+            <TouchableOpacity
+              style={styles.stat}
+              onPress={() => navigation?.navigate('FollowersFollowing', { userId: currentUserId, initialTab: 'Followers' })}
+            >
+              <Text style={styles.statNumber}>{followers}</Text>
+              <Text style={styles.statLabel}>Followers</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.stat}
+              onPress={() => navigation?.navigate('FollowersFollowing', { userId: currentUserId, initialTab: 'Following' })}
+            >
+              <Text style={styles.statNumber}>{following}</Text>
+              <Text style={styles.statLabel}>Following</Text>
+            </TouchableOpacity>
           </View>
-
-          {!!profile?.pronouns && (
-            <Text style={styles.pronouns}>
-              {profile.pronouns}
-            </Text>
-          )}
-
-          {!!profile?.website && (
-            <Text style={styles.website}>
-              {profile.website}
-            </Text>
-          )}
 
           {/* PROFILE ACTIONS */}
-
           <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={() => setEditVisible(true)}
-            >
-              <Text style={styles.actionText}>
-                Edit profile
-              </Text>
+            <TouchableOpacity style={styles.editButton} onPress={() => setEditVisible(true)}>
+              <Ionicons name="create-outline" size={19} color={C.white} />
+              <Text style={styles.actionText}>Edit Profile</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={() => setShareProfileVisible(true)}
-            >
-              <Text style={styles.actionText}>
-                Share profile
-              </Text>
-            </TouchableOpacity>
-
             <TouchableOpacity
               style={styles.personButton}
               onPress={() => setAccountMenuVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Find or switch accounts"
             >
-              <Ionicons
-                name="person-add-outline"
-                size={19}
-                color={C.white}
-              />
+              <Ionicons name="person-add-outline" size={21} color={C.white} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.personButton}
+              onPress={() => setShareProfileVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Share profile"
+            >
+              <Ionicons name="share-social-outline" size={20} color={C.white} />
             </TouchableOpacity>
           </View>
         </View>
@@ -1168,7 +1133,7 @@ export default function ProfileScreen({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: C.background,
+    backgroundColor: '#05050A',
   },
 
   loading: {
@@ -1184,102 +1149,132 @@ const styles = StyleSheet.create({
   },
 
   topBar: {
-    height: 55,
+    minHeight: 58,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: C.border,
+    paddingHorizontal: 16,
+    backgroundColor: '#05050A',
   },
-
-  usernameButton: {
+  topBarActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 13,
   },
-
+  topBarIconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    borderColor: C.purple,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#101020',
+  },
   topUsername: {
     color: C.white,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '900',
   },
-
   profileHeader: {
-    padding: 15,
+    paddingHorizontal: 15,
+    paddingTop: 12,
+    paddingBottom: 15,
+    backgroundColor: '#05050A',
   },
-
-  profileTop: {
+  profileIdentityRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 15,
+    gap: 15,
   },
-
-  avatarWrapper: {
+  avatarColumn: {
+    width: 116,
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 9,
     position: 'relative',
-    width: 88,
-    height: 116,
-    marginRight: 0,
   },
-
-  liveClockMedal: {
-    position: 'absolute',
-    left: -2,
-    bottom: 0,
-    width: 92,
-    height: 27,
-    paddingHorizontal: 6,
-    borderRadius: 14,
-    flexDirection: 'row',
+  liveClockFrame: {
+    width: 116,
+    height: 34,
+    borderRadius: 18,
+    padding: 1.5,
+    shadowColor: '#713BFF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.65,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  liveClockInner: {
+    flex: 1,
+    borderRadius: 16.5,
+    backgroundColor: '#05050A',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(30, 48, 86, 0.78)',
-    borderWidth: 1,
-    borderColor: 'rgba(139, 77, 255, 0.85)',
-    shadowColor: '#287BFF',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.32,
-    shadowRadius: 7,
-    elevation: 5,
+    justifyContent: 'center',
   },
-
   liveClockText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: '900',
     fontVariant: ['tabular-nums'],
-    letterSpacing: 0.2,
+    letterSpacing: 0.5,
   },
-
-  liveClockDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: '#5BFFA8',
+  avatarRing: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    padding: 3,
+    shadowColor: '#8B4DFF',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.65,
+    shadowRadius: 13,
+    elevation: 10,
   },
-
+  avatarInner: {
+    flex: 1,
+    borderRadius: 53,
+    padding: 2,
+    backgroundColor: '#05050A',
+    overflow: 'hidden',
+  },
   avatar: {
-    width: 88,
-    height: 88,
+    width: '100%',
+    height: '100%',
     borderRadius: 50,
-    borderWidth: 2,
-    borderColor: C.purple,
   },
-
   avatarPlaceholder: {
-    width: 88,
-    height: 88,
+    flex: 1,
     borderRadius: 50,
     backgroundColor: C.surface,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: C.border,
+  },
+  profileDetails: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: 'center',
+  },
+  memberTagline: {
+    color: '#D7D7E4',
+    fontSize: 13,
+    marginTop: 5,
+    fontWeight: '600',
+  },
+  memberV: {
+    color: '#A85BFF',
+    fontWeight: '900',
+    fontSize: 17,
+  },
+  profileBio: {
+    color: '#F1F1F6',
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 9,
   },
 
   addNote: {
     position: 'absolute',
-    bottom: 0,
+    bottom: 2,
     right: 0,
     width: 27,
     height: 27,
@@ -1292,9 +1287,14 @@ const styles = StyleSheet.create({
   },
 
   stats: {
-    flex: 1,
     flexDirection: 'row',
     justifyContent: 'space-around',
+    alignItems: 'center',
+    marginTop: 22,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: 'rgba(139, 77, 255, 0.22)',
   },
 
   stat: {
@@ -1303,7 +1303,7 @@ const styles = StyleSheet.create({
 
   statNumber: {
     color: C.white,
-    fontSize: 19,
+    fontSize: 23,
     fontWeight: '900',
   },
 
@@ -1348,28 +1348,38 @@ const styles = StyleSheet.create({
 
   actionRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 9,
     marginTop: 16,
+    alignItems: 'center',
   },
 
   editButton: {
     flex: 1,
-    backgroundColor: C.surface,
-    padding: 11,
-    borderRadius: 9,
+    minHeight: 48,
+    backgroundColor: '#080D20',
+    borderWidth: 1.5,
+    borderColor: C.purple,
+    paddingHorizontal: 12,
+    borderRadius: 25,
     alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 9,
   },
 
   actionText: {
     color: C.white,
-    fontWeight: '800',
-    fontSize: 12,
+    fontWeight: '900',
+    fontSize: 14,
   },
 
   personButton: {
-    width: 43,
-    backgroundColor: C.surface,
-    borderRadius: 9,
+    width: 48,
+    height: 48,
+    backgroundColor: '#080D20',
+    borderWidth: 1.5,
+    borderColor: C.purple,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1398,10 +1408,10 @@ const styles = StyleSheet.create({
 
   highlightList: { paddingHorizontal: 12, paddingVertical: 8, gap: 16 },
   highlightItem: { width: 68, alignItems: 'center', gap: 6 },
-  addHighlightCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: 'center', justifyContent: 'center' },
-  highlightCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border },
+  addHighlightCircle: { width: 62, height: 62, borderRadius: 31, backgroundColor: '#080D20', borderWidth: 2, borderColor: C.purple, alignItems: 'center', justifyContent: 'center' },
+  highlightCircle: { width: 62, height: 62, borderRadius: 31, backgroundColor: C.surface, borderWidth: 2, borderColor: C.purple },
   highlightItemLabel: { color: C.white, fontSize: 11, maxWidth: 68 },
-  highlightIntro: { marginTop: 20, marginBottom: 10, paddingHorizontal: 2 },
+  highlightIntro: { marginTop: 18, marginBottom: 8, paddingHorizontal: 12 },
   highlightTitle: { color: C.white, fontSize: 15, fontWeight: '800' },
   highlightSubtitle: { color: C.muted, fontSize: 11, marginTop: 3 },
   notesTitle: {
@@ -1417,10 +1427,11 @@ const styles = StyleSheet.create({
   },
 
   tabs: {
-    height: 50,
+    height: 54,
     flexDirection: 'row',
     borderBottomWidth: 1,
     borderBottomColor: C.border,
+    backgroundColor: '#05050A',
   },
 
   tab: {
@@ -1430,8 +1441,8 @@ const styles = StyleSheet.create({
   },
 
   activeTab: {
-    borderBottomWidth: 2,
-    borderBottomColor: C.white,
+    borderBottomWidth: 3,
+    borderBottomColor: '#A24DFF',
   },
 
   gridItem: {
