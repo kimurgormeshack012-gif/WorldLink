@@ -672,8 +672,8 @@ export default function ProfileScreen({
 
             <Ionicons
               name="chevron-down"
-              size={18}
-              color={C.white}
+              size={19}
+              color="#AEB0B3"
             />
           </TouchableOpacity>
 
