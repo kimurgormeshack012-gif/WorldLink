@@ -49,6 +49,37 @@ function StoryVideoPreview({ uri }) {
   return <VideoView player={player} style={{ width: '100%', height: '100%' }} contentFit="cover" nativeControls={false} />;
 }
 
+
+function ReelEditorPreview({ uri, audioUri, musicPreviewUri, textOverlay, sticker, onTogglePlay }) {
+  const player = useVideoPlayer({ uri }, instance => { instance.loop = true; instance.muted = false; });
+  const soundtrack = useAudioPlayer(null);
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => {
+    player.play();
+    const source = audioUri || musicPreviewUri;
+    if (source) {
+      try { soundtrack.replace(source); soundtrack.play(); } catch (error) { console.log('Reel soundtrack preview error:', error); }
+    }
+    return () => { try { player.pause(); soundtrack.pause(); } catch (_) {} };
+  }, [uri, audioUri, musicPreviewUri, player, soundtrack]);
+  const toggle = () => {
+    if (playing) { player.pause(); soundtrack.pause(); }
+    else { player.play(); if (audioUri || musicPreviewUri) soundtrack.play(); }
+    setPlaying(!playing);
+    onTogglePlay?.(!playing);
+  };
+  return (
+    <View style={{ flex: 1, backgroundColor: '#080808' }}>
+      <VideoView player={player} style={StyleSheet.absoluteFillObject} contentFit="contain" nativeControls={false} />
+      {!!textOverlay && <Text style={{ position: 'absolute', top: '42%', left: 20, right: 20, color: '#FFFFFF', fontSize: 27, fontWeight: '900', textAlign: 'center', textShadowColor: '#000000', textShadowRadius: 8 }}>{textOverlay}</Text>}
+      {!!sticker && <Text style={{ position: 'absolute', top: '20%', alignSelf: 'center', fontSize: 46 }}>{sticker}</Text>}
+      <TouchableOpacity onPress={toggle} style={{ position: 'absolute', alignSelf: 'center', top: '46%', width: 58, height: 58, borderRadius: 30, backgroundColor: 'rgba(0,0,0,0.38)', alignItems: 'center', justifyContent: 'center' }}>
+        <Ionicons name={playing ? 'pause' : 'play'} size={30} color="#FFFFFF" />
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export default function CreateScreen({
   currentUserId,
   navigation,
@@ -682,6 +713,17 @@ export default function CreateScreen({
         audio_url: audioData?.audio_url || null,
         audio_name: audioData?.audio_name || null,
         audio_mime_type: audioData?.audio_mime_type || null,
+        music_provider: selectedMusic ? 'itunes' : (audioData ? 'device' : null),
+        music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
+        music_title: selectedMusic?.trackName || audioData?.audio_name || null,
+        music_artist: selectedMusic?.artistName || null,
+        music_album: selectedMusic?.collectionName || null,
+        music_artwork_url: selectedMusic?.artworkUrl100 || null,
+        music_preview_url: selectedMusic?.previewUrl || null,
+        music_start_ms: selectedMusic || audioData ? 0 : null,
+        music_duration_ms: selectedMusic?.trackTimeMillis || null,
+        music_attribution: selectedMusic ? 'Catalogue preview only; use licensed audio for publication' : (audioData ? 'User-selected audio' : null),
+        editor_data: { version: 1, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null },
       });
 
     if (error) throw error;
@@ -997,6 +1039,45 @@ export default function CreateScreen({
             <TouchableOpacity style={styles.liveFlipButton} onPress={() => Alert.alert('Camera', 'Camera switching will be available when the live camera preview is connected.')} accessibilityLabel="Switch camera">
               <Ionicons name="camera-reverse-outline" size={34} color="#FFFFFF" />
             </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    );
+  }
+
+  // Full-screen vertical Reel editor, shown immediately after a video is selected.
+  if (type === 'Reel' && media && mediaType === 'video' && !uploading) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000000' }}>
+        <StatusBar barStyle="light-content" backgroundColor="#000000" />
+        <View style={{ flex: 1, overflow: 'hidden' }}>
+          <ReelEditorPreview uri={media} audioUri={audio?.uri || null} musicPreviewUri={selectedMusic?.previewUrl || null} textOverlay={storyTextOverlay} sticker={storySticker} />
+          <TouchableOpacity onPress={() => { setMedia(null); setMediaType(null); clearAudio(); setSelectedMusic(null); }} style={{ position: 'absolute', top: 12, left: 15, width: 46, height: 46, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="close" size={29} color="#FFFFFF" />
+          </TouchableOpacity>
+          <View style={{ position: 'absolute', right: 12, top: 75, gap: 13 }}>
+            <TouchableOpacity onPress={() => navigation?.navigate?.('Music')} style={styles.reelSideTool}><Ionicons name="musical-notes" size={25} color="#FFFFFF" /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setStoryTextOverlay(value => value ? '' : 'Your text here')} style={styles.reelSideTool}><Ionicons name="text" size={24} color="#FFFFFF" /></TouchableOpacity>
+            <TouchableOpacity onPress={() => Alert.alert('Stickers', 'Choose a sticker.', ['❤️','😂','🔥','⭐','🎉','✨'].map(value => ({ text: value, onPress: () => setStorySticker(value) })).concat([{ text: 'Remove sticker', onPress: () => setStorySticker('') }, { text: 'Cancel', style: 'cancel' }]))} style={styles.reelSideTool}><Ionicons name="happy-outline" size={25} color="#FFFFFF" /></TouchableOpacity>
+            <TouchableOpacity onPress={() => Alert.alert('Audio', 'Choose music from the catalogue or select an audio file you own.', [{ text: 'Music catalogue', onPress: () => navigation?.navigate?.('Music') }, { text: 'Audio from phone', onPress: chooseAudio }, { text: 'Cancel', style: 'cancel' }])} style={styles.reelSideTool}><Ionicons name="volume-high" size={25} color="#FFFFFF" /></TouchableOpacity>
+          </View>
+          <View style={{ position: 'absolute', left: 16, right: 82, bottom: 18 }}>
+            <TextInput value={caption} onChangeText={setCaption} placeholder="Add a caption..." placeholderTextColor="#E5E5E5" multiline maxLength={MAX_CAPTION_LENGTH} style={{ color: '#FFFFFF', fontSize: 15, paddingVertical: 8, textShadowColor: '#000000', textShadowRadius: 5 }} />
+            {(selectedMusic || audio) ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 8 }}>
+              <Ionicons name="musical-note" size={17} color="#FFFFFF" />
+              <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 12, flex: 1 }}>{selectedMusic?.trackName || audio?.name} {selectedMusic?.artistName ? '· ' + selectedMusic.artistName : ''}</Text>
+              <TouchableOpacity onPress={() => { setSelectedMusic(null); clearAudio(); }}><Ionicons name="close-circle" size={19} color="#FFFFFF" /></TouchableOpacity>
+            </View> : null}
+          </View>
+        </View>
+        <View style={{ backgroundColor: '#050505', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 18 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginBottom: 17 }}>
+            {[{label:'Audio',icon:'musical-notes',action:()=>Alert.alert('Add audio','Choose a soundtrack.',[{text:'Music catalogue',onPress:()=>navigation?.navigate?.('Music')},{text:'Audio from phone',onPress:chooseAudio},{text:'Cancel',style:'cancel'}])},{label:'Text',icon:'text',action:()=>setStoryTextOverlay(value=>value?'':'Your text here')},{label:'Voice',icon:'mic',action:()=>Alert.alert('Voiceover','Choose an audio recording you own using Audio from phone.')},{label:'Captions',icon:'closed-captioning',action:()=>Alert.alert('Captions','Add spoken-word captions in the caption field or use the text tool.')},{label:'Stickers',icon:'happy',action:()=>setStorySticker(value=>value?'':'✨')}].map(tool=><TouchableOpacity key={tool.label} onPress={tool.action} style={{ alignItems:'center', gap:5, minWidth:54 }}><View style={{ width:55,height:49,borderRadius:12,backgroundColor:'#202124',alignItems:'center',justifyContent:'center' }}><Ionicons name={tool.icon} size={24} color="#FFFFFF" /></View><Text style={{ color:'#FFFFFF',fontSize:11,fontWeight:'700' }}>{tool.label}</Text></TouchableOpacity>)}
+          </View>
+          {!!selectedMusic && <Text style={{ color:'#B9C7E8',fontSize:11,marginBottom:9 }} numberOfLines={1}>Selected: {selectedMusic.trackName} · {selectedMusic.artistName} (catalogue preview)</Text>}
+          <View style={{ flexDirection:'row',alignItems:'center',justifyContent:'space-between' }}>
+            <TouchableOpacity onPress={saveDraft} disabled={uploading} style={{ backgroundColor:'#202124',borderRadius:26,paddingHorizontal:17,paddingVertical:14,flexDirection:'row',alignItems:'center',gap:8 }}><Ionicons name="bookmark-outline" size={18} color="#FFFFFF" /><Text style={{ color:'#FFFFFF',fontWeight:'800' }}>Draft</Text></TouchableOpacity>
+            <TouchableOpacity onPress={handlePublish} disabled={uploading} style={{ backgroundColor:'#514BFA',borderRadius:28,paddingHorizontal:26,paddingVertical:15,flexDirection:'row',alignItems:'center',gap:8 }}><Text style={{ color:'#FFFFFF',fontWeight:'900' }}>{uploading ? 'Posting…' : 'Next'}</Text><Ionicons name="arrow-forward" size={20} color="#FFFFFF" /></TouchableOpacity>
           </View>
         </View>
       </View>
@@ -1388,6 +1469,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.background,
   },
 
+  reelSideTool: { width: 48, height: 48, borderRadius: 25, backgroundColor: 'rgba(20,20,20,0.62)', alignItems: 'center', justifyContent: 'center' },
   galleryHeader: { height: 62, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 17, backgroundColor: '#000000' },
   galleryHeaderIcon: { width: 48, height: 48, alignItems: 'flex-start', justifyContent: 'center' },
   galleryHeading: { color: '#FFFFFF', fontSize: 20, fontWeight: '800' },
