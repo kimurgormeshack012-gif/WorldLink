@@ -58,18 +58,19 @@
           "color": "#287BFF",
           "defaultChannel": "incoming-calls"
         }
+      ],
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "style": "light"
+        }
       ]
     ],
     "extra": {
       "eas": {
         "projectId": "55b67bb5-eddc-43e3-98b6-e76a30f11bec"
       }
-    },
-    "androidNavigationBar": {
-      "backgroundColor": "#000000",
-      "barStyle": "light-content",
-      "visible": "visible",
-      "enforceContrast": false
     }
   }
 }
