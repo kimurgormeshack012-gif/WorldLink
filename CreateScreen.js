@@ -81,6 +81,8 @@ export default function CreateScreen({
   const [audioUploading, setAudioUploading] = useState(false);
 
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [postingProfile, setPostingProfile] = useState({ name: 'Your story', avatar: null });
   const [location, setLocation] = useState('');
   const [liveAudience, setLiveAudience] = useState('Followers');
   const [storyAudience, setStoryAudience] = useState('everyone');
@@ -91,6 +93,20 @@ export default function CreateScreen({
 
 
   const audioPlayer = useAudioPlayer(null);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (!active) return;
+      const user = data?.user;
+      const metadata = user?.user_metadata || {};
+      setPostingProfile({
+        name: metadata.username || metadata.full_name || metadata.name || 'Your story',
+        avatar: metadata.avatar_url || metadata.picture || null,
+      });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const initialLibraryOpened = useRef(false);
 
   useEffect(() => {
@@ -759,14 +775,18 @@ export default function CreateScreen({
       return;
     }
 
+    setUploadProgress(5);
     setUploading(true);
 
     try {
       audioPlayer.pause();
       setAudioPlaying(false);
 
+      setUploadProgress(12);
       const mediaUrl = await uploadMedia();
+      setUploadProgress(72);
       const audioData = await uploadAudio();
+      setUploadProgress(88);
 
       if (type === 'Post') {
         await publishPost(mediaUrl, audioData);
@@ -789,6 +809,7 @@ export default function CreateScreen({
         } else await publishStory(mediaUrl, audioData);
       }
 
+      setUploadProgress(100);
       Alert.alert(
         'Published successfully',
         `Your ${type.toLowerCase()} was saved to WorldLink.`
@@ -811,6 +832,7 @@ export default function CreateScreen({
       );
     } finally {
       setUploading(false);
+      setUploadProgress(0);
     }
   };
 
@@ -1021,6 +1043,46 @@ export default function CreateScreen({
               <TouchableOpacity onPress={() => { setStoryAudience('close_friends'); setTimeout(() => handlePublish(), 0); }} disabled={uploading} style={{ flex: 1, height: 47, borderRadius: 13, backgroundColor: '#12633A', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontWeight: '900', fontSize: 15 }}>★ Close Friends</Text></TouchableOpacity>
             </View>
           </View>
+        </View>
+      </View>
+    );
+  }
+
+  // Instagram-style upload view shown while a story is being published.
+  if (type === 'Story' && uploading) {
+    const initials = postingProfile.name.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || 'W';
+    return (
+      <View style={{ flex: 1, backgroundColor: '#090B0F' }}>
+        <StatusBar barStyle="light-content" backgroundColor="#090B0F" />
+        <View style={{ height: 4, marginHorizontal: 6, marginTop: 8, backgroundColor: '#34363B', borderRadius: 4, overflow: 'hidden' }}>
+          <View style={{ width: `${Math.max(3, uploadProgress)}%`, height: '100%', backgroundColor: '#D8D9DC' }} />
+        </View>
+        <View style={{ flex: 1, marginTop: 10, borderRadius: 7, overflow: 'hidden', backgroundColor: '#24272D' }}>
+          {mediaType === 'video'
+            ? <StoryVideoPreview uri={media} />
+            : media
+              ? <Image source={{ uri: media }} style={{ width: '100%', height: '100%' }} resizeMode={storyFit} />
+              : null}
+          {storyFilter !== 'none' && <View pointerEvents="none" style={[StyleSheet.absoluteFillObject, { backgroundColor: ({ warm: 'rgba(255,145,65,0.20)', cool: 'rgba(55,135,255,0.18)', mono: 'rgba(25,25,25,0.38)', fade: 'rgba(255,255,255,0.25)' })[storyFilter] || 'transparent' }]} />}
+          <View style={{ position: 'absolute', top: 20, left: 18, right: 18, flexDirection: 'row', alignItems: 'center' }}>
+            {postingProfile.avatar
+              ? <Image source={{ uri: postingProfile.avatar }} style={{ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' }} />
+              : <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#5B5144', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 17, fontWeight: '900' }}>{initials}</Text></View>}
+            <Text numberOfLines={1} style={{ color: '#fff', fontSize: 16, fontWeight: '800', marginLeft: 12, maxWidth: '70%' }}>{postingProfile.name}</Text>
+            <Text style={{ color: '#D2D3D6', fontSize: 13, marginLeft: 10 }}>now</Text>
+          </View>
+          {!!storyTextOverlay && <Text pointerEvents="none" style={{ position: 'absolute', top: '42%', left: 18, right: 18, color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center', textShadowColor: '#000', textShadowRadius: 9 }}>{storyTextOverlay}</Text>}
+          {!!storySticker && <Text pointerEvents="none" style={{ position: 'absolute', top: '22%', alignSelf: 'center', fontSize: 44 }}>{storySticker}</Text>}
+          <View pointerEvents="none" style={{ position: 'absolute', alignSelf: 'center', top: '46%', width: 116, height: 116, borderRadius: 58, borderWidth: 2, borderColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator size="large" color="rgba(255,255,255,0.78)" />
+          </View>
+        </View>
+        <View style={{ height: 88, paddingHorizontal: 22, flexDirection: 'row', alignItems: 'center', backgroundColor: '#090B0F' }}>
+          <ActivityIndicator size="large" color="#D9DADD" />
+          <Text style={{ color: '#F1F1F2', fontSize: 16, fontWeight: '600', marginLeft: 12, flex: 1 }}>Adding to story • {uploadProgress.toFixed(1)}%</Text>
+          <TouchableOpacity onPress={() => Alert.alert('Adding to story', 'Your story is still being uploaded.')} style={{ width: 36, height: 48, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel="Story upload options">
+            <Ionicons name="ellipsis-vertical" size={23} color="#FFFFFF" />
+          </TouchableOpacity>
         </View>
       </View>
     );
