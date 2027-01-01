@@ -21,13 +21,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from './supabase';
 
 const COLORS = {
-  background: '#080D20',
-  card: '#111A33',
-  cardLight: '#172341',
-  border: '#263454',
-  blue: '#287BFF',
+  background: '#05050A',
+  card: '#0B0B18',
+  cardLight: '#15152A',
+  border: '#46306F',
+  blue: '#168CFF',
+  purple: '#A52CFF',
   text: '#FFFFFF',
-  muted: '#9BA9C7',
+  muted: '#A6A6BC',
   green: '#21C77A',
   gold: '#F5B942',
   red: '#FF6262',
@@ -38,8 +39,10 @@ const MENU_SECTIONS = [
     title: 'YOUR ACCOUNT',
     items: [
       { label: 'Profile', subtitle: 'View and edit your profile', icon: 'person-outline', route: 'Profile' },
-      { label: 'Accounts Center', subtitle: 'Manage your account information', icon: 'people-outline', route: 'AccountsCenter' },
-      { label: 'Settings', subtitle: 'App preferences and controls', icon: 'settings-outline', route: 'Settings' },
+      { label: 'Accounts Center', subtitle: 'Manage your WorldLink accounts', icon: 'people-outline', route: 'AccountsCenter' },
+      { label: 'Add Account', subtitle: 'Add or switch a WorldLink account', icon: 'person-add-outline', route: 'AccountsCenter' },
+      { label: 'Settings and Privacy', subtitle: 'Account preferences, privacy and controls', icon: 'settings-outline', route: 'Settings' },
+      { label: 'QR Code', subtitle: 'View and share your WorldLink profile QR code', icon: 'qr-code-outline', route: 'QRCode' },
     ],
   },
   {
@@ -49,6 +52,9 @@ const MENU_SECTIONS = [
       { label: 'Security', subtitle: 'Protect your account', icon: 'shield-checkmark-outline', route: 'Security' },
       { label: 'Blocked Accounts', subtitle: 'Manage blocked accounts', icon: 'person-remove-outline', route: 'BlockedAccounts' },
       { label: 'Close Friends', subtitle: 'Manage your close friends', icon: 'heart-outline', route: 'CloseFriends' },
+      { label: 'Supervision', subtitle: 'Family safety and account supervision information', icon: 'people-circle-outline', route: 'Supervision' },
+      { label: 'Hidden Words', subtitle: 'Manage words and comment filters', icon: 'eye-off-outline', route: 'HiddenWords' },
+      { label: 'Tags and Mentions', subtitle: 'Choose who can tag or mention you', icon: 'at-outline', route: 'TagsMentions' },
     ],
   },
   {
@@ -60,6 +66,9 @@ const MENU_SECTIONS = [
       { label: 'Archive', subtitle: 'Your archived content', icon: 'archive-outline', route: 'Archive' },
       { label: 'Your Activity', subtitle: 'Review your activity', icon: 'time-outline', route: 'YourActivity' },
       { label: 'Badges and Trophies', subtitle: 'Your achievements and progress', icon: 'trophy-outline', route: 'Badges' },
+      { label: 'Saved', subtitle: 'Posts and reels you have bookmarked', icon: 'bookmark-outline', route: 'Saved' },
+      { label: 'Share Profile', subtitle: 'Share your profile or copy your profile link', icon: 'share-social-outline', route: 'Profile' },
+      { label: 'Discover People', subtitle: 'Find people and creators on WorldLink', icon: 'person-add-outline', route: 'DiscoverPeople' },
     ],
   },
   {
@@ -68,6 +77,10 @@ const MENU_SECTIONS = [
       { label: 'Verification', subtitle: 'Apply for an official badge', icon: 'checkmark-circle-outline', route: 'Verification' },
       { label: 'Live Settings', subtitle: 'Manage live preferences', icon: 'radio-outline', route: 'LiveSettings' },
       { label: 'Link AI Settings', subtitle: 'Manage your Link AI preferences', icon: 'sparkles-outline', route: 'LinkAISettings' },
+      { label: 'Link', subtitle: 'Your WorldLink links and connected destinations', icon: 'link-outline', route: 'Link' },
+      { label: 'Digital Collectibles', subtitle: 'Explore your digital collection', icon: 'diamond-outline', route: 'DigitalCollectibles' },
+      { label: 'Ad Tools', subtitle: 'Promotion and creator insights', icon: 'stats-chart-outline', route: 'AdTools' },
+      { label: 'Orders and Payments', subtitle: 'View order and payment information', icon: 'card-outline', route: 'OrdersPayments' },
     ],
   },
   {
@@ -76,9 +89,24 @@ const MENU_SECTIONS = [
       { label: 'Help', subtitle: 'Get help with WorldLink', icon: 'help-circle-outline', route: 'Help' },
       { label: 'Terms & Conditions', subtitle: 'Read WorldLink rules and terms', icon: 'document-text-outline', route: 'Terms' },
       { label: 'About', subtitle: 'About WorldLink', icon: 'information-circle-outline', route: 'About' },
+      { label: 'Dark Mode', subtitle: 'WorldLink display appearance', icon: 'moon-outline', route: 'DarkMode' },
     ],
   },
 ];
+
+const FEATURE_INFO = {
+  QRCode: { title: 'WorldLink QR Code', description: 'Open your profile and use Share Profile to display, save or share your personal WorldLink QR code.', relatedRoute: 'Profile', action: 'Open Profile' },
+  Saved: { title: 'Saved content', description: 'Your saved posts and reels will be collected here. Bookmark a post or reel to keep it for later.', relatedRoute: 'Home', action: 'Browse Home' },
+  Supervision: { title: 'Supervision', description: 'WorldLink account supervision and family safety tools. Review the available privacy and security controls.', relatedRoute: 'Security', action: 'Open Security' },
+  HiddenWords: { title: 'Hidden Words', description: 'Controls for filtering unwanted words and comments are part of the WorldLink safety settings.', relatedRoute: 'Settings', action: 'Open Settings' },
+  TagsMentions: { title: 'Tags and Mentions', description: 'Manage how other members can tag or mention your account in WorldLink settings.', relatedRoute: 'Settings', action: 'Open Settings' },
+  DiscoverPeople: { title: 'Discover People', description: 'Find WorldLink members and creators, then open their profiles from Discover.', relatedRoute: 'Discover', action: 'Discover Members' },
+  Link: { title: 'Link', description: 'Your WorldLink link hub. Profile sharing and profile links are available from your profile screen.', relatedRoute: 'Profile', action: 'Open Profile' },
+  DigitalCollectibles: { title: 'Digital Collectibles', description: 'Your WorldLink digital collectibles area. Collection features will appear here when enabled for your account.', relatedRoute: 'Profile', action: 'Open Profile' },
+  AdTools: { title: 'Ad Tools', description: 'Creator promotion and performance tools. No advertising campaign will be created from this menu.', relatedRoute: 'Profile', action: 'Open Profile' },
+  OrdersPayments: { title: 'Orders and Payments', description: 'Order and payment history will be shown here when a supported WorldLink transaction service is connected.', relatedRoute: 'Profile', action: 'Back to Profile' },
+  DarkMode: { title: 'Dark Mode', description: 'WorldLink currently uses its dark appearance. Additional appearance controls can be added to Settings.', relatedRoute: 'Settings', action: 'Open Settings' },
+};
 
 const VERIFICATION_TYPES = [
   { label: 'Creator', value: 'creator', free: true },
@@ -361,6 +389,11 @@ export default function MenuScreen({
       return;
     }
 
+    if (FEATURE_INFO[route]) {
+      setActiveModal(`feature:${route}`);
+      return;
+    }
+
     if (onNavigate) {
       onNavigate(route);
       return;
@@ -506,6 +539,47 @@ export default function MenuScreen({
       <Ionicons name="chevron-forward" size={18} color={COLORS.muted} />
     </TouchableOpacity>
   );
+
+  const renderFeatureModal = () => {
+    const featureKey = activeModal?.startsWith('feature:') ? activeModal.slice(8) : null;
+    const feature = featureKey ? FEATURE_INFO[featureKey] : null;
+    return (
+      <Modal
+        visible={!!feature}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setActiveModal(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.featureModal}>
+            <View style={styles.featureIcon}>
+              <Ionicons name="sparkles-outline" size={30} color="#FFFFFF" />
+            </View>
+            <Text style={styles.modalTitle}>{feature?.title}</Text>
+            <Text style={styles.featureDescription}>{feature?.description}</Text>
+            <TouchableOpacity
+              style={styles.featureAction}
+              activeOpacity={0.8}
+              onPress={() => {
+                const nextRoute = feature?.relatedRoute;
+                setActiveModal(null);
+                if (nextRoute) {
+                  if (onNavigate) onNavigate(nextRoute);
+                  else if (navigation?.navigate) navigation.navigate(nextRoute);
+                }
+              }}
+            >
+              <Text style={styles.featureActionText}>{feature?.action || 'Continue'}</Text>
+              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setActiveModal(null)} style={styles.featureClose}>
+              <Text style={styles.featureCloseText}>Close</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    );
+  };
 
   const renderVerificationModal = () => (
     <Modal
@@ -928,6 +1002,7 @@ export default function MenuScreen({
 
       {renderVerificationModal()}
       {renderBadgesModal()}
+      {renderFeatureModal()}
 
       <WorldLinkConnectionModal
         visible={[
@@ -1512,11 +1587,15 @@ const styles = StyleSheet.create({
     marginTop: 18,
     padding: 15,
     backgroundColor: COLORS.card,
-    borderRadius: 17,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderWidth: 1.5,
+    borderColor: COLORS.blue,
+    shadowColor: COLORS.purple,
+    shadowOpacity: 0.24,
+    shadowRadius: 12,
+    elevation: 7,
   },
   avatar: { width: 58, height: 58, borderRadius: 29, backgroundColor: COLORS.cardLight },
   avatarPlaceholder: {
@@ -1557,10 +1636,14 @@ const styles = StyleSheet.create({
   },
   sectionCard: {
     backgroundColor: COLORS.card,
-    borderRadius: 15,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: COLORS.purple,
     overflow: 'hidden',
+    shadowColor: COLORS.blue,
+    shadowOpacity: 0.18,
+    shadowRadius: 10,
+    elevation: 5,
   },
   menuItem: {
     minHeight: 69,
@@ -1574,7 +1657,9 @@ const styles = StyleSheet.create({
     width: 39,
     height: 39,
     borderRadius: 12,
-    backgroundColor: '#1B2B4D',
+    backgroundColor: '#15132B',
+    borderWidth: 1,
+    borderColor: '#3C2D73',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1595,16 +1680,60 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     marginTop: 28,
     height: 53,
-    borderRadius: 13,
-    borderWidth: 1,
-    borderColor: '#67303A',
-    backgroundColor: '#261622',
+    borderRadius: 26,
+    borderWidth: 1.5,
+    borderColor: COLORS.purple,
+    backgroundColor: '#100A20',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
   },
-  logoutText: { color: COLORS.red, fontSize: 14, fontWeight: '800' },
+  logoutText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  featureModal: {
+    marginHorizontal: 24,
+    padding: 22,
+    borderRadius: 24,
+    backgroundColor: '#0A0A16',
+    borderWidth: 1.5,
+    borderColor: COLORS.purple,
+    alignItems: 'center',
+  },
+  featureIcon: {
+    width: 62,
+    height: 62,
+    borderRadius: 20,
+    backgroundColor: '#171338',
+    borderWidth: 1,
+    borderColor: COLORS.blue,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  featureDescription: {
+    color: COLORS.muted,
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginTop: 12,
+  },
+  featureAction: {
+    width: '100%',
+    minHeight: 48,
+    marginTop: 22,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    backgroundColor: '#34205D',
+    borderWidth: 1,
+    borderColor: COLORS.blue,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 10,
+  },
+  featureActionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  featureClose: { padding: 13, marginTop: 4 },
+  featureCloseText: { color: COLORS.muted, fontSize: 13, fontWeight: '700' },
   versionText: { color: '#64718D', fontSize: 11, textAlign: 'center', marginTop: 18 },
   modalBackdrop: {
     flex: 1,
