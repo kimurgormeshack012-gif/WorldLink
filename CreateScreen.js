@@ -701,6 +701,18 @@ export default function CreateScreen({
         audio_url: audioData?.audio_url || null,
         audio_name: audioData?.audio_name || null,
         audio_mime_type: audioData?.audio_mime_type || null,
+        music_provider: selectedMusic?.provider || null,
+        music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
+        music_title: selectedMusic?.trackName || null,
+        music_artist: selectedMusic?.artistName || null,
+        music_album: selectedMusic?.collectionName || null,
+        music_artwork_url: selectedMusic?.artworkUrl100 || null,
+        music_preview_url: selectedMusic?.previewUrl || null,
+        music_start_ms: selectedMusic ? 0 : null,
+        music_duration_ms: selectedMusic?.trackTimeMillis || null,
+        music_attribution: selectedMusic ? 'WorldLink cleared catalogue' : null,
+        music_license_id: selectedMusic?.catalogId || null,
+        music_license_territories: selectedMusic ? ['*'] : [],
       });
 
     if (error) throw error;
@@ -721,7 +733,7 @@ export default function CreateScreen({
         audio_url: audioData?.audio_url || null,
         audio_name: audioData?.audio_name || null,
         audio_mime_type: audioData?.audio_mime_type || null,
-        music_provider: selectedMusic ? 'itunes' : null,
+        music_provider: selectedMusic?.provider || null,
         music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
         music_title: selectedMusic?.trackName || null,
         music_artist: selectedMusic?.artistName || null,
@@ -730,9 +742,11 @@ export default function CreateScreen({
         music_preview_url: selectedMusic?.previewUrl || null,
         music_start_ms: selectedMusic ? 0 : null,
         music_duration_ms: selectedMusic?.trackTimeMillis || null,
-        music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
+        music_attribution: selectedMusic ? 'WorldLink cleared catalogue' : null,
+        music_license_id: selectedMusic?.catalogId || null,
+        music_license_territories: selectedMusic ? ['*'] : [],
         editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, filter: storyFilter, strokes: storyStrokes,
-          musicSticker: selectedMusic ? { provider: 'itunes', trackId: String(selectedMusic.trackId), title: selectedMusic.trackName, artist: selectedMusic.artistName, album: selectedMusic.collectionName || null, artworkUrl: selectedMusic.artworkUrl100 || null, startMs: 0 } : null },
+          musicSticker: selectedMusic ? { provider: selectedMusic.provider, catalogId: selectedMusic.catalogId, trackId: String(selectedMusic.trackId), title: selectedMusic.trackName, artist: selectedMusic.artistName, album: selectedMusic.collectionName || null, artworkUrl: selectedMusic.artworkUrl100 || null, startMs: 0 } : null },
       });
 
     if (error) throw error;
@@ -757,7 +771,7 @@ export default function CreateScreen({
         audio_url: audioData?.audio_url || null,
         audio_name: audioData?.audio_name || null,
         audio_mime_type: audioData?.audio_mime_type || null,
-        music_provider: selectedMusic ? 'itunes' : (audioData ? 'device' : null),
+        music_provider: selectedMusic?.provider || (audioData ? 'device' : null),
         music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
         music_title: selectedMusic?.trackName || audioData?.audio_name || null,
         music_artist: selectedMusic?.artistName || null,
@@ -766,7 +780,9 @@ export default function CreateScreen({
         music_preview_url: selectedMusic?.previewUrl || null,
         music_start_ms: selectedMusic || audioData ? 0 : null,
         music_duration_ms: selectedMusic?.trackTimeMillis || null,
-        music_attribution: selectedMusic ? 'Catalogue preview only; use licensed audio for publication' : (audioData ? 'User-selected audio' : null),
+        music_attribution: selectedMusic ? 'WorldLink cleared catalogue' : (audioData ? 'User-selected audio' : null),
+        music_license_id: selectedMusic?.catalogId || null,
+        music_license_territories: selectedMusic ? ['*'] : [],
         editor_data: { version: 3, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, location: location.trim() || null, taggedPeople: reelTaggedPeople.map(person => ({ id: person.id, username: person.username, displayName: person.display_name || person.username })), pollQuestion: reelPollQuestion.trim() || null, pollOptions: reelPollQuestion.trim() ? [reelPollOptionOne.trim(), reelPollOptionTwo.trim()] : null, prompt: reelPromptText.trim() || null, aiLabel: reelAiLabel },
       })
       .select('id')
