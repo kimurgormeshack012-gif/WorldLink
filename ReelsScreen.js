@@ -27,41 +27,41 @@ import CommentsSheet from './CommentsSheet';
 
 const BUCKET = 'reels';
 
-function ReelAudioTrack({ audioUrl, audioName }) {
-  const player = useAudioPlayer(audioUrl);
-  const status = useAudioPlayerStatus(player);
-  useEffect(() => () => { player.pause(); }, [player]);
-
-  return (
-    <TouchableOpacity
-      onPress={() => status.playing ? player.pause() : player.play()}
-      accessibilityRole="button"
-      accessibilityLabel={status.playing ? 'Pause reel audio' : 'Play reel audio'}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 10, padding: 10, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)' }}
-    >
-      <Ionicons name="musical-notes" size={19} color="#FFFFFF" />
-      <Text numberOfLines={1} style={{ color: '#FFFFFF', flex: 1, fontSize: 12 }}>{audioName || 'Original audio'}</Text>
-      <Ionicons name={status.playing ? 'pause-circle' : 'play-circle'} size={25} color="#FFFFFF" />
-    </TouchableOpacity>
-  );
-}
-
-// Individual video player
-function ReelVideo({ videoUrl }) {
+// The soundtrack control belongs to the reel video, so starting it also starts the reel.
+function ReelVideo({ videoUrl, musicUrl, musicName }) {
   const [muted, setMuted] = useState(true);
   const player = useVideoPlayer(
     { uri: videoUrl },
-    player => {
-      player.loop = true;
-      player.muted = true;
+    videoPlayer => {
+      videoPlayer.loop = true;
+      videoPlayer.muted = true;
     }
   );
+  const soundtrackPlayer = useAudioPlayer(musicUrl || null);
+  const soundtrackStatus = useAudioPlayerStatus(soundtrackPlayer);
+
+  useEffect(() => () => {
+    soundtrackPlayer.pause();
+  }, [soundtrackPlayer]);
 
   const toggleSound = () => {
+    if (musicUrl) {
+      if (soundtrackStatus.playing) {
+        soundtrackPlayer.pause();
+      } else {
+        player.muted = true;
+        player.play();
+        soundtrackPlayer.play();
+      }
+      return;
+    }
     const nextMuted = !muted;
     setMuted(nextMuted);
     player.muted = nextMuted;
   };
+
+  const soundtrackPlaying = !!musicUrl && soundtrackStatus.playing;
+  const isMuted = musicUrl ? !soundtrackPlaying : muted;
 
   return (
     <View style={styles.videoFrame}>
@@ -75,14 +75,23 @@ function ReelVideo({ videoUrl }) {
         style={styles.reelSoundButton}
         onPress={toggleSound}
         accessibilityRole="button"
-        accessibilityLabel={muted ? 'Turn reel sound on' : 'Mute reel'}
+        accessibilityLabel={musicUrl
+          ? (soundtrackPlaying ? 'Pause reel soundtrack' : 'Play reel with soundtrack')
+          : (muted ? 'Turn reel sound on' : 'Mute reel')}
       >
         <Ionicons
-          name={muted ? 'volume-mute' : 'volume-high'}
+          name={musicUrl
+            ? (soundtrackPlaying ? 'pause-circle' : 'musical-notes')
+            : (isMuted ? 'volume-mute' : 'volume-high')}
           size={22}
           color="#fff"
         />
       </TouchableOpacity>
+      {!!musicUrl && !!musicName && (
+        <View style={{ position: 'absolute', left: 12, right: 56, bottom: 14, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.62)' }}>
+          <Text numberOfLines={1} style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>♫ {musicName}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -364,7 +373,7 @@ export default function ReelsScreen({ currentUserId }) {
   const renderReel = ({ item }) => (
     <View style={styles.reelContainer}>
 
-      <ReelVideo videoUrl={item.video_url} />
+      <ReelVideo videoUrl={item.video_url} musicUrl={item.audio_url || item.music_preview_url || null} musicName={item.audio_name || item.music_title || item.music_artist || 'Reel soundtrack'} />
 
       <View style={styles.reelInfo}>
         <View style={styles.reelAuthorBlock}>
@@ -420,14 +429,6 @@ export default function ReelsScreen({ currentUserId }) {
         )}
         {!!item.editor_data?.aiLabel && (
           <Text style={{ color: '#AFC8FF', fontSize: 10, marginTop: 7 }}>AI-labelled content</Text>
-        )}
-
-        {!!(item.audio_url || item.music_preview_url) && (
-          <ReelAudioTrack
-            key={`reel-audio-${item.id}-${item.audio_url || item.music_preview_url}`}
-            audioUrl={item.audio_url || item.music_preview_url}
-            audioName={item.audio_name || item.music_title || 'Reel soundtrack'}
-          />
         )}
 
         <Text style={styles.date}>
