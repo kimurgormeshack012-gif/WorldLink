@@ -1628,16 +1628,7 @@ export default function App() {
   // ----------------------------------
 
   if (loading) {
-    return (
-      <>
-        <SafeAreaView style={styles.loadingScreen}>
-          <StatusBar barStyle="light-content" />
-          <ActivityIndicator size="large" color={C.blue} />
-          <Text style={styles.loadingText}>{t('connecting')}</Text>
-        </SafeAreaView>
-        {sharedNoticeOverlay}
-      </>
-    );
+    return <><OfflineSplash />{sharedNoticeOverlay}</>;
   }
 
   // ----------------------------------
