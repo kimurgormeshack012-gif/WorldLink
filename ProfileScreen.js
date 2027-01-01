@@ -1125,7 +1125,12 @@ export default function ProfileScreen({
                   <View style={styles.shareQrImageWrap}>
                     <Image source={{ uri: qrUrl }} style={styles.shareQrImage} resizeMode="contain" />
                     <View style={styles.shareQrCenterMark}>
-                      <Ionicons name="globe-outline" size={43} color={palette.gradient[1]} />
+                      <Image
+                        source={require('./assets/icon.png')}
+                        style={styles.shareQrBrandLogo}
+                        resizeMode="contain"
+                        accessibilityLabel="WorldLink logo"
+                      />
                     </View>
                   </View>
                   <NativeText numberOfLines={1} style={[styles.shareUsername, { color: palette.gradient[1] }]}>@{handle}</NativeText>
@@ -1836,12 +1841,16 @@ const styles = StyleSheet.create({
   },
   shareQrCenterMark: {
     position: 'absolute',
-    width: 66,
-    height: 66,
-    borderRadius: 18,
+    width: 72,
+    height: 72,
+    borderRadius: 20,
     backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  shareQrBrandLogo: {
+    width: 58,
+    height: 58,
   },
   shareUsername: {
     marginTop: 17,
