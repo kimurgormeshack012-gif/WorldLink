@@ -130,11 +130,10 @@ export default function NotesScreen({ currentUserId, navigation, selectedMusicFr
   const chooseAudience = () => Alert.alert('Share with', 'Choose who can see your note.', [
     { text: 'Followers you follow back', onPress: () => setAudience('followers_back') },
     { text: 'Everyone', onPress: () => setAudience('everyone') },
-    { text: 'Close friends', onPress: () => setAudience('close_friends') },
     { text: 'Cancel', style: 'cancel' },
   ]);
 
-  const audienceLabel = audience === 'everyone' ? 'Everyone' : audience === 'close_friends' ? 'Close friends' : 'Followers you follow back';
+  const audienceLabel = audience === 'everyone' ? 'Everyone' : 'Followers you follow back';
 
   const deleteNote = id => Alert.alert('Delete note?', 'This note will be removed.', [
     { text: 'Cancel', style: 'cancel' },
