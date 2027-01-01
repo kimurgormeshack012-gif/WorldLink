@@ -17,6 +17,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Modal,
+  Linking,
 } from 'react-native';
 import { translate, setTranslationLanguage, LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
@@ -77,6 +78,7 @@ export default function App() {
   const [screen, setScreen] = useState('Login');
   const [tab, setTab] = useState('Home');
   const [routeParams, setRouteParams] = useState({});
+  const [pendingProfileUsername, setPendingProfileUsername] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
@@ -847,6 +849,55 @@ export default function App() {
     goBack: () => goBack(),
     replace: (destination, params) => navigate(destination, params),
   };
+
+  // Open WorldLink profile links scanned from another device.
+  const openProfileFromLink = async (username) => {
+    if (!username) return;
+    if (!currentUserId) {
+      setPendingProfileUsername(username);
+      return;
+    }
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('username', username)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data?.id) {
+        showError('Profile not found', 'This WorldLink username could not be found.');
+        return;
+      }
+      setRouteParams({ userId: data.id, returnTo: 'Home' });
+      setScreen('App');
+      setTab(data.id === currentUserId ? 'Profile' : 'MemberProfile');
+    } catch (error) {
+      showError('Could not open profile', error.message || 'Please try the profile link again.');
+    }
+  };
+
+  useEffect(() => {
+    const readProfileUrl = (url) => {
+      const match = String(url || '').match(/^worldlink:\/\/profile\/([^/?#]+)/i);
+      if (!match) return;
+      try {
+        openProfileFromLink(decodeURIComponent(match[1]));
+      } catch {
+        openProfileFromLink(match[1]);
+      }
+    };
+    Linking.getInitialURL().then(readProfileUrl).catch(() => {});
+    const subscription = Linking.addEventListener('url', event => readProfileUrl(event.url));
+    return () => subscription.remove();
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (currentUserId && pendingProfileUsername) {
+      const username = pendingProfileUsername;
+      setPendingProfileUsername(null);
+      openProfileFromLink(username);
+    }
+  }, [currentUserId, pendingProfileUsername]);
 
   // ----------------------------------
   // HEADER
