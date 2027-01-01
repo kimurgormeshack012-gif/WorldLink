@@ -96,7 +96,7 @@ function ReelVideo({ videoUrl, musicUrl, musicName, musicProvider }) {
   );
 }
 
-export default function ReelsScreen({ currentUserId }) {
+export default function ReelsScreen({ currentUserId, navigation }) {
   const [userId, setUserId] = useState(currentUserId || null);
   const [reels, setReels] = useState([]);
   const [caption, setCaption] = useState('');
@@ -369,278 +369,145 @@ export default function ReelsScreen({ currentUserId }) {
     }
   };
 
-  // Render individual reel
-  const renderReel = ({ item }) => (
-    <View style={styles.reelContainer}>
+  // Full-screen reel card with Instagram-style overlay controls.
+  const [likedReels, setLikedReels] = useState({});
+  const [savedReels, setSavedReels] = useState({});
+  const [followedCreators, setFollowedCreators] = useState({});
+  const [friendsTab, setFriendsTab] = useState(false);
 
-      <ReelVideo videoUrl={item.video_url} musicUrl={item.audio_url || item.music_preview_url || null} musicName={item.audio_name || item.music_title || item.music_artist || 'Reel soundtrack'} musicProvider={item.music_provider} />
-
-      <View style={styles.reelInfo}>
-        <View style={styles.reelAuthorBlock}>
-          <Text style={styles.username}>
-            {item.author?.display_name || (item.author?.username ? '@' + item.author.username : 'WorldLink member')}
-          </Text>
-          <Text style={styles.authorHandle}>
-            {item.author?.username ? '@' + item.author.username : 'WorldLink creator'}
-          </Text>
+  const renderReel = ({ item }) => {
+    const liked = !!likedReels[item.id];
+    const saved = !!savedReels[item.id];
+    const followed = !!followedCreators[item.user_id];
+    const likeCount = Number(item.like_count || item.likes_count || 0) + (liked ? 1 : 0);
+    const commentCount = Number(item.comment_count || item.comments_count || 0);
+    const shareCount = Number(item.share_count || item.shares_count || 0);
+    const shortCount = value => value >= 1000000 ? (value / 1000000).toFixed(1).replace('.0','') + 'M' : value >= 1000 ? (value / 1000).toFixed(value >= 10000 ? 0 : 1).replace('.0','') + 'K' : String(value);
+    return (
+      <View style={styles.reelPage}>
+        <ReelVideo videoUrl={item.video_url} musicUrl={item.audio_url || item.music_preview_url || null} musicName={item.audio_name || item.music_title || item.music_artist || 'Reel soundtrack'} musicProvider={item.music_provider} />
+        <View pointerEvents="box-none" style={styles.topOverlay}>
+          <TouchableOpacity onPress={uploadReel} style={styles.topIconButton} accessibilityLabel="Create a reel">
+            <Ionicons name="add" size={36} color="#fff" />
+          </TouchableOpacity>
+          <View style={styles.feedTabs}>
+            <TouchableOpacity onPress={() => setFriendsTab(false)}><Text style={[styles.feedTabText, !friendsTab && styles.feedTabActive]}>Reels</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => setFriendsTab(true)}><Text style={[styles.feedTabText, friendsTab && styles.feedTabActive]}>Friends</Text></TouchableOpacity>
+            <View style={styles.friendAvatars}>
+              {[0,1,2].map(n => <View key={n} style={[styles.friendAvatar, {marginLeft:n===0?0:-8}]}><Ionicons name="person" size={13} color="#fff"/></View>)}
+            </View>
+          </View>
+          <TouchableOpacity onPress={() => Alert.alert('Reels preferences','Your Reels preferences are ready to customise.')} style={styles.topIconButton} accessibilityLabel="Reels preferences">
+            <Ionicons name="options-outline" size={29} color="#fff" />
+          </TouchableOpacity>
         </View>
-
-        {!!item.caption && (
-          <Text style={styles.caption}>
-            {item.caption}
-          </Text>
-        )}
-
-        {!!item.editor_data?.location && (
-          <Text style={{ color: '#AFC8FF', fontSize: 11, marginTop: 7 }}>
-            <Ionicons name="location-outline" size={12} color="#AFC8FF" /> {item.editor_data.location}
-          </Text>
-        )}
-        {!!item.taggedProfiles?.length && (
-          <Text style={{ color: '#D6D9E0', fontSize: 11, marginTop: 6 }}>
-            Tagged: {item.taggedProfiles.map(name => '@' + name).join(', ')}
-          </Text>
-        )}
-        {!!item.editor_data?.pollQuestion && Array.isArray(item.editor_data?.pollOptions) && (
-          <View style={{ marginTop: 9, padding: 12, borderRadius: 12, backgroundColor: '#17213B' }}>
-            <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>{item.editor_data.pollQuestion}</Text>
-            {(item.editor_data.pollOptions || []).slice(0, 2).map((option, index) => {
-              const totals = pollResults[item.id] || [0, 0];
-              const total = totals[0] + totals[1];
-              const percent = total ? Math.round((totals[index] / total) * 100) : 0;
-              return (
-                <TouchableOpacity key={index} disabled={!!pollBusy[item.id]} onPress={() => handlePollVote(item, index)} style={{ marginTop: 9, minHeight: 40, borderRadius: 9, borderWidth: 1, borderColor: '#53627E', paddingHorizontal: 10, justifyContent: 'center', overflow: 'hidden' }}>
-                  <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: percent + '%', backgroundColor: 'rgba(69,116,230,0.28)' }} />
-                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700', flex: 1 }}>{option}</Text>
-                    <Text style={{ color: '#C7D5F4', fontSize: 11 }}>{total ? percent + '%' : 'Vote'}</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-            <Text style={{ color: '#AAB8D4', fontSize: 10, marginTop: 7 }}>{(pollResults[item.id] || [0, 0]).reduce((a, b) => a + b, 0)} votes · Tap an option to vote or change your vote</Text>
+        <View style={styles.rightActions}>
+          <TouchableOpacity style={styles.actionItem} onPress={() => setLikedReels(v => ({...v,[item.id]:!v[item.id]}))}>
+            <Ionicons name={liked ? 'heart' : 'heart-outline'} size={39} color={liked ? '#ff3040' : '#fff'} />
+            <Text style={styles.actionCount}>{shortCount(likeCount)}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionItem} onPress={() => {setSelectedReel(item);setCommentsVisible(true);}}>
+            <Ionicons name="chatbubble-outline" size={38} color="#fff" />
+            <Text style={styles.actionCount}>{shortCount(commentCount)}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionItem} onPress={() => Alert.alert('Repost','Repost this reel to your WorldLink feed?',[{text:'Cancel',style:'cancel'},{text:'Repost',onPress:()=>Alert.alert('Repost','Repost action will be connected to your account.') }])}>
+            <Ionicons name="repeat-outline" size={38} color="#fff" />
+            <Text style={styles.actionCount}>{shortCount(shareCount)}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionItem} onPress={() => Alert.alert('Share reel','Choose how you want to share this reel.')}>
+            <Ionicons name="paper-plane-outline" size={37} color="#fff" />
+            <Text style={styles.actionCount}>{shortCount(Number(item.share_count || 0))}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionItem} onPress={() => setSavedReels(v => ({...v,[item.id]:!v[item.id]}))}>
+            <Ionicons name={saved ? 'bookmark' : 'bookmark-outline'} size={37} color="#fff" />
+            <Text style={styles.actionCount}>{saved ? 'Saved' : shortCount(Number(item.save_count || 0))}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.actionItem} onPress={() => Alert.alert('More options','More reel options')}>
+            <Ionicons name="menu-outline" size={35} color="#fff" />
+          </TouchableOpacity>
+        </View>
+        <View style={styles.creatorOverlay}>
+          <View style={styles.creatorIdentity}>
+            <View style={styles.creatorAvatar}><Ionicons name="person" size={20} color="#fff"/></View>
+            <Text numberOfLines={1} style={styles.creatorName}>{item.author?.username ? '@'+item.author.username : item.author?.display_name || 'worldlink.member'}</Text>
+            <TouchableOpacity onPress={() => setFollowedCreators(v => ({...v,[item.user_id]:!v[item.user_id]}))} style={styles.followButton}>
+              <Text style={styles.followText}>{followed ? 'Following' : 'Follow'}</Text>
+            </TouchableOpacity>
           </View>
-        )}
-        {!!item.editor_data?.prompt && (
-          <View style={{ marginTop: 8, padding: 11, borderRadius: 11, backgroundColor: '#17213B' }}>
-            <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '800' }}>Prompt</Text>
-            <Text style={{ color: '#E7EAF0', fontSize: 12, marginTop: 4 }}>{item.editor_data.prompt}</Text>
-          </View>
-        )}
-        {!!item.editor_data?.aiLabel && (
-          <Text style={{ color: '#AFC8FF', fontSize: 10, marginTop: 7 }}>AI-labelled content</Text>
-        )}
-
-        <Text style={styles.date}>
-          {item.created_at
-            ? new Date(item.created_at).toLocaleDateString()
-            : ''}
-        </Text>
-
-        <TouchableOpacity
-          style={styles.commentsButton}
-          onPress={() => {
-            setSelectedReel(item);
-            setCommentsVisible(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel="Open reel comments"
-        >
-          <Ionicons name="chatbubble-ellipses-outline" size={19} color="#FFFFFF" />
-          <Text style={styles.commentsButtonText}>Comments</Text>
-        </TouchableOpacity>
+          {!!item.caption && <Text numberOfLines={3} style={styles.creatorCaption}>{item.caption}</Text>}
+          {!!item.editor_data?.location && <Text style={styles.creatorMeta}><Ionicons name="location-outline" size={13} color="#fff"/> {item.editor_data.location}</Text>}
+          {!!item.music_title && <Text style={styles.creatorMeta}>♫ {item.music_title}</Text>}
+        </View>
       </View>
-
-    </View>
-  );
+    );
+  };
 
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" />
-
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Reels</Text>
-
-        <TouchableOpacity
-          onPress={uploadReel}
-          disabled={uploading}
-          style={styles.createButton}
-        >
-          <Ionicons
-            name="add-circle"
-            size={25}
-            color="#fff"
-          />
-
-          <Text style={styles.createText}>
-            Create
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={styles.reelQuickCreate}>
-        <TextInput
-          style={styles.input}
-          placeholder="Add a caption..."
-          placeholderTextColor="#888"
-          value={caption}
-          onChangeText={setCaption}
-        />
-        <TouchableOpacity onPress={uploadReel} disabled={uploading} style={styles.createButton}>
-          {uploading ? <ActivityIndicator color="#fff" /> : <Ionicons name="add-circle" size={22} color="#fff" />}
-          <Text style={styles.createText}>Create Reel</Text>
-        </TouchableOpacity>
-      </View>
-
-      {loading ? (
-        <ActivityIndicator
-          size="large"
-          color="#287BFF"
-          style={{ marginTop: 40 }}
-        />
-      ) : (
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      {loading ? <ActivityIndicator size="large" color="#fff" style={{flex:1}} /> : (
         <FlatList
-          data={reels}
+          data={friendsTab ? [] : reels}
           renderItem={renderReel}
           keyExtractor={item => String(item.id)}
+          pagingEnabled
+          snapToInterval={Dimensions.get('window').height - (StatusBar.currentHeight || 0) - 72}
+          decelerationRate="fast"
+          showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.feed}
           refreshing={loading}
           onRefresh={loadReels}
-          ListEmptyComponent={
-            <Text style={styles.empty}>
-              No reels yet. Be the first to share a video!
-            </Text>
-          }
+          ListEmptyComponent={<Text style={styles.empty}>{friendsTab ? 'Friends reels will appear here when people you follow share videos.' : 'No reels yet. Be the first to share a video!'}</Text>}
         />
       )}
-
-      <CommentsSheet
-        visible={commentsVisible}
-        targetType="reel"
-        targetId={selectedReel?.id}
-        userId={userId}
-        onClose={() => setCommentsVisible(false)}
-      />
+      <View style={styles.bottomNavigation}>
+        {[
+          {name:'home-outline',label:'Home',tab:'Home'},
+          {name:'play-circle',label:'Reels',tab:'Reels'},
+          {name:'paper-plane-outline',label:'Messages',tab:'Messages'},
+          {name:'search-outline',label:'Search',tab:'Discover'},
+          {name:'person-circle-outline',label:'Profile',tab:'Profile'},
+        ].map((nav,index) => (
+          <TouchableOpacity key={nav.tab} style={styles.bottomNavItem} onPress={() => {
+            if (nav.tab === 'Reels') return;
+            if (navigation?.navigate) navigation.navigate(nav.tab);
+            else Alert.alert('Navigation', nav.label);
+          }}>
+            <Ionicons name={nav.name} size={index===1?30:29} color="#fff" />
+          </TouchableOpacity>
+        ))}
+      </View>
+      <CommentsSheet visible={commentsVisible} targetType="reel" targetId={selectedReel?.id} userId={userId} onClose={() => setCommentsVisible(false)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#080D20',
-  },
-
-  header: {
-    height: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-  },
-
-  headerTitle: {
-    color: '#fff',
-    fontSize: 23,
-    fontWeight: 'bold',
-  },
-
-  createButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#287BFF',
-    padding: 10,
-    borderRadius: 20,
-  },
-
-  createText: {
-    color: '#fff',
-    marginLeft: 5,
-    fontWeight: 'bold',
-  },
-
-  uploadBox: {
-    padding: 12,
-    backgroundColor: '#111A33',
-    margin: 10,
-    borderRadius: 12,
-  },
-
-  input: {
-    color: '#fff',
-    padding: 12,
-    backgroundColor: '#151F3D',
-    borderRadius: 8,
-    marginBottom: 10,
-  },
-
-  uploadButton: {
-    backgroundColor: '#287BFF',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    flexDirection: 'row',
-    justifyContent: 'center',
-  },
-
-  uploadText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    marginLeft: 8,
-  },
-
-  feed: {
-    paddingBottom: 30,
-  },
-
-  reelContainer: {
-    width: '100%',
-    backgroundColor: '#050914',
-    marginBottom: 15,
-  },
-
-  videoFrame: {
-    position: 'relative',
-  },
-
-  reelSoundButton: {
-    position: 'absolute',
-    right: 14,
-    bottom: 14,
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: '#0009',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 5,
-  },
-
-  video: {
-    width: '100%',
-    height: Math.max(620, Math.round(Dimensions.get('window').height * 0.90)),
-    backgroundColor: '#000',
-  },
-
-  reelInfo: {
-    padding: 14,
-  },
-
-  reelAuthorBlock: { marginBottom: 3 },
-  username: { color: '#fff', fontWeight: '800', fontSize: 16 },
-  authorHandle: { color: '#A0A0A0', fontSize: 11, marginTop: 3 },
-
-  caption: { color: '#F2F2F2', marginTop: 7, fontSize: 13, lineHeight: 19 },
-
-  date: { color: '#858585', marginTop: 7, fontSize: 10 },
-
-  commentsButton: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', marginTop: 12, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 18, backgroundColor: '#17213B', borderWidth: 1, borderColor: '#344365' },
-  commentsButtonText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-
-  empty: {
-    color: '#aaa',
-    textAlign: 'center',
-    marginTop: 50,
-    padding: 20,
-  },
+  container:{flex:1,backgroundColor:'#000'},
+  feed:{flexGrow:1},
+  reelPage:{width:'100%',height:Dimensions.get('window').height-(StatusBar.currentHeight||0)-72,backgroundColor:'#000',justifyContent:'center'},
+  videoFrame:{...StyleSheet.absoluteFillObject},
+  video:{width:'100%',height:'100%',backgroundColor:'#000'},
+  reelSoundButton:{position:'absolute',right:15,bottom:155,width:40,height:40,borderRadius:20,backgroundColor:'rgba(0,0,0,.38)',alignItems:'center',justifyContent:'center',zIndex:6},
+  topOverlay:{position:'absolute',top:8,left:0,right:0,zIndex:10,flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingHorizontal:14},
+  topIconButton:{width:42,height:46,alignItems:'center',justifyContent:'center'},
+  feedTabs:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:22},
+  feedTabText:{fontSize:20,fontWeight:'800',color:'rgba(255,255,255,.68)'},
+  feedTabActive:{color:'#fff'},
+  friendAvatars:{flexDirection:'row',alignItems:'center',marginLeft:-12},
+  friendAvatar:{width:27,height:27,borderRadius:14,borderWidth:1.5,borderColor:'#fff',backgroundColor:'#48566d',alignItems:'center',justifyContent:'center'},
+  rightActions:{position:'absolute',right:10,bottom:105,alignItems:'center',gap:19,zIndex:9},
+  actionItem:{alignItems:'center',justifyContent:'center',minWidth:48},
+  actionCount:{color:'#fff',fontSize:12,fontWeight:'700',marginTop:4,textShadowColor:'#000',textShadowRadius:4},
+  creatorOverlay:{position:'absolute',left:16,right:82,bottom:100,zIndex:8},
+  creatorIdentity:{flexDirection:'row',alignItems:'center',gap:9,marginBottom:10},
+  creatorAvatar:{width:38,height:38,borderRadius:20,backgroundColor:'#4d5b4d',alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#fff'},
+  creatorName:{color:'#fff',fontSize:14,fontWeight:'800',flexShrink:1,textShadowColor:'#000',textShadowRadius:5},
+  followButton:{borderWidth:1,borderColor:'#fff',borderRadius:7,paddingHorizontal:13,paddingVertical:6,marginLeft:3},
+  followText:{color:'#fff',fontWeight:'800',fontSize:12},
+  creatorCaption:{color:'#fff',fontSize:13,lineHeight:19,textShadowColor:'#000',textShadowRadius:5},
+  creatorMeta:{color:'#fff',fontSize:11,marginTop:6,textShadowColor:'#000',textShadowRadius:4},
+  bottomNavigation:{position:'absolute',left:0,right:0,bottom:0,height:72,backgroundColor:'#050505',flexDirection:'row',alignItems:'center',justifyContent:'space-around',paddingHorizontal:18,zIndex:20},
+  bottomNavItem:{flex:1,height:60,alignItems:'center',justifyContent:'center'},
+  empty:{color:'#fff',textAlign:'center',marginTop:100,padding:24,fontSize:14},
 });
