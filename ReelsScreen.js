@@ -68,7 +68,7 @@ function ReelVideo({ videoUrl, musicUrl, musicName, musicProvider }) {
       <VideoView
         player={player}
         style={styles.video}
-        contentFit="contain"
+        contentFit="cover"
         nativeControls
       />
       <TouchableOpacity
