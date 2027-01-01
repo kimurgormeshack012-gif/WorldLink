@@ -300,11 +300,11 @@ export default function ReelsScreen({ currentUserId }) {
           </Text>
         )}
 
-        {!!item.audio_url && (
+        {!!(item.audio_url || item.music_preview_url) && (
           <ReelAudioTrack
-            key={`reel-audio-${item.id}-${item.audio_url}`}
-            audioUrl={item.audio_url}
-            audioName={item.audio_name}
+            key={`reel-audio-${item.id}-${item.audio_url || item.music_preview_url}`}
+            audioUrl={item.audio_url || item.music_preview_url}
+            audioName={item.audio_name || item.music_title || 'Reel soundtrack'}
           />
         )}
 
