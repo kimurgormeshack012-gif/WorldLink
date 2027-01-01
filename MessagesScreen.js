@@ -1225,6 +1225,14 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                 </Text>
               </View>
             )}
+            {messageText.trim().length > 0 && (
+              <View style={{ marginHorizontal: 12, marginBottom: 8, paddingHorizontal: 14, paddingVertical: 10, maxHeight: 112, borderRadius: 15, backgroundColor: '#202638', borderWidth: 1, borderColor: '#394765' }}>
+                <Text style={{ color: '#9BA8C7', fontSize: 11, fontWeight: '700', marginBottom: 5 }}>MESSAGE PREVIEW</Text>
+                <ScrollView nestedScrollEnabled>
+                  <Text selectable style={{ color: '#FFFFFF', fontSize: 15, lineHeight: 21 }}>{messageText}</Text>
+                </ScrollView>
+              </View>
+            )}
             <View style={styles.inputContainer}>
               {uploadingMedia && <ActivityIndicator color="#3797F0" style={{ marginRight: 6 }} />}
               <TouchableOpacity style={styles.composerCamera} onPress={openAttachments} disabled={uploadingMedia}>
