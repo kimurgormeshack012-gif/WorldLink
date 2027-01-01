@@ -28,7 +28,7 @@ import CommentsSheet from './CommentsSheet';
 const BUCKET = 'reels';
 
 // The soundtrack control belongs to the reel video, so starting it also starts the reel.
-function ReelVideo({ videoUrl, musicUrl, musicName }) {
+function ReelVideo({ videoUrl, musicUrl, musicName, musicProvider }) {
   const [muted, setMuted] = useState(true);
   const player = useVideoPlayer(
     { uri: videoUrl },
@@ -373,7 +373,7 @@ export default function ReelsScreen({ currentUserId }) {
   const renderReel = ({ item }) => (
     <View style={styles.reelContainer}>
 
-      <ReelVideo videoUrl={item.video_url} musicUrl={item.audio_url || item.music_preview_url || null} musicName={item.audio_name || item.music_title || item.music_artist || 'Reel soundtrack'} />
+      <ReelVideo videoUrl={item.video_url} musicUrl={item.audio_url || item.music_preview_url || null} musicName={item.audio_name || item.music_title || item.music_artist || 'Reel soundtrack'} musicProvider={item.music_provider} />
 
       <View style={styles.reelInfo}>
         <View style={styles.reelAuthorBlock}>
