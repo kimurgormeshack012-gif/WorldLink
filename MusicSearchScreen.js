@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
-import { ActivityIndicator, Animated, FlatList, Image, Linking, PanResponder, SafeAreaView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Image, PanResponder, SafeAreaView, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { LocalizedText as Text } from './translations';
 import { Ionicons } from '@expo/vector-icons';
+import { supabase } from './supabase';
 
-const SEARCH_URL = 'https://itunes.apple.com/search';
-const TABS = ['For you', 'Trending', 'Saved', 'Original audio'];
+const TABS = ['For you', 'Trending', 'Saved', 'Artist music'];
 
 export default function MusicSearchScreen({ navigation, onSelectTrack }) {
   const [query, setQuery] = useState('');
@@ -34,15 +34,28 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
 
   const search = useCallback(async (searchTerm = query) => {
     const term = searchTerm.trim();
-    if (!term) return;
     setLoading(true); setError(''); setSearched(true);
     try {
-      const response = await fetch(SEARCH_URL + '?term=' + encodeURIComponent(term) + '&media=music&entity=song&limit=30');
-      if (!response.ok) throw new Error('Music catalogue is temporarily unavailable.');
-      const data = await response.json();
-      setTracks((data.results || []).filter(item => item.trackId && item.trackName && item.artistName));
+      let request = supabase.from('worldlink_music_tracks')
+        .select('id,source,provider,provider_track_id,title,artist_name,album_name,artwork_url,preview_url,audio_url,duration_ms')
+        .eq('status', 'active').contains('territories', ['*'])
+        .overlaps('allowed_surfaces', ['post','reel','story'])
+        .order('title', { ascending: true }).limit(60);
+      if (term) {
+        const safeTerm = term.replace(/[%_,]/g, '');
+        request = request.or('title.ilike.%' + safeTerm + '%,artist_name.ilike.%' + safeTerm + '%');
+      }
+      const { data, error: catalogueError } = await request;
+      if (catalogueError) throw catalogueError;
+      setTracks((data || []).map(track => ({
+        catalogId: track.id, trackId: track.provider_track_id || track.id,
+        trackName: track.title, artistName: track.artist_name,
+        collectionName: track.album_name, artworkUrl100: track.artwork_url,
+        previewUrl: track.preview_url || track.audio_url,
+        trackTimeMillis: track.duration_ms, provider: track.source === 'artist_submission' ? 'artist' : (track.provider || 'licensed_provider'),
+      })));
     } catch (e) {
-      setError(e.message || 'Could not search the music catalogue. Check your connection and try again.');
+      setError(e.message || 'The cleared music catalogue is unavailable. Please try again.');
       setTracks([]);
     } finally { setLoading(false); }
   }, [query]);
@@ -83,7 +96,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
                 <Text style={styles.previewText}>{playingTrack?.trackId === item.trackId ? 'Pause' : 'Preview'}</Text>
               </TouchableOpacity>
             ) : <Text style={styles.noPreview}>No preview available</Text>}
-            <TouchableOpacity onPress={() => Linking.openURL(item.trackViewUrl)}><Text style={styles.store}>View in store</Text></TouchableOpacity>
+            <Text style={styles.store}>{item.provider === 'artist' ? 'Artist-cleared' : 'Licensed'}</Text>
             {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(item)}><Text style={styles.store}>Select</Text></TouchableOpacity> : null}
           </View>
         </View>
@@ -104,7 +117,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
             <Text style={styles.heading}>Add music</Text>
             <View style={{ width: 38 }} />
           </View>
-          <Text style={styles.subheading}>Choose a song for your WorldLink story</Text>
+          <Text style={styles.subheading}>Choose cleared music for posts, Reels and Stories</Text>
         </View>
 
         <View style={styles.searchRow}>
@@ -117,8 +130,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
           {TABS.map(tab => (
             <TouchableOpacity key={tab} onPress={() => {
               setActiveTab(tab);
-              if (tab === 'Trending') { setQuery('top songs'); search('top songs'); }
-              if (tab === 'For you') { setQuery(''); search('top songs'); }
+              if (tab === 'Trending' || tab === 'For you' || tab === 'Artist music') { setQuery(''); search(''); }
             }} style={[styles.tab, activeTab === tab && styles.activeTab]}>
               <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>{tab}</Text>
             </TouchableOpacity>
@@ -129,7 +141,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
         {error ? <Text style={styles.message}>{error}</Text> : null}
         {!loading && activeTab === 'Saved' && savedTracks.length === 0 ? <Text style={styles.message}>Your saved songs will appear here.</Text> : null}
         {!loading && searched && activeTab !== 'Saved' && !error && tracks.length === 0 ? <Text style={styles.message}>No tracks found. Try another search.</Text> : null}
-        <FlatList data={visibleTracks} keyExtractor={item => String(item.trackId)} renderItem={renderTrack} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" />
+        <FlatList data={visibleTracks} keyExtractor={item => String(item.catalogId || item.trackId)} renderItem={renderTrack} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" />
         {playingTrack ? (
           <View style={styles.miniPlayer}>
             <Image source={{ uri: playingTrack.artworkUrl100 }} style={styles.miniArtwork} />
@@ -141,7 +153,7 @@ export default function MusicSearchScreen({ navigation, onSelectTrack }) {
             {onSelectTrack ? <TouchableOpacity onPress={() => onSelectTrack(playingTrack)} style={styles.miniControl}><Ionicons name="arrow-forward-circle" size={30} color="#fff" /></TouchableOpacity> : null}
           </View>
         ) : null}
-        <Text style={styles.disclaimer}>Song previews are provided by the Apple iTunes Search API. Preview availability varies; previews do not grant rights to repost or use music in videos.</Text>
+        <Text style={styles.disclaimer}>Only tracks cleared for worldwide user-generated posts, Reels and Stories appear here. Artist submissions are reviewed before they can be selected.</Text>
       </Animated.View>
     </SafeAreaView>
   );
