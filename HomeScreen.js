@@ -146,7 +146,7 @@ function FeedPostVideo({ videoUrl }) {
   );
 }
 
-export default function HomeScreen({ navigation, currentUserId: appCurrentUserId, profileAvatarUrl }) {
+export default function HomeScreen({ navigation, currentUserId: appCurrentUserId, profileAvatarUrl, initialFeedMode = 'all' }) {
   const [posts, setPosts] = useState([]);
   const [stories, setStories] = useState([]);
   const [myStory, setMyStory] = useState(null);
@@ -156,8 +156,13 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
   const [username, setUsername] = useState('Explorer');
   const [currentUserId, setCurrentUserId] = useState(null);
   const [myAvatar, setMyAvatar] = useState(null);
-  const [feedMode, setFeedMode] = useState('all');
+  const [feedMode, setFeedMode] = useState(initialFeedMode);
   const [feedModeMenuVisible, setFeedModeMenuVisible] = useState(false);
+
+  useEffect(() => {
+    setFeedMode(initialFeedMode);
+    setFeedModeMenuVisible(false);
+  }, [initialFeedMode]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
 
   const [commentModal, setCommentModal] = useState(false);
@@ -1099,36 +1104,49 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
           />
         }
       >
-        <View style={styles.instagramTopBar}>
-          <View style={styles.leftHeaderActions}>
-            <TouchableOpacity onPress={() => openScreen('Create')} accessibilityRole="button" accessibilityLabel="Create post" style={styles.instagramCreateButton}>
-              <Ionicons name="add" size={29} color="#FFFFFF" />
+        {feedMode === 'favourites' ? (
+          <View style={[styles.instagramTopBar, { justifyContent: 'flex-start', gap: 24, minHeight: 66 }]}>
+            <TouchableOpacity onPress={() => openScreen('Home')} accessibilityRole="button" accessibilityLabel="Back to home">
+              <Ionicons name="arrow-back" size={30} color="#FFFFFF" />
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => openScreen('LinkAI')} accessibilityRole="button" accessibilityLabel="Open Link AI assistant" style={styles.linkAiButton}>
-              <LinearGradient colors={['#38D6D0', '#397BFF', '#985BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.linkAiMark}>
-                <Ionicons name="git-network" size={19} color="#FFFFFF" />
-                <View style={styles.linkAiSparkle}><Ionicons name="sparkles" size={10} color="#FFFFFF" /></View>
-              </LinearGradient>
+            <Text style={[styles.instagramWordmark, { flex: 1, textAlign: 'left' }]}>Favourites</Text>
+            <TouchableOpacity onPress={loadHome} accessibilityRole="button" accessibilityLabel="Refresh favourites">
+              <Ionicons name="list" size={29} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
-          <View style={styles.brandDropdownAnchor}>
-            <TouchableOpacity style={styles.instagramBrandGroup} onPress={() => setFeedModeMenuVisible(value => !value)} accessibilityRole="button">
-              <Text style={styles.instagramWordmark}>WorldLink</Text><Ionicons name="chevron-down" size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-            {feedModeMenuVisible && <View style={styles.feedModeMenu}>
-              <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('following'); setFeedModeMenuVisible(false); }}><Ionicons name="people-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>Following</Text>{feedMode === 'following' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
-              <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('favourites'); setFeedModeMenuVisible(false); }}><Ionicons name="star-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>Favourites</Text>{feedMode === 'favourites' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
-              <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('all'); setFeedModeMenuVisible(false); }}><Ionicons name="globe-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>For you</Text>{feedMode === 'all' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
-            </View>}
+        ) : (
+          <View style={styles.instagramTopBar}>
+            <View style={styles.leftHeaderActions}>
+              <TouchableOpacity onPress={() => openScreen('Create')} accessibilityRole="button" accessibilityLabel="Create post" style={styles.instagramCreateButton}>
+                <Ionicons name="add" size={29} color="#FFFFFF" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => openScreen('LinkAI')} accessibilityRole="button" accessibilityLabel="Open Link AI assistant" style={styles.linkAiButton}>
+                <LinearGradient colors={['#38D6D0', '#397BFF', '#985BFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.linkAiMark}>
+                  <Ionicons name="git-network" size={19} color="#FFFFFF" />
+                  <View style={styles.linkAiSparkle}><Ionicons name="sparkles" size={10} color="#FFFFFF" /></View>
+                </LinearGradient>
+              </TouchableOpacity>
+            </View>
+            <View style={styles.brandDropdownAnchor}>
+              <TouchableOpacity style={styles.instagramBrandGroup} onPress={() => setFeedModeMenuVisible(value => !value)} accessibilityRole="button">
+                <Text style={styles.instagramWordmark}>WorldLink</Text><Ionicons name="chevron-down" size={20} color="#FFFFFF" />
+              </TouchableOpacity>
+              {feedModeMenuVisible && <View style={styles.feedModeMenu}>
+                <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('following'); setFeedModeMenuVisible(false); }}><Ionicons name="people-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>Following</Text>{feedMode === 'following' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
+                <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('favourites'); setFeedModeMenuVisible(false); }}><Ionicons name="star-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>Favourites</Text>{feedMode === 'favourites' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
+                <TouchableOpacity style={styles.feedModeOption} onPress={() => { setFeedMode('all'); setFeedModeMenuVisible(false); }}><Ionicons name="globe-outline" size={23} color="#FFFFFF" /><Text style={styles.feedModeOptionText}>For you</Text>{feedMode === 'all' && <Ionicons name="checkmark" size={18} color="#9B7CFF" />}</TouchableOpacity>
+              </View>}
+            </View>
+            <View style={styles.instagramTopActions}>
+              <TouchableOpacity onPress={() => openScreen('Notifications')} accessibilityLabel="Notifications" style={styles.notificationBellButton}>
+                <Ionicons name="heart-outline" size={27} color="#FFFFFF" />
+                {unreadNotifications > 0 && <View style={styles.notificationRedDot} />}
+              </TouchableOpacity>
+            </View>
           </View>
-          <View style={styles.instagramTopActions}>
-            <TouchableOpacity onPress={() => openScreen('Notifications')} accessibilityLabel="Notifications" style={styles.notificationBellButton}>
-              <Ionicons name="heart-outline" size={27} color="#FFFFFF" />
-              {unreadNotifications > 0 && <View style={styles.notificationRedDot} />}
-            </TouchableOpacity>
-          </View>
-        </View>
+        )}
 
+        {feedMode !== 'favourites' && <>
         {/* INSTAGRAM-STYLE HORIZONTAL STORIES */}
         <View style={styles.storiesSection}>
           {storiesLoading ? (
@@ -1164,9 +1182,10 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
             </ScrollView>
           )}
         </View>
+        </>}
 
         <View style={styles.feedSection}>
-          <View style={styles.feedHeading}>
+          {feedMode !== 'favourites' && <View style={styles.feedHeading}>
             <View>
               <Text style={styles.sectionTitle}>
                 Community Feed
@@ -1183,7 +1202,7 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
                 color={COLORS.purple}
               />
             </TouchableOpacity>
-          </View>
+          </View>}
 
           {loading ? (
             <ActivityIndicator
@@ -1199,17 +1218,17 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
                 color={COLORS.purple}
               />
               <Text style={styles.emptyTitle}>
-                Your community starts here
+                {feedMode === 'favourites' ? 'No favourite posts yet' : 'Your community starts here'}
               </Text>
               <Text style={styles.emptyDescription}>
-                Share something and let other members see it in their feeds.
+                {feedMode === 'favourites' ? 'Save posts with the bookmark icon and they will appear here.' : 'Share something and let other members see it in their feeds.'}
               </Text>
               <TouchableOpacity
                 style={styles.emptyButton}
-                onPress={() => openScreen('Create')}
+                onPress={() => openScreen(feedMode === 'favourites' ? 'Home' : 'Create')}
               >
                 <Text style={styles.emptyButtonText}>
-                  Create your first post
+                  {feedMode === 'favourites' ? 'Explore the home feed' : 'Create your first post'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -1218,7 +1237,7 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
           )}
         </View>
 
-        <View style={styles.footer}>
+        {feedMode !== 'favourites' && <View style={styles.footer}>
           <LinearGradient
             colors={['#FF6688', '#8956FF', '#21BFC9']}
             style={styles.footerLine}
@@ -1227,7 +1246,7 @@ export default function HomeScreen({ navigation, currentUserId: appCurrentUserId
           <Text style={styles.footerText}>
             Bringing your world together.
           </Text>
-        </View>
+        </View>}
       </ScrollView>
 
       <CommentsSheet
