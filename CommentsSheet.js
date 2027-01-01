@@ -21,6 +21,7 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
   const [comments, setComments] = useState([]);
   const [reactions, setReactions] = useState([]);
   const [profiles, setProfiles] = useState({});
+  const [currentProfile, setCurrentProfile] = useState(null);
   const [body, setBody] = useState('');
   const [replyTarget, setReplyTarget] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -41,14 +42,16 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
       if (error) throw error;
       const rows = data || [];
       setComments(rows);
-      const ids = [...new Set(rows.map(row => row.user_id).filter(Boolean))];
+      const ids = [...new Set([...rows.map(row => row.user_id), userId].filter(Boolean))];
       if (ids.length) {
         const { data: people, error: peopleError } = await supabase
           .from('profiles').select('id,display_name,username,avatar_url').in('id', ids);
         if (peopleError) throw peopleError;
         setProfiles(Object.fromEntries((people || []).map(person => [person.id, person])));
+        setCurrentProfile((people || []).find(person => person.id === userId) || null);
       } else {
         setProfiles({});
+        setCurrentProfile(null);
       }
       const commentIds = rows.map(row => row.id);
       if (commentIds.length) {
@@ -67,7 +70,7 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
     } finally {
       setLoading(false);
     }
-  }, [visible, targetId, table, isReel, reactionKey]);
+  }, [visible, targetId, table, isReel, reactionKey, userId]);
 
   useEffect(() => { loadComments(); }, [loadComments]);
 
@@ -178,7 +181,7 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
   const topLevel = comments.filter(comment => !comment.reply_to_comment_id);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.sheet}>
           <View style={styles.dragHandle} />
@@ -215,9 +218,9 @@ export default function CommentsSheet({ visible, targetType, targetId, userId, o
               ))}
             </View>
             <View style={styles.composer}>
-              <View style={styles.currentAvatar}>
-                <Ionicons name="person" size={18} color="#FFFFFF" />
-              </View>
+              {currentProfile?.avatar_url
+                ? <Image source={{ uri: currentProfile.avatar_url }} style={styles.currentAvatarImage} />
+                : <View style={styles.currentAvatar}><Ionicons name="person" size={18} color="#FFFFFF" /></View>}
               <View style={styles.inputWrap}>
                 <TextInput
                   style={styles.input}
@@ -289,6 +292,7 @@ const styles = StyleSheet.create({
   quickEmoji: { fontSize: 29 },
   composer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 2 },
   currentAvatar: { width: 43, height: 43, borderRadius: 22, backgroundColor: '#765A35', alignItems: 'center', justifyContent: 'center' },
+  currentAvatarImage: { width: 43, height: 43, borderRadius: 22, backgroundColor: '#30343A' },
   inputWrap: { flex: 1, minHeight: 54, borderRadius: 29, borderWidth: 1.5, borderColor: '#3B4046', flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 9, backgroundColor: '#181B1E' },
   input: { flex: 1, minHeight: 48, maxHeight: 88, color: '#FFFFFF', fontSize: 16, paddingVertical: 9, textAlignVertical: 'center' },
   stickerButton: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
