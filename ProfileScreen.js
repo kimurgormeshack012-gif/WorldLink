@@ -964,52 +964,89 @@ export default function ProfileScreen({
       />
       <ProfileMenu />
 
-      {/* ACCOUNT SWITCHER */}
-
+      {/* WORLDLINK ACCOUNT SWITCHER */}
       <Modal
         visible={accountMenuVisible}
         transparent
-        animationType="fade"
+        animationType="slide"
+        statusBarTranslucent
         onRequestClose={() => setAccountMenuVisible(false)}
       >
-        <TouchableOpacity
-          style={styles.accountOverlay}
-          activeOpacity={1}
-          onPress={() => setAccountMenuVisible(false)}
-        >
-          <View style={styles.accountCard}>
-            <Text style={styles.accountTitle}>
-              Account
-            </Text>
+        <View style={styles.accountOverlay}>
+          <TouchableOpacity
+            style={styles.accountBackdrop}
+            activeOpacity={1}
+            onPress={() => setAccountMenuVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close account switcher"
+          />
+          <View style={styles.accountSheet}>
+            <View style={styles.accountHandle} />
+            <View style={styles.accountList}>
+              <TouchableOpacity
+                style={styles.accountRow}
+                activeOpacity={0.8}
+                onPress={() => setAccountMenuVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Current WorldLink account"
+              >
+                {profile?.avatar_url ? (
+                  <Image source={{ uri: profile.avatar_url }} style={styles.accountAvatar} />
+                ) : (
+                  <View style={styles.accountAvatarPlaceholder}>
+                    <Ionicons name="person" size={25} color={C.muted} />
+                  </View>
+                )}
+                <View style={styles.accountRowText}>
+                  <Text style={styles.accountName}>
+                    {profile?.display_name || profile?.username || 'Your WorldLink account'}
+                  </Text>
+                  {!!profile?.username && (
+                    <Text style={styles.accountHandleText}>@{profile.username}</Text>
+                  )}
+                </View>
+                <View style={styles.accountSelected}>
+                  <Ionicons name="checkmark" size={19} color="#06111F" />
+                </View>
+              </TouchableOpacity>
 
-            <Text style={styles.accountUsername}>
-              @{profile?.username || 'username'}
-            </Text>
+              <TouchableOpacity
+                style={styles.accountRow}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setAccountMenuVisible(false);
+                  onSwitchAccount?.();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Add or switch WorldLink account"
+              >
+                <View style={styles.accountAddIcon}>
+                  <Ionicons name="add" size={31} color={C.white} />
+                </View>
+                <View style={styles.accountRowText}>
+                  <Text style={styles.accountName}>Add or switch WorldLink account</Text>
+                  <Text style={styles.accountHandleText}>Use another account</Text>
+                </View>
+              </TouchableOpacity>
+            </View>
 
-            <Text style={styles.accountDescription}>
-              You are viewing your current WorldLink account. To use a different account, switch here and sign in with its login details.
-            </Text>
-
+            <Text style={styles.accountSectionLabel}>WORLDLINK SETTINGS</Text>
             <TouchableOpacity
-              style={[styles.cancelButton, { backgroundColor: C.blue, marginBottom: 10 }]}
+              style={styles.accountSettingsButton}
+              activeOpacity={0.8}
               onPress={() => {
                 setAccountMenuVisible(false);
-                onSwitchAccount?.();
+                navigation?.navigate('Menu');
               }}
               accessibilityRole="button"
-              accessibilityLabel="Switch or add another WorldLink account"
+              accessibilityLabel="Open WorldLink account settings"
             >
-              <Text style={styles.cancelText}>Switch / Add Account</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={() => setAccountMenuVisible(false)}
-            >
-              <Text style={styles.cancelText}>Close</Text>
+              <Ionicons name="settings-outline" size={21} color={C.white} />
+              <Text style={styles.accountSettingsText}>Account settings</Text>
+              <Ionicons name="chevron-forward" size={18} color={C.muted} />
             </TouchableOpacity>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
     </View>
   );
@@ -1501,34 +1538,126 @@ const styles = StyleSheet.create({
 
   accountOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.65)',
-    justifyContent: 'center',
-    padding: 25,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.58)',
   },
 
-  accountCard: {
-    backgroundColor: C.card,
-    padding: 22,
-    borderRadius: 18,
+  accountBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+  },
+
+  accountSheet: {
+    backgroundColor: '#242526',
+    borderTopLeftRadius: 27,
+    borderTopRightRadius: 27,
+    paddingTop: 12,
+    paddingHorizontal: 18,
+    paddingBottom: 28,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: '#3A3B3C',
   },
 
-  accountTitle: {
+  accountHandle: {
+    width: 42,
+    height: 5,
+    borderRadius: 4,
+    backgroundColor: '#68696B',
+    alignSelf: 'center',
+    marginBottom: 22,
+  },
+
+  accountList: {
+    borderWidth: 1,
+    borderColor: '#454648',
+    borderRadius: 22,
+    overflow: 'hidden',
+  },
+
+  accountRow: {
+    minHeight: 78,
+    paddingHorizontal: 15,
+    paddingVertical: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: '#414244',
+    gap: 13,
+  },
+
+  accountAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: C.surface,
+  },
+
+  accountAvatarPlaceholder: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#111214',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  accountRowText: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+
+  accountName: {
+    color: '#F5F5F5',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+
+  accountHandleText: {
+    color: '#AEB0B3',
+    fontSize: 13,
+    marginTop: 4,
+  },
+
+  accountSelected: {
+    width: 29,
+    height: 29,
+    borderRadius: 15,
+    backgroundColor: '#168BF2',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  accountAddIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#111214',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  accountSectionLabel: {
+    color: '#AEB0B3',
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 22,
+    marginBottom: 12,
+  },
+
+  accountSettingsButton: {
+    minHeight: 58,
+    borderWidth: 1,
+    borderColor: '#454648',
+    borderRadius: 18,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+
+  accountSettingsText: {
+    flex: 1,
     color: C.white,
-    fontSize: 20,
-    fontWeight: '900',
-  },
-
-  accountUsername: {
-    color: C.blue,
-    fontWeight: '900',
-    marginTop: 15,
-  },
-
-  accountDescription: {
-    color: C.muted,
-    marginTop: 10,
-    lineHeight: 20,
+    fontSize: 14,
+    fontWeight: '800',
   },
 });
