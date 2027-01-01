@@ -121,6 +121,12 @@ export default function CreateScreen({
   const [draftLoading, setDraftLoading] = useState(false);
   const [storyOptions, setStoryOptions] = useState([]);
   const [selectedStoryIds, setSelectedStoryIds] = useState([]);
+  const [reelDetailsVisible, setReelDetailsVisible] = useState(false);
+  const [reelAiLabel, setReelAiLabel] = useState(false);
+  const [reelTagInputVisible, setReelTagInputVisible] = useState(false);
+  const [reelTaggedPeople, setReelTaggedPeople] = useState('');
+  const [reelPollQuestion, setReelPollQuestion] = useState('');
+  const [reelPromptText, setReelPromptText] = useState('');
 
 
   const audioPlayer = useAudioPlayer(null);
@@ -1045,14 +1051,83 @@ export default function CreateScreen({
     );
   }
 
-  // Full-screen vertical Reel editor, shown immediately after a video is selected.
+  // Reel editing and Instagram-style publishing details remain in one flow.
   if (type === 'Reel' && media && mediaType === 'video' && !uploading) {
+    if (reelDetailsVisible) {
+      return (
+        <View style={{ flex: 1, backgroundColor: '#090B0F' }}>
+          <StatusBar barStyle="light-content" backgroundColor="#090B0F" />
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 22 }}>
+            <View style={{ height: 58, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 17, borderBottomWidth: 1, borderBottomColor: '#202329' }}>
+              <TouchableOpacity onPress={() => setReelDetailsVisible(false)} style={{ width: 42 }}>
+                <Ionicons name="arrow-back" size={26} color="#FFFFFF" />
+              </TouchableOpacity>
+              <Text style={{ color: '#FFFFFF', fontSize: 20, fontWeight: '900' }}>New reel</Text>
+            </View>
+            <View style={{ alignItems: 'center', paddingVertical: 18, backgroundColor: '#090B0F' }}>
+              <View style={{ width: 190, height: 330, borderRadius: 19, overflow: 'hidden', backgroundColor: '#17191D' }}>
+                <ReelEditorPreview uri={media} audioUri={audio?.uri || null} musicPreviewUri={selectedMusic?.previewUrl || null} textOverlay={storyTextOverlay} sticker={storySticker} />
+                <TouchableOpacity onPress={() => setReelDetailsVisible(false)} style={{ position: 'absolute', bottom: 9, left: 12, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.68)', paddingHorizontal: 16, paddingVertical: 9, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <Ionicons name="pencil" size={15} color="#FFFFFF" />
+                  <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>Edit cover</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            <View style={{ borderTopWidth: 1, borderTopColor: '#202329', paddingHorizontal: 17, paddingTop: 17 }}>
+              <TextInput value={caption} onChangeText={setCaption} placeholder="Write a caption and add hashtags..." placeholderTextColor="#92969F" multiline maxLength={MAX_CAPTION_LENGTH} style={{ color: '#FFFFFF', fontSize: 15, minHeight: 72, textAlignVertical: 'top' }} />
+              <View style={{ flexDirection: 'row', gap: 9, marginTop: 10, marginBottom: 15 }}>
+                <TouchableOpacity onPress={() => setCaption(value => value + (value.endsWith(' ') || !value ? '' : ' ') + '#')} style={{ backgroundColor: '#20242C', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <Ionicons name="pricetag-outline" size={17} color="#FFFFFF" /><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Hashtags</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setReelPollQuestion(value => value ? '' : ' ') } style={{ backgroundColor: '#20242C', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <Ionicons name="list-outline" size={17} color="#FFFFFF" /><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Poll</Text>
+                </TouchableOpacity>
+                <TouchableOpacity onPress={() => setReelPromptText(value => value ? '' : ' ') } style={{ backgroundColor: '#20242C', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                  <Ionicons name="chatbubble-ellipses-outline" size={17} color="#FFFFFF" /><Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Prompt</Text>
+                </TouchableOpacity>
+              </View>
+              {!!reelPollQuestion && <TextInput value={reelPollQuestion.trim() ? reelPollQuestion : ''} onChangeText={setReelPollQuestion} placeholder="Ask a poll question" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 10 }} />}
+              {!!reelPromptText && <TextInput value={reelPromptText.trim() ? reelPromptText : ''} onChangeText={setReelPromptText} placeholder="Write a prompt for viewers" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 10 }} />}
+              <TouchableOpacity onPress={() => setReelTagInputVisible(value => !value)} style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
+                <Ionicons name="person-add-outline" size={25} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700', flex: 1 }}>Tag people</Text>
+                <Ionicons name="chevron-forward" size={21} color="#9A9EA7" />
+              </TouchableOpacity>
+              {reelTagInputVisible && <TextInput value={reelTaggedPeople} onChangeText={setReelTaggedPeople} placeholder="Enter WorldLink usernames, separated by commas" placeholderTextColor="#92969F" style={{ color: '#FFFFFF', backgroundColor: '#171A20', borderRadius: 11, padding: 13, marginBottom: 8 }} />}
+              <View style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 13 }}>
+                <Ionicons name="location-outline" size={25} color="#FFFFFF" />
+                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>Add location</Text>
+                <TextInput value={location} onChangeText={setLocation} placeholder="Add a location" placeholderTextColor="#92969F" style={{ flex: 1, color: '#FFFFFF', textAlign: 'right' }} />
+              </View>
+              <View style={{ borderTopWidth: 1, borderTopColor: '#202329', marginTop: 9, paddingTop: 15, paddingBottom: 15 }}>
+                <TouchableOpacity onPress={() => setReelAiLabel(value => !value)} style={{ flexDirection: 'row', alignItems: 'center', gap: 13 }}>
+                  <Ionicons name="sparkles-outline" size={25} color="#FFFFFF" />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '800' }}>Add AI label</Text>
+                    <Text style={{ color: '#A9ADB5', fontSize: 12, lineHeight: 17, marginTop: 5 }}>Label realistic AI-generated or AI-altered media when applicable.</Text>
+                  </View>
+                  <Ionicons name={reelAiLabel ? 'toggle' : 'toggle-outline'} size={38} color={reelAiLabel ? '#287BFF' : '#A9ADB5'} />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </ScrollView>
+          <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 15, backgroundColor: '#090B0F', borderTopWidth: 1, borderTopColor: '#202329' }}>
+            <TouchableOpacity onPress={saveDraft} disabled={uploading} style={{ flex: 1, minHeight: 54, borderRadius: 15, backgroundColor: '#292D34', alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>{uploading ? 'Saving…' : 'Save Draft'}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handlePublish} disabled={uploading} style={{ flex: 1, minHeight: 54, borderRadius: 15, backgroundColor: '#514BFA', alignItems: 'center', justifyContent: 'center' }}>
+              {uploading ? <ActivityIndicator color="#FFFFFF" /> : <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '900' }}>Share</Text>}
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
     return (
       <View style={{ flex: 1, backgroundColor: '#000000' }}>
         <StatusBar barStyle="light-content" backgroundColor="#000000" />
         <View style={{ flex: 1, overflow: 'hidden' }}>
           <ReelEditorPreview uri={media} audioUri={audio?.uri || null} musicPreviewUri={selectedMusic?.previewUrl || null} textOverlay={storyTextOverlay} sticker={storySticker} />
-          <TouchableOpacity onPress={() => { setMedia(null); setMediaType(null); clearAudio(); setSelectedMusic(null); }} style={{ position: 'absolute', top: 12, left: 15, width: 46, height: 46, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' }}>
+          <TouchableOpacity onPress={() => { setMedia(null); setMediaType(null); clearAudio(); setSelectedMusic(null); setReelDetailsVisible(false); }} style={{ position: 'absolute', top: 12, left: 15, width: 46, height: 46, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="close" size={29} color="#FFFFFF" />
           </TouchableOpacity>
           <View style={{ position: 'absolute', right: 12, top: 75, gap: 13 }}>
@@ -1077,7 +1152,7 @@ export default function CreateScreen({
           {!!selectedMusic && <Text style={{ color:'#B9C7E8',fontSize:11,marginBottom:9 }} numberOfLines={1}>Selected: {selectedMusic.trackName} · {selectedMusic.artistName} (catalogue preview)</Text>}
           <View style={{ flexDirection:'row',alignItems:'center',justifyContent:'space-between' }}>
             <TouchableOpacity onPress={saveDraft} disabled={uploading} style={{ backgroundColor:'#202124',borderRadius:26,paddingHorizontal:17,paddingVertical:14,flexDirection:'row',alignItems:'center',gap:8 }}><Ionicons name="bookmark-outline" size={18} color="#FFFFFF" /><Text style={{ color:'#FFFFFF',fontWeight:'800' }}>Draft</Text></TouchableOpacity>
-            <TouchableOpacity onPress={handlePublish} disabled={uploading} style={{ backgroundColor:'#514BFA',borderRadius:28,paddingHorizontal:26,paddingVertical:15,flexDirection:'row',alignItems:'center',gap:8 }}><Text style={{ color:'#FFFFFF',fontWeight:'900' }}>{uploading ? 'Posting…' : 'Next'}</Text><Ionicons name="arrow-forward" size={20} color="#FFFFFF" /></TouchableOpacity>
+            <TouchableOpacity onPress={() => setReelDetailsVisible(true)} disabled={uploading} style={{ backgroundColor:'#514BFA',borderRadius:28,paddingHorizontal:26,paddingVertical:15,flexDirection:'row',alignItems:'center',gap:8 }}><Text style={{ color:'#FFFFFF',fontWeight:'900' }}>Next</Text><Ionicons name="arrow-forward" size={20} color="#FFFFFF" /></TouchableOpacity>
           </View>
         </View>
       </View>
