@@ -772,7 +772,6 @@ export default function MessagesScreen({ currentUserId, navigation }) {
       setCallChannelReady(false);
       callChannelRef.current = null;
       supabase.removeChannel(channel);
-      setIncomingCall(null);
     };
   }, [currentUserId, selectedConversation?.id]);
 
@@ -1618,9 +1617,9 @@ export default function MessagesScreen({ currentUserId, navigation }) {
                       <Ionicons name="close" size={24} color="#fff" />
                       <Text style={styles.callModalButtonText}>Decline</Text>
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.callAcceptButton} onPress={acceptIncomingCall}>
+                    <TouchableOpacity style={[styles.callAcceptButton, !callChannelReady && { opacity: 0.55 }]} onPress={acceptIncomingCall} disabled={!callChannelReady}>
                       <Ionicons name="call" size={24} color="#fff" />
-                      <Text style={styles.callModalButtonText}>Accept</Text>
+                      <Text style={styles.callModalButtonText}>{callChannelReady ? 'Accept' : 'Connecting…'}</Text>
                     </TouchableOpacity>
                   </>
                 ) : (
