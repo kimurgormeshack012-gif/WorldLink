@@ -19,7 +19,8 @@ class MainActivity : ReactActivity() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
       setShowWhenLocked(true)
       setTurnScreenOn(true)
-    }\n    super.onCreate(null)
+    }
+    super.onCreate(null)
   }
 
   /**
