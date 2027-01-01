@@ -729,7 +729,8 @@ export default function CreateScreen({
         music_start_ms: selectedMusic || audioData ? 0 : null,
         music_duration_ms: selectedMusic?.trackTimeMillis || null,
         music_attribution: selectedMusic ? 'Catalogue preview only; use licensed audio for publication' : (audioData ? 'User-selected audio' : null),
-        editor_data: { version: 1, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null },
+        location: location.trim() || null,
+        editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, taggedPeople: reelTaggedPeople.split(',').map(value => value.trim().replace(/^@/, '')).filter(Boolean), pollQuestion: reelPollQuestion.trim() || null, prompt: reelPromptText.trim() || null, aiLabel: reelAiLabel },
       });
 
     if (error) throw error;
