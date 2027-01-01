@@ -22,6 +22,7 @@ import {
 import { translate, setTranslationLanguage, LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { supabase } from './supabase';
 import * as SecureStore from 'expo-secure-store';
@@ -61,12 +62,12 @@ const C = {
 };
 
 const NAV_ITEMS = [
-  { name: 'Home', labelKey: 'home', icon: 'home-outline', activeIcon: 'home-outline' },
-  { name: 'Discover', labelKey: 'discover', icon: 'search-outline', activeIcon: 'search' },
-  { name: 'Favourites', labelKey: 'favourites', icon: 'star-outline', activeIcon: 'star' },
-  { name: 'Reels', labelKey: 'reels', icon: 'play-outline', activeIcon: 'play' },
-  { name: 'Profile', labelKey: 'profile', icon: 'person-circle-outline', activeIcon: 'person-circle' },
-  { name: 'Messages', labelKey: 'messages', icon: 'paper-plane-outline', activeIcon: 'paper-plane' },
+  { name: 'Home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { name: 'Discover', label: 'Search', icon: 'search-outline', activeIcon: 'search' },
+  { name: 'Favourites', label: 'Favourites', icon: 'star-outline', activeIcon: 'star' },
+  { name: 'Reels', label: 'Reels', icon: 'play-outline', activeIcon: 'play' },
+  { name: 'Messages', label: 'Messages', icon: 'paper-plane-outline', activeIcon: 'paper-plane' },
+  { name: 'Profile', label: 'Profile', icon: 'person-outline', activeIcon: 'person' },
 ];
 
 export default function App() {
@@ -1014,41 +1015,93 @@ export default function App() {
   // ----------------------------------
 
   const BottomNavigation = () => (
-    <View style={styles.bottomNav}>
-      {NAV_ITEMS.map((item) => {
-        const active = tab === item.name;
+    <View style={styles.bottomNavShell}>
+      <LinearGradient
+        colors={['#087BFF', '#713BFF', '#C000F5']}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+        style={styles.bottomNavGradientFrame}
+      >
+        <View style={styles.bottomNav}>
+          {NAV_ITEMS.map((item) => {
+            const active = tab === item.name;
+            const isFavourite = item.name === 'Favourites';
+            const isMessages = item.name === 'Messages';
+            const isReels = item.name === 'Reels';
 
-        return (
-          <TouchableOpacity
-            key={item.name}
-            style={[styles.navItem, active && styles.navItemActive]}
-            onPress={() => navigate(item.name)}
-          >
-            {item.name === 'Favourites' ? (
-              <NativeText style={{ fontSize: 38, lineHeight: 42, fontWeight: '900', fontStyle: 'italic', color: active ? '#8B4DFF' : '#FFFFFF', letterSpacing: -5 }}>V</NativeText>
-            ) : item.name === 'Reels' ? (
-              <View style={[styles.reelsNavSquare, active && styles.reelsNavSquareActive]}>
-                <Ionicons name="play" size={17} color="#FFFFFF" />
-              </View>
-            ) : item.name === 'Home' ? (
-              <Ionicons name="home" size={34} color="#FFFFFF" />
-            ) : item.name === 'Profile' ? (
-              <View style={styles.bottomProfileAvatarWrap}>
-                {profileAvatarUrl ? (
-                  <Image key={profileAvatarUrl} source={{ uri: profileAvatarUrl }} style={[{ width: 29, height: 29, borderRadius: 15, borderWidth: active ? 2 : 1, borderColor: active ? '#65A5FF' : '#FFFFFF' }, active && styles.bottomProfileAvatarActive]} />
+            return (
+              <TouchableOpacity
+                key={item.name}
+                style={[styles.navItem, isFavourite && styles.favouriteNavItem]}
+                onPress={() => navigate(item.name)}
+                activeOpacity={0.78}
+                accessibilityRole="button"
+                accessibilityLabel={item.label}
+                accessibilityState={{ selected: active }}
+              >
+                {isFavourite ? (
+                  <View style={[styles.favouriteNavGlow, active && styles.favouriteNavGlowActive]}>
+                    <LinearGradient
+                      colors={active ? ['#C000F5', '#563BFF', '#079BFF'] : ['#242038', '#141A31']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 1 }}
+                      style={styles.favouriteNavFace}
+                    >
+                      <NativeText style={styles.favouriteV}>V</NativeText>
+                    </LinearGradient>
+                  </View>
+                ) : item.name === 'Home' && active ? (
+                  <LinearGradient
+                    colors={['#C000F5', '#563BFF', '#079BFF']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.homeNavActiveFace}
+                  >
+                    <Ionicons name="home" size={25} color="#FFFFFF" />
+                  </LinearGradient>
+                ) : isReels ? (
+                  <View style={[styles.reelsNavSquare, active && styles.navIconActive]}>
+                    <Ionicons name="play" size={17} color={active ? '#FFFFFF' : '#FFFFFF'} />
+                  </View>
+                ) : item.name === 'Profile' ? (
+                  <View style={styles.bottomProfileAvatarWrap}>
+                    {profileAvatarUrl ? (
+                      <Image
+                        key={profileAvatarUrl}
+                        source={{ uri: profileAvatarUrl }}
+                        style={[styles.bottomProfileAvatar, active && styles.bottomProfileAvatarActive]}
+                      />
+                    ) : (
+                      <View style={[styles.bottomProfileAvatarFallback, active && styles.bottomProfileAvatarActive]}>
+                        <Ionicons name="person" size={22} color="#FFFFFF" />
+                      </View>
+                    )}
+                  </View>
                 ) : (
-                  <View style={[{ width: 29, height: 29, borderRadius: 15, borderWidth: active ? 2 : 1, borderColor: active ? '#65A5FF' : '#FFFFFF', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, active && styles.bottomProfileAvatarActive]}>
-                    <Ionicons name="person" size={21} color={active ? '#65A5FF' : C.white} />
+                  <View style={styles.navIconWrap}>
+                    <Ionicons
+                      name={active ? item.activeIcon : item.icon}
+                      size={29}
+                      color={active ? '#FFFFFF' : '#F7F7FC'}
+                    />
+                    {isMessages && <View style={styles.messageNavDot} />}
                   </View>
                 )}
-              </View>
-            ) : (
-              <Ionicons name={active ? item.activeIcon : item.icon} size={27} color={active ? '#65A5FF' : C.white} />
-            )}
-          </TouchableOpacity>
-        );
-      })}
 
+                <NativeText style={[styles.navLabel, active && styles.navLabelActive, isFavourite && styles.favouriteNavLabel]}>
+                  {item.label}
+                </NativeText>
+                {active && <LinearGradient
+                  colors={['#08B9FF', '#713BFF', '#C000F5']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={[styles.navActiveUnderline, isFavourite && styles.favouriteActiveUnderline]}
+                />}
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </LinearGradient>
     </View>
   );
 
@@ -1862,53 +1915,188 @@ const styles = StyleSheet.create({
     paddingTop: 0,
   },
 
-  bottomNav: {
-    width: '92%',
-    height: 74,
+  bottomNavShell: {
+    width: '100%',
     alignSelf: 'center',
-    marginTop: 8,
-    marginBottom: 12,
-    paddingHorizontal: 10,
-    backgroundColor: '#111827',
-    borderWidth: 1,
-    borderColor: '#35415A',
-    borderRadius: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 7 },
-    shadowOpacity: 0.38,
-    shadowRadius: 14,
-    elevation: 16,
+    paddingHorizontal: 0,
+    paddingTop: 8,
+    paddingBottom: 7,
+    backgroundColor: '#05050A',
+    zIndex: 30,
+    elevation: 22,
   },
-
+  bottomNavGradientFrame: {
+    width: '100%',
+    minHeight: 104,
+    paddingTop: 1.5,
+    paddingHorizontal: 1,
+    borderTopLeftRadius: 31,
+    borderTopRightRadius: 31,
+    shadowColor: '#713BFF',
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 15,
+    elevation: 18,
+  },
+  bottomNav: {
+    width: '100%',
+    minHeight: 102,
+    paddingTop: 11,
+    paddingBottom: 7,
+    paddingHorizontal: 3,
+    backgroundColor: '#05050A',
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+  },
   navItem: {
     flex: 1,
-    height: 50,
-    marginHorizontal: 3,
-    borderRadius: 26,
+    minWidth: 0,
+    height: 78,
+    marginHorizontal: 0,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    paddingBottom: 5,
+    position: 'relative',
+  },
+  navIconWrap: {
+    width: 42,
+    height: 37,
     alignItems: 'center',
     justifyContent: 'center',
+    position: 'relative',
   },
-
-  navItemActive: {
-    backgroundColor: '#292D35',
+  navIconActive: {
+    shadowColor: '#7B45FF',
+    shadowOpacity: 0.8,
+    shadowRadius: 10,
+    elevation: 8,
   },
-
+  homeNavActiveFace: {
+    width: 39,
+    height: 39,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: -2,
+  },
+  favouriteNavItem: {
+    justifyContent: 'flex-end',
+    paddingBottom: 5,
+    zIndex: 3,
+  },
+  favouriteNavGlow: {
+    width: 65,
+    height: 65,
+    borderRadius: 23,
+    padding: 1.5,
+    marginBottom: 0,
+    backgroundColor: '#343047',
+    shadowColor: '#8A36FF',
+    shadowOpacity: 0.45,
+    shadowRadius: 10,
+    elevation: 12,
+  },
+  favouriteNavGlowActive: {
+    shadowColor: '#8A36FF',
+    shadowOpacity: 0.95,
+    shadowRadius: 18,
+    elevation: 20,
+  },
+  favouriteNavFace: {
+    flex: 1,
+    borderRadius: 21.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#A47BFF',
+  },
+  favouriteV: {
+    color: '#FFFFFF',
+    fontSize: 46,
+    lineHeight: 52,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    letterSpacing: -6,
+    marginLeft: -4,
+    textShadowColor: '#C000F5',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 9,
+  },
+  navLabel: {
+    color: '#A8A8BC',
+    fontSize: 10,
+    lineHeight: 14,
+    fontWeight: '500',
+    marginTop: 5,
+    textAlign: 'center',
+  },
+  navLabelActive: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+  },
+  favouriteNavLabel: {
+    marginTop: 3,
+  },
+  navActiveUnderline: {
+    width: 34,
+    height: 3,
+    borderRadius: 3,
+    position: 'absolute',
+    bottom: -1,
+  },
+  favouriteActiveUnderline: {
+    width: 50,
+    bottom: -1,
+  },
+  messageNavDot: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: '#C000F5',
+    borderWidth: 1.5,
+    borderColor: '#05050A',
+  },
   reelsNavSquare: {
-    width: 35,
-    height: 31,
-    borderRadius: 8,
-    borderWidth: 2,
+    width: 39,
+    height: 36,
+    borderRadius: 12,
+    borderWidth: 2.2,
     borderColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'transparent',
   },
-  reelsNavSquareActive: {
+  bottomProfileAvatarWrap: {
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomProfileAvatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
     borderColor: '#FFFFFF',
-    backgroundColor: 'transparent',
+  },
+  bottomProfileAvatarFallback: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomProfileAvatarActive: {
+    borderColor: '#A45CFF',
+    borderWidth: 2.5,
   },
 
   loadingScreen: {
