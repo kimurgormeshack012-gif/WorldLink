@@ -818,7 +818,10 @@ export default function App() {
     setCreateMenuVisible(false);
     setScreen('App');
     setTab(routeParams?.returnTo || 'Home');
-    setRouteParams({});
+    // Keep an in-progress story draft when the music sheet is dismissed.
+    setRouteParams(routeParams?.returnTo === 'Create' && routeParams?.storyDraft
+      ? { storyDraft: routeParams.storyDraft, selectedMusic: routeParams.selectedMusic }
+      : {});
   };
 
   const openCreate = (type) => {
