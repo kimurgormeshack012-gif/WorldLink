@@ -1,66 +1,69 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Image, SafeAreaView, StatusBar, StyleSheet, Text as NativeText, TextInput as NativeTextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Image, SafeAreaView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { LocalizedText as Text, LocalizedTextInput as TextInput } from './translations';
 import { Ionicons } from '@expo/vector-icons';
-import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system/legacy';
-import { decode } from 'base64-arraybuffer';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { supabase } from './supabase';
-const BUCKET = 'media';
-const MAX_AUDIO_SIZE = 8 * 1024 * 1024;
+
+const COLORS = {
+  bg: '#090B0F',
+  white: '#FFFFFF',
+  muted: '#A4A7AE',
+  pill: '#23252A',
+  palette: ['#24262B', '#344B76', '#67477D', '#9B4C57', '#A66B3D', '#47745D', '#D2A94C', '#E8E5DC'],
+};
+
 function NoteAudio({ url, name }) {
- const player = useAudioPlayer(url); const status = useAudioPlayerStatus(player);
- return <TouchableOpacity style={styles.noteAudio} onPress={() => status.playing ? player.pause() : player.play()}>
-  <Ionicons name={status.playing ? 'pause-circle' : 'play-circle'} size={28} color={COLORS.blue}/>
-  <View style={{flex:1}}><Text numberOfLines={1} style={styles.noteAudioTitle}>{name || 'Audio note'}</Text><Text style={styles.noteAudioSub}>Tap to {status.playing ? 'pause' : 'play'} audio</Text></View>
-  <Ionicons name="musical-notes" size={18} color={COLORS.muted}/>
- </TouchableOpacity>;
+  const player = useAudioPlayer(url);
+  const status = useAudioPlayerStatus(player);
+  return (
+    <TouchableOpacity style={styles.noteAudio} onPress={() => status.playing ? player.pause() : player.play()}>
+      <Ionicons name={status.playing ? 'pause-circle' : 'play-circle'} size={27} color="#FFFFFF" />
+      <View style={{ flex: 1 }}>
+        <Text numberOfLines={1} style={styles.noteAudioTitle}>{name || 'Audio note'}</Text>
+        <Text style={styles.noteAudioSub}>Tap to {status.playing ? 'pause' : 'play'}</Text>
+      </View>
+      <Ionicons name="musical-notes" size={18} color="#D4D6DB" />
+    </TouchableOpacity>
+  );
 }
 
-const COLORS = { bg: '#080D20', card: '#111A33', border: '#263455', blue: '#287BFF', white: '#FFFFFF', muted: '#9BA8C7' };
-
-export default function NotesScreen({ currentUserId, navigation }) {
+export default function NotesScreen({ currentUserId, navigation, selectedMusicFromSearch }) {
   const [notes, setNotes] = useState([]);
   const [content, setContent] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [audio, setAudio] = useState(null);
-  const [birthday, setBirthday] = useState(false);
-  const [audioUploading, setAudioUploading] = useState(false);
-  const previewPlayer = useAudioPlayer(null);
-  const previewStatus = useAudioPlayerStatus(previewPlayer);
-  const chooseAudio = async () => {
-    try {
-      const result = await DocumentPicker.getDocumentAsync({type:'audio/*',copyToCacheDirectory:true,multiple:false});
-      if (result.canceled || !result.assets?.length) return;
-      const selected = result.assets[0]; let size = selected.size || 0;
-      if (!size) { const info = await FileSystem.getInfoAsync(selected.uri); size = info.size || 0; }
-      if (size > MAX_AUDIO_SIZE) { Alert.alert('Audio too large','Choose an audio file smaller than 8 MB.'); return; }
-      const mimeType = selected.mimeType || 'audio/mpeg';
-      previewPlayer.pause(); previewPlayer.replace(selected.uri);
-      setAudio({uri:selected.uri,name:selected.name,mimeType});
-    } catch(e) { Alert.alert('Audio unavailable',e.message || 'Could not select audio.'); }
-  };
-  const uploadAudio = async () => {
-    if (!audio) return null; setAudioUploading(true);
-    try {
-      const ext = (audio.name.match(/\\.([a-zA-Z0-9]+)$/) || [,'mp3'])[1].toLowerCase();
-      const path = `${currentUserId}/notes-audio/${Date.now()}.${ext}`;
-      const base64 = await FileSystem.readAsStringAsync(audio.uri,{encoding:'base64'});
-      const {data,error} = await supabase.storage.from(BUCKET).upload(path,decode(base64),{contentType:audio.mimeType,upsert:false});
-      if (error) throw error;
-      const {data:publicData} = supabase.storage.from(BUCKET).getPublicUrl(data.path);
-      if (!publicData?.publicUrl) throw new Error('Could not create audio URL.');
-      return {audio_url:publicData.publicUrl,audio_name:audio.name,audio_mime_type:audio.mimeType};
-    } finally { setAudioUploading(false); }
-  };
+  const [profile, setProfile] = useState({ username: 'Your note', avatar_url: null });
+  const [backgroundColor, setBackgroundColor] = useState('#24262B');
+  const [showColors, setShowColors] = useState(false);
+  const [audience, setAudience] = useState('followers_back');
+  const [selectedMusic, setSelectedMusic] = useState(null);
+  const musicPlayer = useAudioPlayer(null);
+  const musicStatus = useAudioPlayerStatus(musicPlayer);
+
+  useEffect(() => {
+    if (selectedMusicFromSearch?.trackId) {
+      setSelectedMusic(selectedMusicFromSearch);
+      if (selectedMusicFromSearch.previewUrl) {
+        try { musicPlayer.replace(selectedMusicFromSearch.previewUrl); musicPlayer.play(); } catch (_) {}
+      }
+    }
+  }, [selectedMusicFromSearch]);
+
+  useEffect(() => {
+    let active = true;
+    supabase.from('profiles').select('username,display_name,avatar_url').eq('id', currentUserId).maybeSingle()
+      .then(({ data }) => {
+        if (active && data) setProfile({ username: data.display_name || data.username || 'Your note', avatar_url: data.avatar_url });
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [currentUserId]);
 
   const loadNotes = useCallback(async () => {
     if (!currentUserId) { setLoading(false); return; }
     try {
       const { data, error } = await supabase.from('notes')
-        .select('id, user_id, content, created_at, expires_at, audio_url, audio_name, is_birthday')
+        .select('id,user_id,content,created_at,expires_at,audio_url,audio_name,is_birthday,background_color,audience,music_title,music_artist,music_artwork_url,music_preview_url')
         .gt('expires_at', new Date().toISOString())
         .order('created_at', { ascending: false }).limit(100);
       if (error) throw error;
@@ -68,53 +71,70 @@ export default function NotesScreen({ currentUserId, navigation }) {
       let profiles = [];
       if (userIds.length) {
         const { data: profileRows, error: profileError } = await supabase.from('profiles')
-          .select('id, display_name, username, avatar_url').in('id', userIds);
+          .select('id,display_name,username,avatar_url').in('id', userIds);
         if (profileError) throw profileError;
         profiles = profileRows || [];
       }
-      const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
+      const profileMap = new Map(profiles.map(person => [person.id, person]));
       setNotes((data || []).map(note => ({ ...note, profile: profileMap.get(note.user_id) || {} })));
     } catch (error) {
-      Alert.alert('Notes unavailable', error.message);
-    } finally {
-      setLoading(false);
-    }
+      Alert.alert('Notes unavailable', error.message || 'Could not load notes.');
+    } finally { setLoading(false); }
   }, [currentUserId]);
 
   useEffect(() => {
     loadNotes();
-    if (!currentUserId) return undefined;
-    const channel = supabase.channel(`notes-screen-${currentUserId}`)
+    const channel = supabase.channel('worldlink-notes-' + currentUserId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notes' }, loadNotes)
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [currentUserId, loadNotes]);
 
-  const saveNote = async () => {
+  const shareNote = async () => {
     const text = content.trim();
-    if ((!text && !audio && !birthday) || saving || !currentUserId) return;
-    if (text.length > 120) {
-      Alert.alert('Note too long', 'Keep your note to 120 characters or fewer.');
+    if (!text || saving || !currentUserId) return;
+    if (text.length > 60) {
+      Alert.alert('Note too long', 'Keep your note to 60 characters or fewer.');
       return;
     }
     setSaving(true);
     try {
-      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-      const audioData = await uploadAudio();
       const { error } = await supabase.from('notes').insert({
         user_id: currentUserId,
-        content: text || (birthday ? '🎂 It’s my birthday!' : '🎵 Listen to my audio note'),
-        expires_at: expiresAt, ...(audioData || {}), is_birthday: birthday,
+        content: text,
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        background_color: backgroundColor,
+        audience,
+        music_provider: selectedMusic?.provider || null,
+        music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
+        music_title: selectedMusic?.trackName || null,
+        music_artist: selectedMusic?.artistName || null,
+        music_album: selectedMusic?.collectionName || null,
+        music_artwork_url: selectedMusic?.artworkUrl100 || null,
+        music_preview_url: selectedMusic?.previewUrl || null,
       });
       if (error) throw error;
-      setContent(''); setAudio(null); setBirthday(false); previewPlayer.pause();
+      musicPlayer.pause();
+      setContent('');
+      setSelectedMusic(null);
+      setBackgroundColor('#24262B');
+      setShowColors(false);
+      setAudience('followers_back');
       await loadNotes();
+      Alert.alert('Note shared', 'Your note is now live for 24 hours.');
     } catch (error) {
-      Alert.alert('Could not save note', error.message || 'Please try again.');
-    } finally {
-      setSaving(false);
-    }
+      Alert.alert('Could not share note', error.message || 'Please try again.');
+    } finally { setSaving(false); }
   };
+
+  const chooseAudience = () => Alert.alert('Share with', 'Choose who can see your note.', [
+    { text: 'Followers you follow back', onPress: () => setAudience('followers_back') },
+    { text: 'Everyone', onPress: () => setAudience('everyone') },
+    { text: 'Close friends', onPress: () => setAudience('close_friends') },
+    { text: 'Cancel', style: 'cancel' },
+  ]);
+
+  const audienceLabel = audience === 'everyone' ? 'Everyone' : audience === 'close_friends' ? 'Close friends' : 'Followers you follow back';
 
   const deleteNote = id => Alert.alert('Delete note?', 'This note will be removed.', [
     { text: 'Cancel', style: 'cancel' },
@@ -122,7 +142,7 @@ export default function NotesScreen({ currentUserId, navigation }) {
       const { error } = await supabase.from('notes').delete().eq('id', id).eq('user_id', currentUserId);
       if (error) Alert.alert('Could not delete note', error.message);
       else setNotes(items => items.filter(item => item.id !== id));
-    } },
+    }},
   ]);
 
   const timeLeft = expiresAt => {
@@ -133,97 +153,157 @@ export default function NotesScreen({ currentUserId, navigation }) {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.bg} />
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation?.goBack?.()} style={styles.back}>
-          <Ionicons name="arrow-back" size={23} color={COLORS.white} />
+      <View style={styles.topBar}>
+        <TouchableOpacity onPress={() => navigation?.goBack?.()} style={styles.closeButton}>
+          <Ionicons name="close" size={34} color="#FFFFFF" />
         </TouchableOpacity>
-        <Text style={styles.title}>Your Notes</Text>
-        <View style={{ width: 40 }} />
+        <TouchableOpacity onPress={shareNote} disabled={!content.trim() || saving} style={{ paddingHorizontal: 7, paddingVertical: 9, opacity: !content.trim() || saving ? 0.45 : 1 }}>
+          {saving ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.shareText}>Share</Text>}
+        </TouchableOpacity>
       </View>
-      <View style={styles.editor}>
-        <Text style={styles.label}>Share a short note</Text>
-        <TextInput
-          value={content}
-          onChangeText={setContent}
-          placeholder="What’s on your mind?"
-          placeholderTextColor={COLORS.muted}
-          maxLength={120}
-          multiline
-          style={styles.input}
-        />
-        <View style={styles.noteOptions}>
-          <TouchableOpacity onPress={chooseAudio} style={styles.optionButton}><Ionicons name="musical-notes" size={18} color={COLORS.blue}/><Text style={styles.optionText}>{audio ? 'Change audio' : 'Add audio'}</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setBirthday(v => !v)} style={[styles.optionButton,birthday && styles.birthdaySelected]}><Text>🎂</Text><Text style={styles.optionText}>Birthday shower</Text></TouchableOpacity>
+
+      <View style={styles.composer}>
+        <View style={styles.previewStack}>
+          <View style={[styles.noteBubble, { backgroundColor }]}>
+            <TextInput
+              value={content}
+              onChangeText={value => setContent(value.slice(0, 60))}
+              placeholder="Note..."
+              placeholderTextColor="#A7A9AF"
+              maxLength={60}
+              multiline
+              autoFocus={false}
+              style={styles.noteInput}
+            />
+          </View>
+          {profile.avatar_url
+            ? <Image source={{ uri: profile.avatar_url }} style={styles.avatar} />
+            : <View style={styles.avatarFallback}><Text style={styles.avatarLetter}>{(profile.username || 'W').slice(0, 1).toUpperCase()}</Text></View>}
+          <Text style={styles.counter}>{content.length}/60</Text>
         </View>
-        {audio ? <View style={styles.audioPreview}><Ionicons name="musical-note" size={18} color={COLORS.blue}/><Text numberOfLines={1} style={styles.optionText}>{audio.name}</Text><TouchableOpacity onPress={() => {previewPlayer.pause();setAudio(null);}}><Ionicons name="close-circle" size={20} color={COLORS.muted}/></TouchableOpacity><TouchableOpacity onPress={() => previewStatus.playing ? previewPlayer.pause() : previewPlayer.play()}><Ionicons name={previewStatus.playing ? 'pause-circle' : 'play-circle'} size={25} color={COLORS.blue}/></TouchableOpacity></View> : null}
-        <View style={styles.editorFooter}>
-          <Text style={styles.counter}>{content.length}/120 · Notes expire after 24 hours</Text>
-          <TouchableOpacity onPress={saveNote} disabled={(!content.trim() && !audio && !birthday) || saving} style={[styles.save, ((!content.trim() && !audio && !birthday) || saving) && { opacity: 0.5 }]}>
-            {saving || audioUploading ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Post note</Text>}
+
+        <View style={styles.actionRow}>
+          <TouchableOpacity onPress={() => setShowColors(value => !value)} style={styles.actionPill}>
+            <Ionicons name="pencil-outline" size={21} color="#FFFFFF" />
+            <Text style={styles.actionText}>Add color</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => navigation?.navigate?.('Music')} style={styles.actionPill}>
+            <Ionicons name="musical-notes-outline" size={22} color="#FFFFFF" />
+            <Text style={styles.actionText}>{selectedMusic ? 'Change song' : 'Add song'}</Text>
           </TouchableOpacity>
         </View>
-      </View>
-      <FlatList
-        data={notes}
-        keyExtractor={item => item.id}
-        contentContainerStyle={styles.list}
-        refreshing={loading}
-        onRefresh={loadNotes}
-        ListEmptyComponent={<Text style={styles.empty}>{loading ? 'Loading notes…' : 'No active notes yet. Add your first note above.'}</Text>}
-        renderItem={({ item }) => (
-          <View style={[styles.note,item.is_birthday && styles.birthdayNote]}>
-            <View style={styles.noteTop}>
-              <View style={styles.noteAuthor}>
-                {item.profile?.avatar_url ? <Image source={{ uri: item.profile.avatar_url }} style={styles.noteAvatar} /> : <View style={styles.noteAvatarFallback}><Text style={styles.noteAvatarInitial}>{(item.profile?.display_name || item.profile?.username || 'W').slice(0, 1).toUpperCase()}</Text></View>}
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.noteAuthorName}>{item.profile?.display_name || item.profile?.username || 'WorldLink member'}</Text>
-                  <Text style={styles.noteTime}>{timeLeft(item.expires_at)}</Text>
-                </View>
-              </View>
-              {item.user_id === currentUserId && <TouchableOpacity onPress={() => deleteNote(item.id)} accessibilityLabel="Delete note"><Ionicons name="trash-outline" size={19} color="#F28A8A" /></TouchableOpacity>}
-            </View>
-            {item.is_birthday ? <Text style={styles.birthdayConfetti}>🎉 🎂 🎈 ✨ 🎊</Text> : null}
-            <Text style={styles.noteText}>{item.content}</Text>
-            {item.audio_url ? <NoteAudio url={item.audio_url} name={item.audio_name}/> : null}
-            {item.is_birthday ? <Text style={styles.birthdayConfetti}>✨ 🎊 🎉 🎈 🎂</Text> : null}
+
+        {showColors ? (
+          <View style={styles.palette}>
+            {COLORS.palette.map(color => (
+              <TouchableOpacity key={color} onPress={() => setBackgroundColor(color)} style={[styles.colorOption, { backgroundColor: color }, backgroundColor === color && styles.colorSelected]}>
+                {backgroundColor === color ? <Ionicons name="checkmark" size={19} color="#FFFFFF" /> : null}
+              </TouchableOpacity>
+            ))}
           </View>
-        )}
-      />
+        ) : null}
+
+        {selectedMusic ? (
+          <View style={styles.selectedSong}>
+            {selectedMusic.artworkUrl100 ? <Image source={{ uri: selectedMusic.artworkUrl100 }} style={styles.songArtwork} /> : <Ionicons name="musical-note" size={21} color="#FFFFFF" />}
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={styles.songTitle}>{selectedMusic.trackName}</Text>
+              <Text numberOfLines={1} style={styles.songArtist}>{selectedMusic.artistName}</Text>
+            </View>
+            <TouchableOpacity onPress={() => musicStatus.playing ? musicPlayer.pause() : musicPlayer.play()}>
+              <Ionicons name={musicStatus.playing ? 'pause-circle' : 'play-circle'} size={27} color="#FFFFFF" />
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => { musicPlayer.pause(); setSelectedMusic(null); }}>
+              <Ionicons name="close-circle" size={21} color="#C8CBD1" />
+            </TouchableOpacity>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={styles.bottomBar}>
+        <TouchableOpacity onPress={chooseAudience} style={styles.audienceButton}>
+          <Ionicons name="people" size={19} color="#FFFFFF" />
+          <Text style={styles.audienceText}>{audienceLabel}</Text>
+          <Ionicons name="chevron-down" size={18} color="#FFFFFF" />
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.activeNotes}>
+        <FlatList
+          data={notes}
+          keyExtractor={item => item.id}
+          contentContainerStyle={styles.notesList}
+          refreshing={loading}
+          onRefresh={loadNotes}
+          ListHeaderComponent={<Text style={styles.sectionTitle}>Active notes</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{loading ? 'Loading notes…' : 'Your shared notes will appear here.'}</Text>}
+          renderItem={({ item }) => (
+            <View style={[styles.noteCard, { backgroundColor: item.background_color || '#24262B' }]}>
+              <View style={styles.noteCardTop}>
+                <View style={styles.authorRow}>
+                  {item.profile?.avatar_url ? <Image source={{ uri: item.profile.avatar_url }} style={styles.smallAvatar} /> : <View style={styles.smallAvatarFallback}><Text style={styles.avatarLetter}>{(item.profile?.display_name || item.profile?.username || 'W').slice(0,1).toUpperCase()}</Text></View>}
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.authorName}>{item.profile?.display_name || item.profile?.username || 'WorldLink member'}</Text>
+                    <Text style={styles.noteTime}>{timeLeft(item.expires_at)}</Text>
+                  </View>
+                </View>
+                {item.user_id === currentUserId ? <TouchableOpacity onPress={() => deleteNote(item.id)}><Ionicons name="trash-outline" size={19} color="#FFFFFF" /></TouchableOpacity> : null}
+              </View>
+              <Text style={styles.noteText}>{item.content}</Text>
+              {item.music_title ? <View style={styles.noteMusic}>
+                {item.music_artwork_url ? <Image source={{ uri: item.music_artwork_url }} style={styles.songArtwork} /> : <Ionicons name="musical-notes" size={20} color="#FFFFFF" />}
+                <View style={{ flex: 1 }}><Text style={styles.songTitle}>{item.music_title}</Text><Text style={styles.songArtist}>{item.music_artist}</Text></View>
+                {item.music_preview_url ? <NoteAudio url={item.music_preview_url} name={item.music_title} /> : null}
+              </View> : null}
+              {item.audio_url ? <NoteAudio url={item.audio_url} name={item.audio_name} /> : null}
+            </View>
+          )}
+        />
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
-  header: { height: 58, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: COLORS.border },
-  back: { width: 40, height: 40, justifyContent: 'center' },
-  title: { color: COLORS.white, fontSize: 19, fontWeight: '800' },
-  editor: { margin: 16, padding: 16, borderRadius: 18, backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border },
-  label: { color: COLORS.white, fontSize: 15, fontWeight: '700', marginBottom: 10 },
-  input: { minHeight: 76, color: COLORS.white, fontSize: 15, textAlignVertical: 'top' },
-  editorFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, gap: 8 },
-  counter: { color: COLORS.muted, fontSize: 10, flex: 1 },
-  save: { backgroundColor: COLORS.blue, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 12, minWidth: 90, alignItems: 'center' },
-  saveText: { color: '#fff', fontWeight: '800' },
-  noteOptions:{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:12},
-  optionButton:{flexDirection:'row',alignItems:'center',gap:6,paddingHorizontal:11,paddingVertical:9,borderRadius:20,backgroundColor:'#0B142B',borderWidth:1,borderColor:COLORS.border},
-  optionText:{color:COLORS.white,fontSize:12,fontWeight:'700',flexShrink:1},
-  birthdaySelected:{borderColor:'#D9A441',backgroundColor:'#332817'},
-  audioPreview:{flexDirection:'row',alignItems:'center',gap:9,marginTop:10,padding:10,backgroundColor:'#0B142B',borderRadius:11},
-  noteAudio:{flexDirection:'row',alignItems:'center',gap:10,marginTop:13,padding:10,backgroundColor:'#0B142B',borderRadius:12},
-  noteAudioTitle:{color:COLORS.white,fontWeight:'700',fontSize:12},
-  noteAudioSub:{color:COLORS.muted,fontSize:10,marginTop:2},
-  birthdayNote:{borderColor:'#D9A441',backgroundColor:'#241D2C'},
-  birthdayConfetti:{textAlign:'center',fontSize:19,marginVertical:5},
-  list: { paddingHorizontal: 16, paddingBottom: 28, flexGrow: 1 },
-  empty: { color: COLORS.muted, textAlign: 'center', marginTop: 28, lineHeight: 22 },
-  note: { backgroundColor: COLORS.card, borderWidth: 1, borderColor: COLORS.border, borderRadius: 16, padding: 15, marginBottom: 12 },
-  noteTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
-  noteAuthor: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10 },
-  noteAvatar: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#263455' },
-  noteAvatarFallback: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#263455', alignItems: 'center', justifyContent: 'center' },
-  noteAvatarInitial: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  noteAuthorName: { color: COLORS.white, fontSize: 13, fontWeight: '700' },
-  noteTime: { color: COLORS.muted, fontSize: 11, marginTop: 2 },
-  noteText: { color: COLORS.white, fontSize: 16, lineHeight: 23 },
+  topBar: { height: 58, paddingHorizontal: 25, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  closeButton: { width: 42, height: 44, justifyContent: 'center' },
+  shareText: { color: '#8D929B', fontSize: 17, fontWeight: '500' },
+  composer: { minHeight: 420, alignItems: 'center', paddingTop: 83, paddingHorizontal: 16 },
+  previewStack: { alignItems: 'center', width: '100%' },
+  noteBubble: { minWidth: 190, maxWidth: '84%', minHeight: 72, borderRadius: 28, paddingHorizontal: 25, paddingVertical: 14, zIndex: 2, marginBottom: -9, justifyContent: 'center' },
+  noteInput: { color: '#FFFFFF', textAlign: 'center', fontSize: 17, minHeight: 34, maxHeight: 72, padding: 0, textAlignVertical: 'center' },
+  avatar: { width: 116, height: 116, borderRadius: 58, backgroundColor: '#272A31' },
+  avatarFallback: { width: 116, height: 116, borderRadius: 58, backgroundColor: '#30333A', alignItems: 'center', justifyContent: 'center' },
+  avatarLetter: { color: '#FFFFFF', fontSize: 34, fontWeight: '700' },
+  counter: { color: '#9EA2AA', fontSize: 15, marginTop: 16 },
+  actionRow: { flexDirection: 'row', justifyContent: 'center', gap: 14, marginTop: 24 },
+  actionPill: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: COLORS.pill, borderRadius: 28, paddingHorizontal: 17, paddingVertical: 13 },
+  actionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
+  palette: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12, marginTop: 18, maxWidth: 310 },
+  colorOption: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: 'rgba(255,255,255,0.3)', alignItems: 'center', justifyContent: 'center' },
+  colorSelected: { borderColor: '#FFFFFF', borderWidth: 3 },
+  selectedSong: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 15, width: '88%', padding: 9, borderRadius: 13, backgroundColor: '#202329' },
+  songArtwork: { width: 36, height: 36, borderRadius: 6 },
+  songTitle: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  songArtist: { color: '#D0D2D7', fontSize: 10, marginTop: 2 },
+  bottomBar: { position: 'absolute', bottom: 8, left: 0, right: 0, alignItems: 'center', zIndex: 3 },
+  audienceButton: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 13, paddingHorizontal: 14 },
+  audienceText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  activeNotes: { flex: 1, marginTop: 4 },
+  notesList: { paddingHorizontal: 14, paddingBottom: 75, flexGrow: 1 },
+  sectionTitle: { color: '#A7AAB1', fontSize: 12, fontWeight: '800', marginBottom: 8 },
+  empty: { color: '#8F949D', textAlign: 'center', marginTop: 18, fontSize: 12 },
+  noteCard: { borderRadius: 15, padding: 13, marginBottom: 10 },
+  noteCardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 9 },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 9, flex: 1 },
+  smallAvatar: { width: 34, height: 34, borderRadius: 17 },
+  smallAvatarFallback: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' },
+  authorName: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  noteTime: { color: '#D1D3D8', fontSize: 10, marginTop: 2 },
+  noteText: { color: '#FFFFFF', fontSize: 15, lineHeight: 21 },
+  noteMusic: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10, backgroundColor: 'rgba(0,0,0,0.2)', padding: 8, borderRadius: 10 },
+  noteAudio: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 10, padding: 9, backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 10 },
+  noteAudioTitle: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
+  noteAudioSub: { color: '#D1D3D8', fontSize: 10, marginTop: 2 },
 });
