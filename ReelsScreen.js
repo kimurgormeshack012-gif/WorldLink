@@ -209,7 +209,7 @@ export default function ReelsScreen({ currentUserId }) {
         {
           event: '*',
           schema: 'public',
-          table: 'reel_poll_votes',
+          table: 'reel_poll_totals',
         },
         () => {
           loadReels();
