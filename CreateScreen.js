@@ -917,13 +917,14 @@ export default function CreateScreen({
           const { error } = await supabase.from('stories').update({ media_url: mediaUrl, media_type: mediaType === 'video' ? 'video' : 'photo', caption: caption.trim() || null,
             audience: storyAudience,
             audio_url: audioData?.audio_url || null, audio_name: audioData?.audio_name || null, audio_mime_type: audioData?.audio_mime_type || null,
-            music_provider: selectedMusic ? 'itunes' : null, music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
+            music_provider: selectedMusic?.provider || null, music_track_id: selectedMusic?.trackId ? String(selectedMusic.trackId) : null,
             music_title: selectedMusic?.trackName || null, music_artist: selectedMusic?.artistName || null, music_album: selectedMusic?.collectionName || null,
             music_artwork_url: selectedMusic?.artworkUrl100 || null, music_preview_url: selectedMusic?.previewUrl || null,
             music_start_ms: selectedMusic ? 0 : null, music_duration_ms: selectedMusic?.trackTimeMillis || null,
-            music_attribution: selectedMusic ? 'Apple iTunes Search API; preview listening only' : null,
+            music_attribution: selectedMusic ? 'WorldLink cleared catalogue' : null,
+            music_license_id: selectedMusic?.catalogId || null, music_license_territories: selectedMusic ? ['*'] : [],
             editor_data: { version: 2, textOverlay: storyTextOverlay.trim() || null, sticker: storySticker || null, filter: storyFilter, strokes: storyStrokes,
-              musicSticker: selectedMusic ? { provider: 'itunes', trackId: String(selectedMusic.trackId), title: selectedMusic.trackName, artist: selectedMusic.artistName, album: selectedMusic.collectionName || null, artworkUrl: selectedMusic.artworkUrl100 || null, startMs: 0 } : null },
+              musicSticker: selectedMusic ? { provider: selectedMusic.provider, catalogId: selectedMusic.catalogId, trackId: String(selectedMusic.trackId), title: selectedMusic.trackName, artist: selectedMusic.artistName, album: selectedMusic.collectionName || null, artworkUrl: selectedMusic.artworkUrl100 || null, startMs: 0 } : null },
           }).eq('id', editingStoryId).eq('user_id', currentUserId);
           if (error) throw error;
         } else await publishStory(mediaUrl, audioData);
