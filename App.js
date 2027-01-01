@@ -1042,6 +1042,7 @@ export default function App() {
           <DiscoverScreen
             currentUserId={currentUserId}
             navigation={navigation}
+            onOpenProfile={userId => navigation.navigate('MemberProfile', { userId })}
           />
         );
 
