@@ -25,7 +25,7 @@
         "android.permission.VIBRATE",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.POST_NOTIFICATIONS"
+        "android.permission.POST_NOTIFICATIONS",\n        "android.permission.USE_FULL_SCREEN_INTENT"
       ]
     },
     "ios": {
