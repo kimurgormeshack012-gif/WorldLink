@@ -71,7 +71,6 @@ jobs:
           content = path.read_text() if path.exists() else ""
 
           settings = {
-              # Build native libraries for common Android phone and emulator ABIs.
               "reactNativeArchitectures": "armeabi-v7a,arm64-v8a,x86,x86_64",
               "android.enableShrinkResourcesInReleaseBuilds": "true",
               "android.enableMinifyInReleaseBuilds": "true",
@@ -180,19 +179,24 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile
 
-          apk = next(Path("android/app/build/outputs/apk/release").glob("*.apk"))
+          apks = list(Path("android/app/build/outputs/apk/release").glob("*.apk"))
           expected = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}
-          with ZipFile(apk) as archive:
-              names = archive.namelist()
-          found = {abi for abi in expected
-                   if any(name.startswith(f"lib/{abi}/") and name.endswith(".so")
-                          for name in names)}
-          missing = expected - found
-          print(f"Universal APK: {apk}")
-          print(f"APK size: {apk.stat().st_size} bytes")
-          print(f"Native ABIs found: {sorted(found)}")
-          if missing:
-              raise SystemExit(f"Universal APK is missing ABIs: {sorted(missing)}")
+          if len(apks) != 4:
+              raise SystemExit(f"Expected four ABI APKs, found {len(apks)}")
+          limit = 66_780_000
+          for apk in apks:
+              abi = next((value for value in expected if value in apk.name), None)
+              if abi is None:
+                  raise SystemExit(f"Unexpected APK output name: {apk.name}")
+              with ZipFile(apk) as archive:
+                  names = archive.namelist()
+                  if archive.testzip():
+                      raise SystemExit(f"Corrupt APK archive: {apk.name}")
+              if not any(name.startswith(f"lib/{abi}/") and name.endswith(".so") for name in names):
+                  raise SystemExit(f"{apk.name} does not contain its expected {abi} native libraries")
+              if apk.stat().st_size > limit:
+                  raise SystemExit(f"{apk.name} exceeds 66.78 MB: {apk.stat().st_size} bytes")
+              print(f"Verified {apk.name}: {apk.stat().st_size} bytes ({abi})")
           PY
 
       - name: Build release Android App Bundle
