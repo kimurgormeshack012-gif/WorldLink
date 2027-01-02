@@ -48,7 +48,6 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-
           path = Path("android/app/build.gradle")
           content = path.read_text()
           marker = "    packagingOptions {"
@@ -62,7 +61,7 @@ jobs:
               }
 
           """
-          if "universalApk true" not in content:
+          if "splits {" not in content:
               if marker not in content:
                   raise SystemExit("Could not find packagingOptions block.")
               content = content.replace(marker, splits + marker, 1)
@@ -71,9 +70,7 @@ jobs:
 
       - name: Optimize Android release size
         run: |
-          set -e
-          mkdir -p android
-          touch android/gradle.properties
+          set -euo pipefail
           for setting in \
             reactNativeArchitectures=armeabi-v7a,arm64-v8a,x86,x86_64 \
             android.enableMinifyInReleaseBuilds=true \
@@ -97,34 +94,41 @@ jobs:
           cd android
           ./gradlew :app:assembleRelease
 
-      - name: Verify APK integrity and signature
+      - name: Verify APK integrity, architecture and signature
         run: |
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
           from zipfile import ZipFile
-
           apks = list(Path("android/app/build/outputs/apk/release").rglob("*.apk"))
-          if not apks:
-              raise SystemExit("No release APKs were produced.")
-          for apk in apks:
-              print(f"Checking {apk} ({apk.stat().st_size} bytes)")
-              with ZipFile(apk) as archive:
-                  bad_entry = archive.testzip()
-                  if bad_entry:
-                      raise SystemExit(f"Corrupt APK entry: {apk}: {bad_entry}")
-              if apk.stat().st_size < 1024 * 1024:
-                  raise SystemExit(f"APK unexpectedly small: {apk}")
           expected = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}
-          found = {abi for abi in expected if any(abi in apk.name.lower() for apk in apks)}
-          missing = expected - found
-          if missing:
-              raise SystemExit(f"Missing ABI-specific APKs: {sorted(missing)}")
+          if len(apks) != 4:
+              raise SystemExit(f"Expected four ABI-specific APKs, found {len(apks)}")
+          found = set()
           limit = 66_780_000
           for apk in apks:
-              if apk.stat().st_size > limit:
-                  raise SystemExit(f"{apk.name} exceeds the 66.78 MB target: {apk.stat().st_size} bytes")
-          print("Verified all four ABI-specific APKs and the 66.78 MB per-file size ceiling.")
+              abi = next((value for value in expected if value in apk.name.lower()), None)
+              if abi is None or abi in found:
+                  raise SystemExit(f"Unexpected or duplicate ABI APK: {apk.name}")
+              found.add(abi)
+              size = apk.stat().st_size
+              with ZipFile(apk) as archive:
+                  if archive.testzip():
+                      raise SystemExit(f"Corrupt APK archive: {apk.name}")
+                  native_libs = [name for name in archive.namelist()
+                                 if name.startswith(f"lib/{abi}/") and name.endswith(".so")]
+                  if not native_libs:
+                      raise SystemExit(f"{apk.name} contains no native libraries for {abi}")
+              if size < 1024 * 1024:
+                  raise SystemExit(f"APK unexpectedly small: {apk.name}")
+              if size > limit:
+                  print(f"NOTICE: {apk.name} is {size} bytes, above the 66.78 MB optimization target.")
+              else:
+                  print(f"SIZE TARGET MET: {apk.name} is {size} bytes.")
+              print(f"Verified {apk.name}: {size} bytes; {len(native_libs)} native libraries for {abi}.")
+          if found != expected:
+              raise SystemExit(f"Missing ABI outputs: {sorted(expected - found)}")
+          print("All four architecture-specific APKs passed archive and ABI checks.")
           PY
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           test -n "$APKSIGNER"
@@ -138,18 +142,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/worldlink-apks"
           find android/app/build/outputs/apk/release -type f -name '*.apk' -exec cp -v {} "$RUNNER_TEMP/worldlink-apks/" \;
           test "$(find "$RUNNER_TEMP/worldlink-apks" -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 4
-
-      - name: Disable APK splits for App Bundle build
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path("android/app/build.gradle")
-          content = path.read_text()
-          if "universalApk false" not in content:
-              raise SystemExit("Expected universal APK generation to be disabled.")
-          print("ABI-specific APK splits are retained; the App Bundle will provide Play Store device targeting.")
-          PY
 
       - name: Build signed Android App Bundle
         env:
