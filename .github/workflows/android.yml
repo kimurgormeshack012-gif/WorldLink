@@ -83,30 +83,6 @@ jobs:
           path.write_text("\n".join(lines) + "\n")
           PY
 
-      - name: Configure universal APK for broad Android compatibility
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-
-          props = Path("android/gradle.properties")
-          content = props.read_text()
-          key = "reactNativeArchitectures"
-          value = "armeabi-v7a,arm64-v8a,x86,x86_64"
-          lines = [line for line in content.splitlines()
-                   if not line.startswith(key + "=")]
-          lines.append(f"{key}={value}")
-          props.write_text("\\n".join(lines) + "\\n")
-
-          # No ABI splits: assembleRelease must produce one universal APK
-          # containing every configured architecture for direct installation.
-          gradle = Path("android/app/build.gradle")
-          source = gradle.read_text()
-          if "universalApk false" in source:
-              raise SystemExit("A per-ABI-only APK split is still configured.")
-          print("Configured universal APK ABIs:", value)
-          PY
-
       - name: Configure Android signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
