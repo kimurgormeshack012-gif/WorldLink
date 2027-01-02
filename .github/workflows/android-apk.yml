@@ -56,7 +56,7 @@ jobs:
                   abi {
                       enable true
                       reset()
-                      include "arm64-v8a"
+                      include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
                       universalApk false
                   }
               }
@@ -75,6 +75,7 @@ jobs:
           mkdir -p android
           touch android/gradle.properties
           for setting in \
+            reactNativeArchitectures=armeabi-v7a,arm64-v8a,x86,x86_64 \
             android.enableMinifyInReleaseBuilds=true \
             android.enableShrinkResourcesInReleaseBuilds=true \
             android.enablePngCrunchInReleaseBuilds=true
@@ -114,12 +115,16 @@ jobs:
                       raise SystemExit(f"Corrupt APK entry: {apk}: {bad_entry}")
               if apk.stat().st_size < 1024 * 1024:
                   raise SystemExit(f"APK unexpectedly small: {apk}")
-          arm64_apks = [apk for apk in apks if "arm64-v8a" in apk.name.lower()]
-          if len(arm64_apks) != 1:
-              raise SystemExit(f"Expected exactly one ARM64 APK, found {len(arm64_apks)}.")
-          if any("universal" in apk.name.lower() for apk in apks):
-              raise SystemExit("Unexpected universal APK; ARM64-only output is required.")
-          print("Verified ARM64-only APK output.")
+          expected = {"armeabi-v7a", "arm64-v8a", "x86", "x86_64"}
+          found = {abi for abi in expected if any(abi in apk.name.lower() for apk in apks)}
+          missing = expected - found
+          if missing:
+              raise SystemExit(f"Missing ABI-specific APKs: {sorted(missing)}")
+          limit = 66_780_000
+          for apk in apks:
+              if apk.stat().st_size > limit:
+                  raise SystemExit(f"{apk.name} exceeds the 66.78 MB target: {apk.stat().st_size} bytes")
+          print("Verified all four ABI-specific APKs and the 66.78 MB per-file size ceiling.")
           PY
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           test -n "$APKSIGNER"
@@ -131,10 +136,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/worldlink-apks"
-          APK="android/app/build/outputs/apk/release/app-arm64-v8a-release.apk"
-          test -s "$APK"
-          cp -v "$APK" "$RUNNER_TEMP/worldlink-apks/"
-          test "$(find "$RUNNER_TEMP/worldlink-apks" -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 1
+          find android/app/build/outputs/apk/release -type f -name '*.apk' -exec cp -v {} "$RUNNER_TEMP/worldlink-apks/" \;
+          test "$(find "$RUNNER_TEMP/worldlink-apks" -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 4
 
       - name: Disable APK splits for App Bundle build
         run: |
@@ -145,7 +148,7 @@ jobs:
           content = path.read_text()
           if "universalApk false" not in content:
               raise SystemExit("Expected universal APK generation to be disabled.")
-          print("Universal APK generation is already disabled; retaining the ARM64-only APK build.")
+          print("ABI-specific APK splits are retained; the App Bundle will provide Play Store device targeting.")
           PY
 
       - name: Build signed Android App Bundle
