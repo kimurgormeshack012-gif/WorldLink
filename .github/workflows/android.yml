@@ -79,7 +79,27 @@ jobs:
           lines = [line for line in content.splitlines()
                    if not any(line.startswith(key + "=") for key in settings)]
           lines.extend(f"{key}={value}" for key, value in settings.items())
-          path.write_text("\n".join(lines) + "\n")
+          path.write_text("\\n".join(lines) + "\\n")
+
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text()
+          if "splits {" not in source:
+              marker = "    packagingOptions {"
+              if marker not in source:
+                  raise SystemExit("Could not find Android packagingOptions block for ABI splits.")
+              split_block = """    splits {
+                  abi {
+                      enable true
+                      reset()
+                      include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                      universalApk false
+                  }
+              }
+
+          """
+              source = source.replace(marker, split_block + marker, 1)
+              gradle.write_text(source)
+          print("Configured four ABI-specific APK outputs.")
           PY
 
       - name: Configure Android signing
